@@ -108,6 +108,15 @@ function ifSure(m: Medicine, sure: boolean, then: () => Reply): Reply {
   return confirm(() => L(`${name(m)}?`, `${name(m)}?`), then, () => reply('ठीक है, दोबारा बोलिए।', 'OK, please say it again.', { again: true }));
 }
 
+/** A spoken example built from a medicine this shop actually has. */
+function example(l: 'hi' | 'en'): string {
+  const meds = store.getState().meds;
+  const m = meds.find((x) => x.unit === 'strip') ?? meds[0];
+  const nm = m ? (l === 'hi' ? m.nameHi : m.name) : (l === 'hi' ? 'डोलो' : 'Dolo');
+  if (!m || m.unit === 'strip') return l === 'hi' ? `"दो पत्ते ${nm}"` : `"two strips ${nm}"`;
+  return l === 'hi' ? `"एक ${nm}"` : `"one ${nm}"`;
+}
+
 function repeat(): Reply {
   const r = pending!.ask();
   return prefix(L('समझ नहीं आया।', "Sorry, I didn't get that."), r);
@@ -215,6 +224,10 @@ function route(i: Intent): Reply {
       });
     }
     case 'many': queue = [...i.intents.slice(1), ...queue]; return route(i.intents[0]);
+    case 'chat':
+      if (i.kind === 'thanks') return reply('आपका स्वागत है!', "You're welcome!");
+      if (i.kind === 'who') return reply(`मैं दवादार हूँ, आपकी दुकान का सहायक। बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालता हूँ। जैसे ${example('hi')}।`, `I'm Dawadar, your shop assistant. I handle bills, stock, orders and udhaar by voice. Try ${example('en')}.`, { again: true });
+      return reply(`मैं ठीक हूँ, शुक्रिया! बोलिए क्या करना है, जैसे ${example('hi')} या "स्टॉक दिखाओ"।`, `I'm good, thanks! Tell me what to do, like ${example('en')} or "show stock".`, { again: true });
     case 'unclear': {
       if (!store.getState().meds.length) {
         return reply('दुकान में अभी कोई दवा नहीं जोड़ी गई है। पहले दवा जोड़िए, फिर बोलकर बिल बनाइए।', 'No medicines have been added to the shop yet. Add a medicine first, then bill by voice.',
@@ -224,9 +237,12 @@ function route(i: Intent): Reply {
       if (fails >= 2) {
         fails = 0;
         if (i.guesses.length) return reply('इनमें से कोई?', 'One of these?', { buttons: i.guesses.map((m) => ({ label: name(m), intent: { type: 'bill.add', items: [{ medicine: m, qty: 1, unit: m.unit === 'strip' ? 'strip' : 'piece', sure: true }] } as Intent })) });
-        return reply('समझ नहीं आया। नीचे से टैप करके चुनिए; दवा लिस्ट में न हो तो स्टॉक में "नई दवा" से जोड़िए।', "I didn't get that. Pick from the list below; if the medicine is not on the list, add it under Stock, New medicine.", { tapList: true });
+        // Buttons keep the conversation open and sit inside the panel, where the owner is looking.
+        return reply('अब भी समझ नहीं आया। मदद देखिए, या दवा की लिस्ट से चुनिए; दवा लिस्ट में न हो तो स्टॉक में "नई दवा" से जोड़िए।', "Still didn't get that. See Help, or pick from the medicine list; if the medicine is not on it, add it under Stock, New medicine.", {
+          buttons: [{ label: L('मदद', 'Help'), intent: { type: 'nav', screen: 'help' } }, { label: L('दवा की लिस्ट', 'Medicine list'), intent: { type: 'nav', screen: 'bill' } }],
+        });
       }
-      return reply('आवाज़ साफ़ नहीं आई, दोबारा बोलिए।', "I didn't catch that, please say it again.", { again: true });
+      return reply(`समझ नहीं आया। दवा का नाम बोलिए, जैसे ${example('hi')}, या "मदद" बोलिए।`, `I didn't understand that. Say a medicine, like ${example('en')}, or say "help".`, { again: true });
     }
     default: return reply('अभी कोई सवाल नहीं पूछा है।', "There's no question to answer right now.");
   }

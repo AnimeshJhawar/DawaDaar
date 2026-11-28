@@ -4,7 +4,7 @@ Date: 28 Nov 2026. Branch `feat/voice-pos`. Live build: https://dawadar.netlify.
 
 ## How it was tested
 
-- **Automated:** 243 Vitest tests (`npm test`) over the parser, matching, numbers, stock, billing, undo, the conversation flows, the voice session's turn-taking and the counter guardrails. TypeScript is strict and clean (`npx tsc --noEmit`).
+- **Automated:** 252 Vitest tests (`npm test`) over the parser, matching, numbers, stock, billing, undo, the conversation flows, the voice session's turn-taking and the counter guardrails. TypeScript is strict and clean (`npx tsc --noEmit`).
 - **In the browser:** the production build (no hot reload) at 375 px (phone) and 1280 px (desktop), in Hindi and English. Real speech recognition was replaced by a scripted stand-in that "hears" queued lines, so the real assistant loop (greet, listen, act, speak, listen again, close) ran end to end. Speech output was silenced so it could be timed.
 - **Two independent code reviews** (a fresh reviewer, read-only). Every Critical and Important finding was fixed with a test that failed first.
 
@@ -47,6 +47,7 @@ Date: 28 Nov 2026. Branch `feat/voice-pos`. Live build: https://dawadar.netlify.
 5. "रद्द" could not back out of a yes/no question. It now means no ("हाँ रद्द करो" stays a yes).
 6. A "try it" tap while a question was pending was swallowed. A tap now drops the old question and runs.
 7. A returning visitor kept seeing the previous build until a second visit. A new version now loads straight away if it arrives in the first 20 seconds.
+8. Small talk ("Hey, how are you", "नमस्ते", "thank you", "who are you") got "I didn't catch that". It now gets a friendly answer with an example from the shop's own medicines and keeps listening. A line it cannot understand no longer blames the voice; the second miss offers Help and Medicine list buttons inside the panel instead of pointing at a list hidden behind it.
 
 From the two code reviews (all fixed with tests that failed first):
 - The wrong look-alike was billed in two-group lines.

@@ -48,6 +48,7 @@ export type Intent =
   | { type: 'qty'; qty: number; unit: SaleUnit }
   | { type: 'reply'; inStock: boolean }
   | { type: 'name'; name: string }
+  | { type: 'chat'; kind: 'greet' | 'thanks' | 'who' }
   | { type: 'unclear'; guesses: Medicine[] };
 
 const N = (list: string[]) => list.map(normalize);
@@ -90,6 +91,11 @@ const W = {
   second: N(['dusra', 'doosra', 'dusri', 'दूसरा', 'दूसरी', 'second', '2']),
   nameEnd: N(['का', 'की', 'के', 'ने', 'ka', 'ki', 'ke', 'ne']),
   enNameEnd: N(['owes', 'owe', 'paid', 'pays', 'gave', 'has']),
+  // Small talk: answered politely, never treated as a failed command.
+  who: N(['who are you', 'what can you do', 'कौन हो', 'kaun ho', 'कौन हैं', 'kaun hain', 'क्या कर सकते', 'kya kar sakte']),
+  thanks: N(['thank you', 'thanks', 'thank', 'धन्यवाद', 'dhanyavaad', 'dhanyawad', 'शुक्रिया', 'shukriya', 'थैंक यू', 'थैंक्स']),
+  greet: N(['hi', 'hello', 'hey', 'हेलो', 'हैलो', 'हाय', 'namaste', 'नमस्ते', 'नमस्कार', 'namaskar', 'good morning', 'good evening', 'how are you',
+    'कैसे हो', 'kaise ho', 'कैसे हैं', 'kaise hain', 'क्या हाल है', 'kya haal hai', 'हाल चाल', 'haal chaal']),
 };
 const SCREENS: [Screen, string[]][] = [
   ['home', N(['होम', 'home'])], ['bill', N(['बिल', 'bill', 'billing'])], ['stock', N(['स्टॉक', 'stock', 'inventory', 'माल'])],
@@ -373,6 +379,9 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
     const pay = payment(line);
     if (pay) return pay;
     if (line.has(W.arrived) || line.has(W.batch)) return stockIn(line, ctx.meds);
+    if (line.has(W.who)) return { type: 'chat', kind: 'who' };
+    if (line.has(W.thanks)) return { type: 'chat', kind: 'thanks' };
+    if (line.has(W.greet)) return { type: 'chat', kind: 'greet' };
     return { type: 'unclear', guesses: match.guesses };
   }
   if (line.has(W.arrived) || line.has(W.batch) || (line.has(W.expiry) && firstNumber(line, match.used))) return stockIn(line, ctx.meds);

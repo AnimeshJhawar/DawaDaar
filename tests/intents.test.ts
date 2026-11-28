@@ -118,7 +118,17 @@ describe('ambiguity and many', () => {
     const r = say('पेंटासिड नहीं है');
     expect(r).toMatchObject({ type: 'demand', sure: false });
   });
-  it('gives up on small talk', () => expect(say('हेलो भैया क्या हाल है').type).toBe('unclear'));
+  it('treats small talk as chat, not a failed command', () => {
+    expect(say('हेलो भैया क्या हाल है')).toEqual({ type: 'chat', kind: 'greet' });
+    expect(say('Hey how are you')).toEqual({ type: 'chat', kind: 'greet' });
+    expect(say('नमस्ते')).toEqual({ type: 'chat', kind: 'greet' });
+    expect(say('thank you')).toEqual({ type: 'chat', kind: 'thanks' });
+    expect(say('धन्यवाद')).toEqual({ type: 'chat', kind: 'thanks' });
+    expect(say('who are you')).toEqual({ type: 'chat', kind: 'who' });
+    expect(say('तुम कौन हो')).toEqual({ type: 'chat', kind: 'who' });
+  });
+  it('a medicine wins over a greeting word', () => expect(say('hello two strips dolo').type).toBe('bill.add'));
+  it('still gives up on real gibberish', () => expect(say('how').type).toBe('unclear'));
 });
 
 describe('answers to a pending question', () => {
