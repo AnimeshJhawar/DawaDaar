@@ -12,6 +12,8 @@ Built for the India Runs on Voice hackathon (Scaler x Wispr Flow), Healthcare ac
 
 Open it in Chrome or Edge and allow the microphone. It opens with a demo shop ("Balaji Medical Store") holding 40 common medicines, a week of sales, suppliers and udhaar customers. On a phone, use "Add to Home screen" to install it; after the first load it works without internet (taps work offline; voice recognition needs a connection, see Limits).
 
+More: [demo script with timings](docs/demo-script.md), [QC report](docs/qc-report.md), [release plan](docs/release-plan.md), [pitch deck (PDF)](docs/deck/Dawadar-deck.pdf). Inside the app, the **मदद / Help** page has tap-to-try examples.
+
 ## Run it locally
 
 ```bash
@@ -23,6 +25,7 @@ Then open **http://localhost:3000** in Chrome or Edge and allow the microphone.
 - No API keys and no `.env` file are needed.
 - The microphone only works on `localhost` or `https`, so open it on the machine that runs Docker.
 - Without Docker: `npm ci && npm run dev` (Node 20.19+ or 22.12+).
+- On Railway (or any host that sets `$PORT`): deploy the repo; the Dockerfile listens on `$PORT`. See [docs/release-plan.md](docs/release-plan.md).
 
 ## Browser support
 
