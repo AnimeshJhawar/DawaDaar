@@ -80,7 +80,42 @@ export type MedMatch =
   /** choices[i] lists look-alikes when group i matched more than one medicine and no variant word told them apart. */
   | { status: 'many'; medicines: Medicine[]; positions: number[][]; used: Set<number>; choices: (Medicine[] | null)[] };
 
-const isVariantToken = (v: string, t: string) => normalize(v) === t || (/[a-z]/.test(v) && toLatin(t) === v);
+/** Words that are never a medicine's name (number words, common verbs). Filled in by numbers.ts and intents.ts. */
+const SKIP = new Set<string>();
+export function neverMedicine(words: Iterable<string>) { for (const w of words) SKIP.add(normalize(w)); }
+/** Reads a single spoken number ("10", "ten", "टेन", "दस"). Supplied by numbers.ts. */
+let numberOf: (t: string) => number | null = (t) => (/^\d+$/.test(t) ? Number(t) : null);
+export function useNumberReader(fn: (t: string) => number | null) { numberOf = fn; }
+const UNIT_WORDS = new Set(['पत्ते', 'पत्ता', 'पत्ती', 'patte', 'patta', 'strip', 'strips', 'गोली', 'गोलियां', 'goli', 'tablet', 'tablets', 'बोतल', 'bottle', 'bottles', 'piece', 'pieces', 'ट्यूब', 'tube', 'tubes'].map(normalize));
+const spokenNumber = (t: string | undefined) => (t === undefined ? null : numberOf(t) ?? numberOf(toLatin(t)));
+
+/** Is the token (or the token joined with the next one) this variant? Lenient: ऐडवांस is एडवांस, टेन is 10, "एल सी" is एलसी. */
+function variantHere(v: string, tokens: string[], k: number): boolean {
+  const nv = normalize(v);
+  const t = tokens[k];
+  if (!t || SKIP.has(t) && !/^\d+$/.test(nv)) return false;
+  if (/^\d+$/.test(nv)) return spokenNumber(t) === Number(nv);
+  if (t === nv || (/[a-z]/.test(nv) && toLatin(t) === nv)) return true;
+  const pair = tokens[k + 1] ? t + tokens[k + 1] : null;
+  if (pair && (pair === nv.replace(/ /g, '') || toLatin(pair) === nv.replace(/ /g, ''))) return true;
+  return nv.length >= 3 && wordScore(t, nv) >= 0.8;
+}
+
+// Brand suffixes for a different product ("Pan D", "Montair FX", "Crocin Cold"), unless the shop's medicine has that suffix.
+const SUFFIXES = new Set(['d', 'डी', 'dsr', 'डीएसआर', 'sr', 'एसआर', 'xr', 'एक्सआर', 'cr', 'सीआर', 'plus', 'प्लस', 'fx', 'एफएक्स', 'mr', 'एमआर', 'ds', 'डीएस', 'cv', 'सीवी', 'cold', 'कोल्ड', 'syrup', 'सिरप', 'forte', 'फोर्ट', 'kid', 'kids', 'किड'].map(normalize));
+
+/** "टेल्मा 80" when the shop has Telma 40, or "पैन डी" when it has Pan 40: a different product was said. */
+function otherStrength(m: Medicine, tokens: string[], at: number[]): boolean {
+  if (!at.length) return false;
+  const k = Math.max(...at) + 1;
+  const next = tokens[k];
+  if (next && SUFFIXES.has(next) && !m.variant.some((v) => normalize(v) === next || variantHere(v, tokens, k)) && !normalize(m.name).split(' ').includes(next)) return true;
+  const strengths = m.variant.map(normalize).filter((v) => /^\d+$/.test(v)).map(Number);
+  if (!strengths.length) return false;
+  const n = spokenNumber(tokens[k]);
+  if (n === null || n < 25 || strengths.includes(n)) return false;
+  return !UNIT_WORDS.has(tokens[k + 1] ?? '');
+}
 
 /** Finds which medicine (or medicines) a line of speech names, matching only against the shop's list. */
 export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
@@ -92,12 +127,14 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
         if (i + span > tokens.length) continue;
         const joined = tokens.slice(i, i + span).join('');
         if (/^\d+$/.test(joined)) continue;
+        if (tokens.slice(i, i + span).some((t) => SKIP.has(t))) continue;
         for (const b of m.base) {
           const s = wordScore(joined, b);
           if (s > best) { best = s; at = Array.from({ length: span }, (_, k) => i + k); }
         }
       }
     }
+    if (otherStrength(m, tokens, at)) best = 0;
     return { m, score: best, at };
   });
   scored.sort((a, b) => b.score - a.score);
@@ -105,7 +142,16 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
   const top = scored[0];
   if (!top || top.score < ACCEPT) return { status: 'none', guesses };
 
-  const variantAt = (m: Medicine) => tokens.findIndex((t) => m.variant.some((v) => isVariantToken(v, t)));
+  // The variant (650, LC, Advance) counts only right after the medicine's own name, so the "650" of
+  // "डोलो 650" does not pick Crocin 650 later in the same line.
+  const atOf = new Map(scored.map((s) => [s.m.id, s.at]));
+  const variantAt = (m: Medicine) => {
+    const at = atOf.get(m.id) ?? [];
+    if (!at.length) return -1;
+    const end = Math.max(...at);
+    for (let k = end + 1; k <= end + 3 && k < tokens.length; k++) if (m.variant.some((v) => variantHere(v, tokens, k))) return k;
+    return -1;
+  };
   const strong = scored.filter((s) => s.score >= ACCEPT);
   const overlaps = (a: number[], b: number[]) => a.some((i) => b.includes(i));
   const others = strong.filter((s) => !overlaps(s.at, top.at));

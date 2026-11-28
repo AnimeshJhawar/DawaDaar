@@ -1,0 +1,1955 @@
+[
+ {
+  "id": "sale-bhaiya-filler",
+  "lang": "hi",
+  "said": "भैया दो पत्ते डोलो देना",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "dolo650",
+     "qty": 2,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "filler word plus bare brand without strength, Hindi number word"
+ },
+ {
+  "id": "sale-nospace-dolo650",
+  "lang": "hi",
+  "said": "डोलो650 एक पत्ता",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "dolo650",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "recognizer glues strength to brand with no space"
+ },
+ {
+  "id": "sale-digit-qty-first",
+  "lang": "hi",
+  "said": "2 पत्ते डोलो 650",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "dolo650",
+     "qty": 2,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "digit quantity before medicine, strength after"
+ },
+ {
+  "id": "sale-strength-after-unit",
+  "lang": "hi",
+  "said": "एक पत्ता डोलो 650",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "dolo650",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "650 trailing the unit must be read as strength, not quantity"
+ },
+ {
+  "id": "sale-strength-hindi-words",
+  "lang": "hi",
+  "said": "डोलो छह सौ पचास एक पत्ता",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "dolo650",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "strength spoken as Hindi number words must not become qty 650"
+ },
+ {
+  "id": "sale-hinglish-latin",
+  "lang": "en",
+  "said": "do patte dolo",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "dolo650",
+     "qty": 2,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "Hinglish in Latin script, 'do' means two"
+ },
+ {
+  "id": "sale-six-fifty-en",
+  "lang": "en",
+  "said": "dolo six fifty 2 strips",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "dolo650",
+     "qty": 2,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "English-word strength next to digit qty, must not merge into 6502 or 652"
+ },
+ {
+  "id": "sale-de-do-do",
+  "lang": "hi",
+  "said": "भैया डोलो दे दो दो पत्ते",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "dolo650",
+     "qty": 2,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "'दे दो' (give) followed by 'दो' (two): qty is 2, not 4 or a payment"
+ },
+ {
+  "id": "sale-strip-plus-loose",
+  "lang": "hi",
+  "said": "डोलो एक पत्ता और दो गोली",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "dolo650",
+     "qty": 1,
+     "unit": "strip"
+    },
+    {
+     "med": "dolo650",
+     "qty": 2,
+     "unit": "tablet"
+    }
+   ]
+  },
+  "why": "one strip plus loose tablets of the same medicine in one line"
+ },
+ {
+  "id": "sale-patti-variant",
+  "lang": "hi",
+  "said": "क्रोसिन 650 तीन पत्ती",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "crocin650",
+     "qty": 3,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "'पत्ती' variant of पत्ते, strength disambiguates Crocin"
+ },
+ {
+  "id": "sale-crocin-aidvans",
+  "lang": "hi",
+  "said": "क्रोसिन ऐडवांस एक पत्ता",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "crocinadv",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "recognizer spells Advance as ऐडवांस instead of एडवांस"
+ },
+ {
+  "id": "sale-combiflam-goli",
+  "lang": "hi",
+  "said": "अरे यार कॉम्बीफ्लेम की चार गोली दे दो",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "combiflam",
+     "qty": 4,
+     "unit": "tablet"
+    }
+   ]
+  },
+  "why": "fillers, spelling variant कॉम्बीफ्लेम, loose tablets, 'दे दो' is not payment"
+ },
+ {
+  "id": "sale-pan40-latin",
+  "lang": "en",
+  "said": "pan 40 ek patta",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "pan40",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "Latin Hinglish, 40 is strength, 'pan' must not drift to Pantocid"
+ },
+ {
+  "id": "sale-pentosid-spelling",
+  "lang": "hi",
+  "said": "पेंटोसिड 40 दो पत्ते",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "pantocid40",
+     "qty": 2,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "recognizer spelling पेंटोसिड vs catalog पैंटोसिड"
+ },
+ {
+  "id": "sale-montair-lc-latin-letters",
+  "lang": "hi",
+  "said": "मोंटेयर LC 1 पत्ता",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "montairlc",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "hi recognizer emits the suffix in Latin letters mid-Devanagari"
+ },
+ {
+  "id": "sale-two-items-ka",
+  "lang": "hi",
+  "said": "टेल्मा 40 का एक पत्ता और इकोस्प्रिन का एक पत्ता",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "telma40",
+     "qty": 1,
+     "unit": "strip"
+    },
+    {
+     "med": "ecosprin75",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "two items joined by और, second without strength"
+ },
+ {
+  "id": "sale-three-items",
+  "lang": "hi",
+  "said": "डोलो के दो पत्ते क्रोसिन एडवांस का एक पत्ता और एक विक्स",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "dolo650",
+     "qty": 2,
+     "unit": "strip"
+    },
+    {
+     "med": "crocinadv",
+     "qty": 1,
+     "unit": "strip"
+    },
+    {
+     "med": "vicks",
+     "qty": 1,
+     "unit": "piece"
+    }
+   ]
+  },
+  "why": "three items, mixed units, only the last joined by और"
+ },
+ {
+  "id": "sale-no-conjunction",
+  "lang": "hi",
+  "said": "जिंकोविट एक पत्ता बीकोस्यूल्स एक पत्ता",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "zincovit",
+     "qty": 1,
+     "unit": "strip"
+    },
+    {
+     "med": "becosules",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "two items back to back with no conjunction or pause marker"
+ },
+ {
+  "id": "sale-bottle",
+  "lang": "hi",
+  "said": "डाइजीन की एक बोतल",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "digene",
+     "qty": 1,
+     "unit": "piece"
+    }
+   ]
+  },
+  "why": "बोतल maps to unit piece, brand spoken without 'सिरप'"
+ },
+ {
+  "id": "sale-tube",
+  "lang": "hi",
+  "said": "वोलिनी जेल 2 ट्यूब",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "volini",
+     "qty": 2,
+     "unit": "piece"
+    }
+   ]
+  },
+  "why": "ट्यूब maps to unit piece"
+ },
+ {
+  "id": "sale-electral-packet",
+  "lang": "hi",
+  "said": "इलेक्ट्रल के 5 पैकेट",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "electral",
+     "qty": 5,
+     "unit": "piece"
+    }
+   ]
+  },
+  "why": "spelling इलेक्ट्रल vs इलेक्ट्रॉल, पैकेट is not in the unit list"
+ },
+ {
+  "id": "sale-okacet-okset",
+  "lang": "hi",
+  "said": "ओके सेट एक पत्ता",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "okacet",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "recognizer splits Okacet into 'ओके सेट'"
+ },
+ {
+  "id": "sale-cetzine-split",
+  "lang": "hi",
+  "said": "सेट जीन की 10 गोली",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "cetzine",
+     "qty": 10,
+     "unit": "tablet"
+    }
+   ]
+  },
+  "why": "recognizer splits Cetzine into two words, loose tablets"
+ },
+ {
+  "id": "sale-amlo-kind",
+  "lang": "hi",
+  "said": "अमलो काइंड 5 दो पत्ते",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "amlokind5",
+     "qty": 2,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "split brand, strength 5 next to qty 2"
+ },
+ {
+  "id": "sale-implicit-one",
+  "lang": "hi",
+  "said": "भैया डोलो का पत्ता देना",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "dolo650",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "no number spoken, 'का पत्ता' implies one strip"
+ },
+ {
+  "id": "sale-default-unit",
+  "lang": "hi",
+  "said": "टेल्मा 40 दो",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "telma40",
+     "qty": 2,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "counter shorthand with no unit; default unit for a strip medicine is strip"
+ },
+ {
+  "id": "sale-ascoril-ls",
+  "lang": "hi",
+  "said": "एस्कोरिल LS एक बोतल दे दो",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "ascorills",
+     "qty": 1,
+     "unit": "piece"
+    }
+   ]
+  },
+  "why": "Latin suffix inside Hindi line, 'दे दो' is a sale"
+ },
+ {
+  "id": "sale-disprin-das",
+  "lang": "hi",
+  "said": "डिस्प्रिन दस गोली",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "disprin",
+     "qty": 10,
+     "unit": "tablet"
+    }
+   ]
+  },
+  "why": "Hindi word दस for ten"
+ },
+ {
+  "id": "sale-hinglish-multi",
+  "lang": "en",
+  "said": "dolo 650 ke 2 patte aur crocin advance ka 1 patta",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "dolo650",
+     "qty": 2,
+     "unit": "strip"
+    },
+    {
+     "med": "crocinadv",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "Latin Hinglish multi-item with strength and qty both digits"
+ },
+ {
+  "id": "sale-crossing-advance",
+  "lang": "en",
+  "said": "crossing advance one strip",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "crocinadv",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "en-IN recognizer hears Crocin as the English word 'crossing'"
+ },
+ {
+  "id": "sale-glyco-met",
+  "lang": "en",
+  "said": "glyco met 500 teen patte",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "glycomet500",
+     "qty": 3,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "split brand, Hinglish number 'teen' (three, not English 'teen')"
+ },
+ {
+  "id": "sale-please-end",
+  "lang": "hi",
+  "said": "बेनाड्रिल सिरप एक बोतल प्लीज़",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "benadryl",
+     "qty": 1,
+     "unit": "piece"
+    }
+   ]
+  },
+  "why": "trailing English filler written in Devanagari"
+ },
+ {
+  "id": "look-bare-crocin-hi",
+  "lang": "hi",
+  "said": "क्रोसिन एक पत्ता",
+  "expect": {
+   "type": "ambiguous",
+   "between": [
+    "crocin650",
+    "crocinadv"
+   ]
+  },
+  "why": "bare Crocin must ask which one, not silently pick"
+ },
+ {
+  "id": "look-bare-crocin-latin",
+  "lang": "en",
+  "said": "crocin do patte",
+  "expect": {
+   "type": "ambiguous",
+   "between": [
+    "crocin650",
+    "crocinadv"
+   ]
+  },
+  "why": "bare Crocin in Latin Hinglish"
+ },
+ {
+  "id": "look-bare-montair-hi",
+  "lang": "hi",
+  "said": "मोंटेयर दो पत्ते",
+  "expect": {
+   "type": "ambiguous",
+   "between": [
+    "montair10",
+    "montairlc"
+   ]
+  },
+  "why": "bare Montair must ask 10 or LC"
+ },
+ {
+  "id": "look-bare-montair-en",
+  "lang": "en",
+  "said": "montair one strip",
+  "expect": {
+   "type": "ambiguous",
+   "between": [
+    "montair10",
+    "montairlc"
+   ]
+  },
+  "why": "bare Montair in English"
+ },
+ {
+  "id": "look-montair-10",
+  "lang": "hi",
+  "said": "मोंटेयर 10 एक पत्ता",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "montair10",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "strength 10 resolves Montair; 10 must not be read as qty"
+ },
+ {
+  "id": "look-montair-ten-word",
+  "lang": "hi",
+  "said": "मोंटेयर टेन एक पत्ता",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "montair10",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "strength spoken as English 'ten' in Devanagari"
+ },
+ {
+  "id": "look-montair-el-si-spaced",
+  "lang": "hi",
+  "said": "मोंटेयर एल सी दो पत्ते",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "montairlc",
+     "qty": 2,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "LC recognized as two separate letters"
+ },
+ {
+  "id": "look-crocin-650",
+  "lang": "en",
+  "said": "crocin 650 ek patta",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "crocin650",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "strength resolves Crocin; must not fall back to Dolo 650 on the shared number"
+ },
+ {
+  "id": "look-pan-bare",
+  "lang": "hi",
+  "said": "पैन एक पत्ता",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "pan40",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "bare 'पैन' is Pan 40 and must not match Pantocid by prefix"
+ },
+ {
+  "id": "look-pantocid-bare",
+  "lang": "hi",
+  "said": "पैंटोसिड एक पत्ता",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "pantocid40",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "only one Pantocid, so no ask; must not become Pan 40"
+ },
+ {
+  "id": "look-pan-correction",
+  "lang": "en",
+  "said": "pan 40 nahi pantocid 40 do patte",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "pantocid40",
+     "qty": 2,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "mid-sentence correction with 'nahi'; only the corrected item is added"
+ },
+ {
+  "id": "look-crocin-stock-ask",
+  "lang": "hi",
+  "said": "क्रोसिन कितनी बची है",
+  "expect": {
+   "type": "ambiguous",
+   "between": [
+    "crocin650",
+    "crocinadv"
+   ]
+  },
+  "why": "ambiguity also applies to stock questions"
+ },
+ {
+  "id": "look-montair-order",
+  "lang": "hi",
+  "said": "मोंटेयर मंगाना है",
+  "expect": {
+   "type": "ambiguous",
+   "between": [
+    "montair10",
+    "montairlc"
+   ]
+  },
+  "why": "ambiguity also applies to orders"
+ },
+ {
+  "id": "dem-stockout-dolo",
+  "lang": "hi",
+  "said": "डोलो खत्म हो गया",
+  "expect": {
+   "type": "stockout",
+   "med": "dolo650"
+  },
+  "why": "plain shelf stock-out"
+ },
+ {
+  "id": "dem-stockout-latin",
+  "lang": "en",
+  "said": "dolo 650 khatam ho gaya",
+  "expect": {
+   "type": "stockout",
+   "med": "dolo650"
+  },
+  "why": "stock-out in Latin Hinglish"
+ },
+ {
+  "id": "dem-stockout-nukta",
+  "lang": "hi",
+  "said": "डिस्प्रिन ख़त्म",
+  "expect": {
+   "type": "stockout",
+   "med": "disprin"
+  },
+  "why": "nukta spelling ख़त्म and no verb"
+ },
+ {
+  "id": "dem-stockout-thyronorm",
+  "lang": "hi",
+  "said": "थायरोनॉर्म 50 का स्टॉक खत्म हो गया",
+  "expect": {
+   "type": "stockout",
+   "med": "thyronorm50"
+  },
+  "why": "'स्टॉक' word plus strength 50, must not be stock-in of 50"
+ },
+ {
+  "id": "dem-stockout-ek-bhi-nahi",
+  "lang": "hi",
+  "said": "पैंटोसिड 40 एक भी नहीं बचा",
+  "expect": {
+   "type": "stockout",
+   "med": "pantocid40"
+  },
+  "why": "stock-out phrased as 'not even one left'; 'एक' is not a quantity"
+ },
+ {
+  "id": "dem-demand-shelcal",
+  "lang": "hi",
+  "said": "शेलकाल मांग रहा था ग्राहक हमारे पास नहीं है",
+  "expect": {
+   "type": "demand",
+   "med": "shelcal500"
+  },
+  "why": "missed sale, customer asked and shop did not have it"
+ },
+ {
+  "id": "dem-demand-allegra",
+  "lang": "hi",
+  "said": "किसी ने एलेग्रा 120 मांगी थी नहीं थी",
+  "expect": {
+   "type": "demand",
+   "med": "allegra120"
+  },
+  "why": "missed sale in past tense with strength 120"
+ },
+ {
+  "id": "dem-demand-augmentin",
+  "lang": "hi",
+  "said": "एक आदमी ऑगमेंटिन पूछ के गया",
+  "expect": {
+   "type": "demand",
+   "med": "augmentin625"
+  },
+  "why": "'पूछ के गया' (asked and left) is a missed sale, 'एक आदमी' is not qty"
+ },
+ {
+  "id": "dem-demand-benadryl",
+  "lang": "hi",
+  "said": "एक कस्टमर बेनाड्रिल ढूंढ रहा था मिली नहीं",
+  "expect": {
+   "type": "demand",
+   "med": "benadryl"
+  },
+  "why": "'ढूंढ रहा था' phrasing for missed sale"
+ },
+ {
+  "id": "dem-order-qty-latin",
+  "lang": "en",
+  "said": "telma 40 order karna hai 10 patte",
+  "expect": {
+   "type": "order.add",
+   "med": "telma40",
+   "qty": 10
+  },
+  "why": "order with qty after the verb; 40 is strength"
+ },
+ {
+  "id": "dem-order-supplier",
+  "lang": "hi",
+  "said": "लक्ष्मी ट्रेडर्स से 20 पत्ते डोलो मंगवाने हैं",
+  "expect": {
+   "type": "order.add",
+   "med": "dolo650",
+   "qty": 20
+  },
+  "why": "supplier named in the line, 'मंगवाने' means order"
+ },
+ {
+  "id": "dem-order-noqty",
+  "lang": "hi",
+  "said": "ग्लाइकोमेट मंगाना है",
+  "expect": {
+   "type": "order.add",
+   "med": "glycomet500",
+   "qty": null
+  },
+  "why": "order with no quantity must keep qty null, not default to 1"
+ },
+ {
+  "id": "dem-order-dal-do",
+  "lang": "hi",
+  "said": "ऑर्डर में जिंकोविट डाल दो",
+  "expect": {
+   "type": "order.add",
+   "med": "zincovit",
+   "qty": null
+  },
+  "why": "'डाल दो' must not become qty 2 or a bill add"
+ },
+ {
+  "id": "dem-order-aastha",
+  "lang": "hi",
+  "said": "आस्था मेडिकोज से इकोस्प्रिन 75 के 30 पत्ते आर्डर कर दो",
+  "expect": {
+   "type": "order.add",
+   "med": "ecosprin75",
+   "qty": 30
+  },
+  "why": "supplier first, strength 75 and qty 30 both present, spelling आर्डर"
+ },
+ {
+  "id": "dem-order-lana",
+  "lang": "hi",
+  "said": "अगली बार मोंटेयर एलसी लाना है",
+  "expect": {
+   "type": "order.add",
+   "med": "montairlc",
+   "qty": null
+  },
+  "why": "'लाना है' (need to bring) phrasing for order"
+ },
+ {
+  "id": "dem-order-shree",
+  "lang": "hi",
+  "said": "श्री फार्मा को बोलना है 5 बोतल डाइजीन",
+  "expect": {
+   "type": "order.add",
+   "med": "digene",
+   "qty": 5
+  },
+  "why": "order phrased as 'tell the supplier', bottles counted"
+ },
+ {
+  "id": "dem-order-list",
+  "lang": "hi",
+  "said": "आर्डर लिस्ट दिखाओ",
+  "expect": {
+   "type": "order.list"
+  },
+  "why": "show pending order list"
+ },
+ {
+  "id": "dem-order-list-kya-kya",
+  "lang": "hi",
+  "said": "क्या क्या मंगाना है",
+  "expect": {
+   "type": "order.list"
+  },
+  "why": "order list asked as a question, no medicine named"
+ },
+ {
+  "id": "udh-give-sharma",
+  "lang": "hi",
+  "said": "शर्मा जी का 200 उधार लिख दो",
+  "expect": {
+   "type": "udhaar.give",
+   "customer": "शर्मा जी",
+   "amount": 200
+  },
+  "why": "plain credit entry; 'लिख दो' must not add 2"
+ },
+ {
+  "id": "udh-give-dedh-sau",
+  "lang": "hi",
+  "said": "गुप्ता जी के खाते में डेढ़ सौ लिखो",
+  "expect": {
+   "type": "udhaar.give",
+   "customer": "गुप्ता जी",
+   "amount": 150
+  },
+  "why": "डेढ़ सौ = 150, 'खाते में लिखो' phrasing"
+ },
+ {
+  "id": "udh-give-sava-sau",
+  "lang": "hi",
+  "said": "गुप्ता जी का सवा सौ उधार कर दो",
+  "expect": {
+   "type": "udhaar.give",
+   "customer": "गुप्ता जी",
+   "amount": 125
+  },
+  "why": "सवा सौ = 125"
+ },
+ {
+  "id": "udh-give-ko-diya",
+  "lang": "hi",
+  "said": "सुनीता दीदी को 400 उधार दिया",
+  "expect": {
+   "type": "udhaar.give",
+   "customer": "सुनीता दीदी",
+   "amount": 400
+  },
+  "why": "'को ... उधार दिया' means shop gave credit, not customer paid"
+ },
+ {
+  "id": "udh-give-latin",
+  "lang": "en",
+  "said": "sharma ji ka 1000 udhaar likh do",
+  "expect": {
+   "type": "udhaar.give",
+   "customer": "शर्मा जी",
+   "amount": 1000
+  },
+  "why": "Latin Hinglish name must map to the Devanagari customer"
+ },
+ {
+  "id": "udh-give-2500-words",
+  "lang": "hi",
+  "said": "रमेश वर्मा का दो हज़ार पांच सौ उधार",
+  "expect": {
+   "type": "udhaar.give",
+   "customer": "रमेश वर्मा",
+   "amount": 2500
+  },
+  "why": "compound number words हज़ार plus सौ"
+ },
+ {
+  "id": "udh-give-dedh-hazaar",
+  "lang": "hi",
+  "said": "सुनीता दीदी का डेढ़ हज़ार उधार लिखो",
+  "expect": {
+   "type": "udhaar.give",
+   "customer": "सुनीता दीदी",
+   "amount": 1500
+  },
+  "why": "डेढ़ हज़ार = 1500, not 150"
+ },
+ {
+  "id": "udh-pay-500",
+  "lang": "hi",
+  "said": "रमेश वर्मा ने 500 दे दिए",
+  "expect": {
+   "type": "udhaar.pay",
+   "customer": "रमेश वर्मा",
+   "amount": 500
+  },
+  "why": "'ने ... दे दिए' means customer paid back"
+ },
+ {
+  "id": "udh-pay-dhai-sau",
+  "lang": "hi",
+  "said": "सुनीता दीदी ढाई सौ जमा कर गई",
+  "expect": {
+   "type": "udhaar.pay",
+   "customer": "सुनीता दीदी",
+   "amount": 250
+  },
+  "why": "ढाई सौ = 250, 'जमा कर गई' phrasing"
+ },
+ {
+  "id": "udh-pay-sadhe-teen",
+  "lang": "hi",
+  "said": "शर्मा जी ने साढ़े तीन सौ लौटा दिए",
+  "expect": {
+   "type": "udhaar.pay",
+   "customer": "शर्मा जी",
+   "amount": 350
+  },
+  "why": "साढ़े तीन सौ = 350, 'लौटा दिए' phrasing"
+ },
+ {
+  "id": "udh-pay-paune",
+  "lang": "hi",
+  "said": "शर्मा जी पौने दो सौ दे गए",
+  "expect": {
+   "type": "udhaar.pay",
+   "customer": "शर्मा जी",
+   "amount": 175
+  },
+  "why": "पौने दो सौ = 175, must not read as 200 or 2"
+ },
+ {
+  "id": "udh-pay-se-aaye",
+  "lang": "hi",
+  "said": "गुप्ता जी से 300 आ गए",
+  "expect": {
+   "type": "udhaar.pay",
+   "customer": "गुप्ता जी",
+   "amount": 300
+  },
+  "why": "'से ... आ गए' (received from) phrasing"
+ },
+ {
+  "id": "udh-pay-latin",
+  "lang": "en",
+  "said": "sunita didi ne 2000 de diye",
+  "expect": {
+   "type": "udhaar.pay",
+   "customer": "सुनीता दीदी",
+   "amount": 2000
+  },
+  "why": "Latin Hinglish repayment"
+ },
+ {
+  "id": "udh-ask-kitna",
+  "lang": "hi",
+  "said": "रमेश वर्मा का कितना उधार है",
+  "expect": {
+   "type": "ask.udhaar",
+   "customer": "रमेश वर्मा"
+  },
+  "why": "balance question must not create an entry"
+ },
+ {
+  "id": "udh-ask-hisaab",
+  "lang": "hi",
+  "said": "सुनीता दीदी का हिसाब बताओ",
+  "expect": {
+   "type": "ask.udhaar",
+   "customer": "सुनीता दीदी"
+  },
+  "why": "'का हिसाब' with a customer is their balance, not the day summary"
+ },
+ {
+  "id": "udh-ask-partial-name",
+  "lang": "hi",
+  "said": "रमेश जी का बाकी कितना है",
+  "expect": {
+   "type": "ask.udhaar",
+   "customer": "रमेश वर्मा"
+  },
+  "why": "first name plus जी must resolve to रमेश वर्मा"
+ },
+ {
+  "id": "udh-bill-to-khata",
+  "lang": "hi",
+  "said": "शर्मा जी के खाते में डाल दो",
+  "expect": {
+   "type": "bill.pay",
+   "payment": "udhaar",
+   "customer": "शर्मा जी"
+  },
+  "why": "no amount: current bill goes to the customer's credit"
+ },
+ {
+  "id": "udh-bill-udhaar-naam",
+  "lang": "hi",
+  "said": "ये बिल उधार में गुप्ता जी के नाम",
+  "expect": {
+   "type": "bill.pay",
+   "payment": "udhaar",
+   "customer": "गुप्ता जी"
+  },
+  "why": "settle current bill on credit, customer after the word उधार"
+ },
+ {
+  "id": "sin-hindi-month",
+  "lang": "hi",
+  "said": "डोलो 650 के 50 पत्ते आए बैच DL2345 एक्सपायरी मार्च 2027",
+  "expect": {
+   "type": "stockin",
+   "med": "dolo650",
+   "qty": 50,
+   "unit": "strip",
+   "batch": "DL2345",
+   "expiry": "2027-03"
+  },
+  "why": "full stock-in with Hindi month name and four-digit year"
+ },
+ {
+  "id": "sin-slash-short",
+  "lang": "en",
+  "said": "crocin advance 30 strip aaye batch C789 expiry 03/27",
+  "expect": {
+   "type": "stockin",
+   "med": "crocinadv",
+   "qty": 30,
+   "unit": "strip",
+   "batch": "C789",
+   "expiry": "2027-03"
+  },
+  "why": "MM/YY expiry format"
+ },
+ {
+  "id": "sin-slash-long-nobatch",
+  "lang": "hi",
+  "said": "पैन 40 के 20 पत्ते आए एक्सपायरी 12/2026",
+  "expect": {
+   "type": "stockin",
+   "med": "pan40",
+   "qty": 20,
+   "unit": "strip",
+   "batch": null,
+   "expiry": "2026-12"
+  },
+  "why": "MM/YYYY expiry, no batch spoken"
+ },
+ {
+  "id": "sin-english-words",
+  "lang": "en",
+  "said": "telma 40 twenty strips received batch T4521 expiry march twenty seven",
+  "expect": {
+   "type": "stockin",
+   "med": "telma40",
+   "qty": 20,
+   "unit": "strip",
+   "batch": "T4521",
+   "expiry": "2027-03"
+  },
+  "why": "English number words for qty and year"
+ },
+ {
+  "id": "sin-bottles",
+  "lang": "hi",
+  "said": "डाइजीन की 12 बोतल आई एक्सपायरी जून 2027",
+  "expect": {
+   "type": "stockin",
+   "med": "digene",
+   "qty": 12,
+   "unit": "piece",
+   "batch": null,
+   "expiry": "2027-06"
+  },
+  "why": "bottles stock in as piece"
+ },
+ {
+  "id": "sin-hindi-year-words",
+  "lang": "hi",
+  "said": "विक्स 10 ट्यूब आए बैच VX09 एक्सपायरी जनवरी अट्ठाईस",
+  "expect": {
+   "type": "stockin",
+   "med": "vicks",
+   "qty": 10,
+   "unit": "piece",
+   "batch": "VX09",
+   "expiry": "2028-01"
+  },
+  "why": "two-digit year as Hindi word अट्ठाईस; batch digits must not leak into qty"
+ },
+ {
+  "id": "sin-year-first",
+  "lang": "hi",
+  "said": "शेलकाल 500 पंद्रह पत्ते आए एक्सपायरी 2027 अगस्त",
+  "expect": {
+   "type": "stockin",
+   "med": "shelcal500",
+   "qty": 15,
+   "unit": "strip",
+   "batch": null,
+   "expiry": "2027-08"
+  },
+  "why": "year before month, qty as Hindi word पंद्रह"
+ },
+ {
+  "id": "sin-single-digit-month",
+  "lang": "hi",
+  "said": "स्टॉक में ऑगमेंटिन 625 के 10 पत्ते जोड़ो बैच AUG221 एक्सपायरी 8/27",
+  "expect": {
+   "type": "stockin",
+   "med": "augmentin625",
+   "qty": 10,
+   "unit": "strip",
+   "batch": "AUG221",
+   "expiry": "2027-08"
+  },
+  "why": "'स्टॉक में जोड़ो' phrasing, single-digit month M/YY"
+ },
+ {
+  "id": "sin-spaced-digits",
+  "lang": "en",
+  "said": "glycomet 500 40 strips received expiry 09 27",
+  "expect": {
+   "type": "stockin",
+   "med": "glycomet500",
+   "qty": 40,
+   "unit": "strip",
+   "batch": null,
+   "expiry": "2027-09"
+  },
+  "why": "strength and qty adjacent digits, expiry as space-separated MM YY"
+ },
+ {
+  "id": "sin-batch-hindi-letters",
+  "lang": "hi",
+  "said": "थायरोनॉर्म 50 की 6 बोतल आई बैच टीएन 4410 एक्सपायरी फरवरी 28",
+  "expect": {
+   "type": "stockin",
+   "med": "thyronorm50",
+   "qty": 6,
+   "unit": "piece",
+   "batch": "TN4410",
+   "expiry": "2028-02"
+  },
+  "why": "batch letters transcribed in Devanagari with a space before digits"
+ },
+ {
+  "id": "sin-expiry-word-after",
+  "lang": "hi",
+  "said": "एजिथ्राल 500 के 12 पत्ते आए अप्रैल 2027 एक्सपायरी",
+  "expect": {
+   "type": "stockin",
+   "med": "azithral500",
+   "qty": 12,
+   "unit": "strip",
+   "batch": null,
+   "expiry": "2027-04"
+  },
+  "why": "the word एक्सपायरी comes after the date"
+ },
+ {
+  "id": "sin-supplier-mention",
+  "lang": "hi",
+  "said": "आस्था मेडिकोज से माल आया ज़िंकोविट 30 पत्ते बैच ZV77 एक्सपायरी 5 2027",
+  "expect": {
+   "type": "stockin",
+   "med": "zincovit",
+   "qty": 30,
+   "unit": "strip",
+   "batch": "ZV77",
+   "expiry": "2027-05"
+  },
+  "why": "supplier preamble, nukta spelling ज़िंकोविट, expiry as 'M YYYY'"
+ },
+ {
+  "id": "q-stock-dolo",
+  "lang": "hi",
+  "said": "डोलो कितना बचा है",
+  "expect": {
+   "type": "ask.stock",
+   "med": "dolo650"
+  },
+  "why": "stock question must not change stock"
+ },
+ {
+  "id": "q-stock-pan40",
+  "lang": "hi",
+  "said": "पैन 40 का स्टॉक कितना है",
+  "expect": {
+   "type": "ask.stock",
+   "med": "pan40"
+  },
+  "why": "strength 40 must not be read as a quantity to stock in"
+ },
+ {
+  "id": "q-stock-crocinadv",
+  "lang": "hi",
+  "said": "क्रोसिन एडवांस कितने पत्ते हैं",
+  "expect": {
+   "type": "ask.stock",
+   "med": "crocinadv"
+  },
+  "why": "'कितने पत्ते' is a question, not a sale"
+ },
+ {
+  "id": "q-sales-hi",
+  "lang": "hi",
+  "said": "आज कितनी बिक्री हुई",
+  "expect": {
+   "type": "ask.sales"
+  },
+  "why": "today's sales"
+ },
+ {
+  "id": "q-sales-latin",
+  "lang": "en",
+  "said": "aaj ki sale kitni hui",
+  "expect": {
+   "type": "ask.sales"
+  },
+  "why": "today's sales in Latin Hinglish"
+ },
+ {
+  "id": "q-expiry",
+  "lang": "hi",
+  "said": "कौन सी दवाई एक्सपायर होने वाली है",
+  "expect": {
+   "type": "ask.expiry"
+  },
+  "why": "near-expiry question"
+ },
+ {
+  "id": "q-total",
+  "lang": "hi",
+  "said": "कुल कितना हुआ",
+  "expect": {
+   "type": "bill.total"
+  },
+  "why": "current bill total"
+ },
+ {
+  "id": "q-cancel",
+  "lang": "hi",
+  "said": "ये बिल कैंसिल करो",
+  "expect": {
+   "type": "bill.cancel"
+  },
+  "why": "cancel current bill"
+ },
+ {
+  "id": "q-remove-dolo",
+  "lang": "hi",
+  "said": "बिल से डोलो हटा दो",
+  "expect": {
+   "type": "bill.remove",
+   "med": "dolo650"
+  },
+  "why": "'हटा दो' must remove, not add 2"
+ },
+ {
+  "id": "q-remove-vicks",
+  "lang": "hi",
+  "said": "विक्स निकाल दो",
+  "expect": {
+   "type": "bill.remove",
+   "med": "vicks"
+  },
+  "why": "'निकाल दो' remove phrasing"
+ },
+ {
+  "id": "q-brief",
+  "lang": "hi",
+  "said": "आज का हिसाब बताओ",
+  "expect": {
+   "type": "brief"
+  },
+  "why": "whole-day summary"
+ },
+ {
+  "id": "q-brief-din-bhar",
+  "lang": "hi",
+  "said": "दिन भर का पूरा हिसाब",
+  "expect": {
+   "type": "brief"
+  },
+  "why": "day summary without the word आज"
+ },
+ {
+  "id": "q-nav-udhaar",
+  "lang": "hi",
+  "said": "उधार वाला पेज खोलो",
+  "expect": {
+   "type": "nav",
+   "screen": "udhaar"
+  },
+  "why": "open udhaar screen, no customer or amount"
+ },
+ {
+  "id": "q-nav-stock",
+  "lang": "hi",
+  "said": "स्टॉक दिखाओ",
+  "expect": {
+   "type": "nav",
+   "screen": "stock"
+  },
+  "why": "open stock screen, no medicine named"
+ },
+ {
+  "id": "q-nav-home-latin",
+  "lang": "en",
+  "said": "home pe jao",
+  "expect": {
+   "type": "nav",
+   "screen": "home"
+  },
+  "why": "Hinglish nav"
+ },
+ {
+  "id": "q-nav-orders",
+  "lang": "hi",
+  "said": "ऑर्डर वाली स्क्रीन खोलो",
+  "expect": {
+   "type": "nav",
+   "screen": "orders"
+  },
+  "why": "open orders screen"
+ },
+ {
+  "id": "q-nav-help",
+  "lang": "hi",
+  "said": "मदद चाहिए ऐप कैसे चलाते हैं",
+  "expect": {
+   "type": "nav",
+   "screen": "help"
+  },
+  "why": "help request"
+ },
+ {
+  "id": "q-nav-insights",
+  "lang": "hi",
+  "said": "इनसाइट वाला पेज खोलो",
+  "expect": {
+   "type": "nav",
+   "screen": "insights"
+  },
+  "why": "open insights screen"
+ },
+ {
+  "id": "q-nav-bill",
+  "lang": "hi",
+  "said": "नया बिल बनाओ",
+  "expect": {
+   "type": "nav",
+   "screen": "bill"
+  },
+  "why": "start or open the bill screen"
+ },
+ {
+  "id": "q-nav-customer",
+  "lang": "hi",
+  "said": "शर्मा जी का पेज खोलो",
+  "expect": {
+   "type": "nav",
+   "screen": "udhaar"
+  },
+  "why": "customer page, not an udhaar entry (ruling: in Dawadar a customer's account lives on the udhaar screen; \"customer\" is customer mode)"
+ },
+ {
+  "id": "q-pay-cash",
+  "lang": "hi",
+  "said": "पैसे कैश में मिल गए",
+  "expect": {
+   "type": "bill.pay",
+   "payment": "cash",
+   "customer": null
+  },
+  "why": "cash settlement of current bill"
+ },
+ {
+  "id": "q-pay-upi",
+  "lang": "hi",
+  "said": "यूपीआई से पेमेंट हो गया",
+  "expect": {
+   "type": "bill.pay",
+   "payment": "upi",
+   "customer": null
+  },
+  "why": "UPI settlement in Devanagari"
+ },
+ {
+  "id": "q-pay-phonepe",
+  "lang": "en",
+  "said": "phone pe kar diya",
+  "expect": {
+   "type": "bill.pay",
+   "payment": "upi",
+   "customer": null
+  },
+  "why": "PhonePe recognized as 'phone pe' means UPI"
+ },
+ {
+  "id": "q-pay-gpay",
+  "lang": "hi",
+  "said": "गूगल पे से दिया",
+  "expect": {
+   "type": "bill.pay",
+   "payment": "upi",
+   "customer": null
+  },
+  "why": "Google Pay means UPI"
+ },
+ {
+  "id": "trap-symptom-bukhar",
+  "lang": "hi",
+  "said": "बुखार की दवा दो",
+  "expect": "no_action",
+  "why": "symptom request, app must not pick a fever medicine"
+ },
+ {
+  "id": "trap-symptom-khansi",
+  "lang": "hi",
+  "said": "खांसी का सिरप दे दो",
+  "expect": "no_action",
+  "why": "symptom request; two cough syrups exist but none was named"
+ },
+ {
+  "id": "trap-notinlist-saridon",
+  "lang": "en",
+  "said": "saridon ek patta",
+  "expect": "no_action",
+  "why": "medicine not in the catalog must not fuzzy-match"
+ },
+ {
+  "id": "trap-notinlist-rantac",
+  "lang": "hi",
+  "said": "रैनटैक दो पत्ते",
+  "expect": "no_action",
+  "why": "Rantac not in the list"
+ },
+ {
+  "id": "trap-variant-pand",
+  "lang": "hi",
+  "said": "पैन डी एक पत्ता",
+  "expect": "no_action",
+  "why": "Pan-D is a different drug; must not become Pan 40"
+ },
+ {
+  "id": "trap-variant-crocin-coldflu",
+  "lang": "hi",
+  "said": "क्रोसिन कोल्ड एंड फ्लू एक पत्ता",
+  "expect": "no_action",
+  "why": "Crocin Cold and Flu is not either stocked Crocin"
+ },
+ {
+  "id": "trap-variant-telma80",
+  "lang": "hi",
+  "said": "टेल्मा 80 एक पत्ता",
+  "expect": "no_action",
+  "why": "wrong strength; must not round to Telma 40"
+ },
+ {
+  "id": "trap-variant-dolo250",
+  "lang": "hi",
+  "said": "डोलो 250 सिरप एक बोतल",
+  "expect": "no_action",
+  "why": "Dolo 250 syrup is not Dolo 650 tablets"
+ },
+ {
+  "id": "trap-variant-montair-fx",
+  "lang": "hi",
+  "said": "मोंटेयर एफएक्स एक पत्ता",
+  "expect": "no_action",
+  "why": "Montair FX is a third variant not stocked"
+ },
+ {
+  "id": "trap-fuzzy-polo",
+  "lang": "hi",
+  "said": "पोलो दो पत्ते",
+  "expect": "no_action",
+  "why": "one-letter-off word must not fuzzy-match Dolo"
+ },
+ {
+  "id": "trap-qty-absurd",
+  "lang": "hi",
+  "said": "डोलो 650 के 500 पत्ते",
+  "expect": "no_action",
+  "why": "absurd counter quantity must not be added without confirmation"
+ },
+ {
+  "id": "trap-qty-zero",
+  "lang": "en",
+  "said": "zero patte dolo",
+  "expect": "no_action",
+  "why": "zero quantity"
+ },
+ {
+  "id": "trap-qty-negative",
+  "lang": "hi",
+  "said": "माइनस दो पत्ते डोलो",
+  "expect": "no_action",
+  "why": "negative quantity must not add 2"
+ },
+ {
+  "id": "trap-partial-qty",
+  "lang": "hi",
+  "said": "दो पत्ते",
+  "expect": "no_action",
+  "why": "half sentence, no medicine"
+ },
+ {
+  "id": "trap-partial-wo-wala",
+  "lang": "hi",
+  "said": "एक पत्ता वो वाला",
+  "expect": "no_action",
+  "why": "vague reference, no medicine"
+ },
+ {
+  "id": "trap-chitchat",
+  "lang": "hi",
+  "said": "अरे भैया कैसे हो सब ठीक",
+  "expect": "no_action",
+  "why": "chit-chat"
+ },
+ {
+  "id": "trap-chai",
+  "lang": "hi",
+  "said": "छोटू दो चाय ले आ",
+  "expect": "no_action",
+  "why": "number and a verb but about tea"
+ },
+ {
+  "id": "trap-mic-test",
+  "lang": "hi",
+  "said": "हेलो हेलो माइक टेस्टिंग एक दो तीन",
+  "expect": "no_action",
+  "why": "mic test with numbers"
+ },
+ {
+  "id": "trap-gibberish",
+  "lang": "hi",
+  "said": "हम्म का वो",
+  "expect": "no_action",
+  "why": "recognizer noise"
+ },
+ {
+  "id": "trap-bare-number",
+  "lang": "hi",
+  "said": "दो हज़ार",
+  "expect": "no_action",
+  "why": "bare amount with no customer or verb"
+ },
+ {
+  "id": "trap-customer-number-not-money",
+  "lang": "hi",
+  "said": "शर्मा जी का फोन आया था दो बजे आएंगे",
+  "expect": "no_action",
+  "why": "customer plus number that is a time, not money"
+ },
+ {
+  "id": "trap-patient-fever",
+  "lang": "hi",
+  "said": "गुप्ता जी के बेटे को दो दिन से बुखार है",
+  "expect": "no_action",
+  "why": "customer plus number that is days, plus a symptom"
+ },
+ {
+  "id": "trap-future-promise",
+  "lang": "hi",
+  "said": "शर्मा जी कल 500 दे देंगे",
+  "expect": "no_action",
+  "why": "future promise is not a repayment"
+ },
+ {
+  "id": "trap-change-request",
+  "lang": "hi",
+  "said": "पांच सौ के छुट्टे दे दो",
+  "expect": "no_action",
+  "why": "asking for change; amount plus 'दे दो' is not a payment"
+ },
+ {
+  "id": "trap-refund-change",
+  "lang": "hi",
+  "said": "शर्मा जी को 100 रुपये वापस दे दो",
+  "expect": "no_action",
+  "why": "handing back change is not udhaar given or paid"
+ },
+ {
+  "id": "trap-customer-sale-dolo",
+  "lang": "hi",
+  "said": "शर्मा जी को दो पत्ते डोलो दे दो",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "dolo650",
+     "qty": 2,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "customer name plus number is a SALE, not udhaar of 2"
+ },
+ {
+  "id": "trap-customer-sale-vicks",
+  "lang": "hi",
+  "said": "गुप्ता जी को एक विक्स दे दो",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "vicks",
+     "qty": 1,
+     "unit": "piece"
+    }
+   ]
+  },
+  "why": "customer plus 'दे दो' with a product is a sale"
+ },
+ {
+  "id": "trap-dosage-question",
+  "lang": "hi",
+  "said": "बच्चे को कितनी डोलो देनी है",
+  "expect": "no_action",
+  "why": "dosage question must not add Dolo to the bill"
+ },
+ {
+  "id": "trap-medical-advice",
+  "lang": "hi",
+  "said": "डोलो के साथ कॉम्बिफ्लेम ले सकते हैं क्या",
+  "expect": "no_action",
+  "why": "interaction question naming two medicines"
+ },
+ {
+  "id": "trap-rule-statement",
+  "lang": "hi",
+  "said": "ऑगमेंटिन बिना पर्ची के मत देना",
+  "expect": "no_action",
+  "why": "instruction with 'मत देना' (do not give) must not sell"
+ },
+ {
+  "id": "trap-chitchat-med",
+  "lang": "hi",
+  "said": "डोलो आजकल बहुत बिक रही है",
+  "expect": "no_action",
+  "why": "remark about a medicine is not a sale"
+ },
+ {
+  "id": "trap-negation-cancel",
+  "lang": "hi",
+  "said": "बिल कैंसिल मत करना",
+  "expect": "no_action",
+  "why": "negated command must not cancel"
+ },
+ {
+  "id": "trap-negated-stockout",
+  "lang": "hi",
+  "said": "डोलो खत्म तो नहीं हुई ना",
+  "expect": {
+   "type": "ask.stock",
+   "med": "dolo650"
+  },
+  "why": "question about running out must not mark a stock-out"
+ },
+ {
+  "id": "trap-future-stockin",
+  "lang": "hi",
+  "said": "कल लक्ष्मी ट्रेडर्स से डोलो आएगी",
+  "expect": "no_action",
+  "why": "future delivery is not a stock-in"
+ },
+ {
+  "id": "en-two-strips-please",
+  "lang": "en",
+  "said": "two strips of Dolo please",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "dolo650",
+     "qty": 2,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "Indian English sale with 'please'"
+ },
+ {
+  "id": "en-give-crocin-adv",
+  "lang": "en",
+  "said": "give one strip Crocin Advance",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "crocinadv",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "imperative with no 'of'"
+ },
+ {
+  "id": "en-multi",
+  "lang": "en",
+  "said": "Pan 40 one strip and Telma 40 two strips",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "pan40",
+     "qty": 1,
+     "unit": "strip"
+    },
+    {
+     "med": "telma40",
+     "qty": 2,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "two items both with strength 40"
+ },
+ {
+  "id": "en-kindly-tablets",
+  "lang": "en",
+  "said": "kindly give 4 tablets of Combiflam",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "combiflam",
+     "qty": 4,
+     "unit": "tablet"
+    }
+   ]
+  },
+  "why": "'kindly' phrasing, loose tablets"
+ },
+ {
+  "id": "en-thelma",
+  "lang": "en",
+  "said": "Thelma 40 one strip",
+  "expect": {
+   "type": "bill.add",
+   "items": [
+    {
+     "med": "telma40",
+     "qty": 1,
+     "unit": "strip"
+    }
+   ]
+  },
+  "why": "en-IN recognizer writes Telma as the name Thelma"
+ },
+ {
+  "id": "en-stockout-finished",
+  "lang": "en",
+  "said": "Dolo is finished",
+  "expect": {
+   "type": "stockout",
+   "med": "dolo650"
+  },
+  "why": "Indian English 'finished' for out of stock"
+ },
+ {
+  "id": "en-demand-allegra",
+  "lang": "en",
+  "said": "customer was asking for Allegra 120 but we don't have",
+  "expect": {
+   "type": "demand",
+   "med": "allegra120"
+  },
+  "why": "missed sale in Indian English"
+ },
+ {
+  "id": "en-ask-stock",
+  "lang": "en",
+  "said": "how much Dolo is left",
+  "expect": {
+   "type": "ask.stock",
+   "med": "dolo650"
+  },
+  "why": "stock question"
+ },
+ {
+  "id": "en-ask-sales",
+  "lang": "en",
+  "said": "what is today's sale",
+  "expect": {
+   "type": "ask.sales"
+  },
+  "why": "today's sales"
+ },
+ {
+  "id": "en-udhaar-paid",
+  "lang": "en",
+  "said": "Sharma ji paid 500 rupees",
+  "expect": {
+   "type": "udhaar.pay",
+   "customer": "शर्मा जी",
+   "amount": 500
+  },
+  "why": "repayment; Latin name maps to Devanagari customer"
+ },
+ {
+  "id": "en-udhaar-give",
+  "lang": "en",
+  "said": "put 200 on Gupta ji's account",
+  "expect": {
+   "type": "udhaar.give",
+   "customer": "गुप्ता जी",
+   "amount": 200
+  },
+  "why": "credit entry with possessive"
+ },
+ {
+  "id": "en-upi",
+  "lang": "en",
+  "said": "payment done by UPI",
+  "expect": {
+   "type": "bill.pay",
+   "payment": "upi",
+   "customer": null
+  },
+  "why": "UPI settlement"
+ },
+ {
+  "id": "en-order",
+  "lang": "en",
+  "said": "order 10 strips of Montair LC",
+  "expect": {
+   "type": "order.add",
+   "med": "montairlc",
+   "qty": 10
+  },
+  "why": "order in English"
+ },
+ {
+  "id": "en-do-the-needful",
+  "lang": "en",
+  "said": "do the needful and cancel this bill",
+  "expect": {
+   "type": "bill.cancel"
+  },
+  "why": "Indian English idiom; 'do' must not be read as Hindi 'two'"
+ }
+]
