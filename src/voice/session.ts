@@ -1,0 +1,165 @@
+import { normalize } from '../domain/match';
+import type { Lang } from '../domain/types';
+import type { Reply } from './conversation';
+import type { ListenResult } from './speech';
+
+export type SessionStatus = 'closed' | 'speaking' | 'listening' | 'thinking' | 'typing' | 'done';
+export type SessionNotice = 'micDenied' | 'noNet' | 'noMic' | null;
+
+export type SessionDeps = {
+  speak(text: string): Promise<void>;
+  stopSpeaking(): void;
+  listen(onInterim: (t: string) => void): { done: Promise<ListenResult>; stop(): void };
+  canListen(): boolean;
+  /** Runs one line through the conversation and shows its result on screen. */
+  run(text: string): Reply;
+  /** True when the reply waits for an answer: a pending question, answer buttons, or "say it again". */
+  expectsMore(r: Reply): boolean;
+  greeting(): string;
+  lang(): Lang;
+  onStatus(s: SessionStatus): void;
+  onTurn(who: 'me' | 'app', text: string): void;
+  onInterim(t: string): void;
+  onNotice(n: SessionNotice): void;
+  /** Drops a half-asked conversation question. */
+  cancel(): void;
+  wait(ms: number): Promise<void>;
+};
+
+export const MAX_TURNS = 12;
+const CLOSE_AFTER_MS = 2500;
+
+const STOP = new Set(['रुको', 'रुकिए', 'बस', 'बस करो', 'बंद', 'बंद करो', 'कुछ नहीं', 'ruko', 'bas', 'bas karo', 'band', 'band karo', 'kuch nahi', 'stop', 'close', 'that s all', 'thats all', 'nothing', 'cancel'].map(normalize));
+
+/** A short line that only means "stop listening". */
+export function isStop(text: string): boolean {
+  const n = normalize(text);
+  return n.split(' ').length <= 3 && STOP.has(n);
+}
+
+/**
+ * One tap opens a conversation: greet, listen until the person goes quiet, act, speak the reply,
+ * and listen again only while the reply waits for an answer. It never listens while speaking.
+ */
+export function createSession(d: SessionDeps) {
+  let status: SessionStatus = 'closed';
+  let gen = 0;
+  let mode: 'voice' | 'typing' = 'voice';
+  let mic: { stop(): void } | null = null;
+  let turns = 0;
+  let silences = 0;
+  const L = (hi: string, en: string) => (d.lang() === 'hi' ? hi : en);
+
+  const set = (s: SessionStatus) => { status = s; d.onStatus(s); };
+  const alive = (g: number) => g === gen && status !== 'closed';
+
+  async function say(g: number, text: string) {
+    if (!alive(g)) return;
+    set('speaking');
+    d.onTurn('app', text);
+    await d.speak(text);
+  }
+
+  async function finish(g: number, r: Reply) {
+    if (!alive(g)) return;
+    set('done');
+    if (r.share) return; // keep the panel up so the WhatsApp link can be tapped
+    await d.wait(CLOSE_AFTER_MS);
+    if (alive(g) && status === 'done') set('closed');
+  }
+
+  async function respond(g: number, r: Reply) {
+    turns++;
+    await say(g, r.text);
+    if (!alive(g)) return;
+    if (mode === 'typing') { set('typing'); return; }
+    // The next listen runs on its own; the caller (a tap, a typed line) is done once its reply is spoken.
+    if (d.expectsMore(r) && turns < MAX_TURNS) { void listenLoop(g); return; }
+    return finish(g, r);
+  }
+
+  function toTyping(g: number, notice: SessionNotice) {
+    if (!alive(g)) return;
+    mode = 'typing';
+    d.onNotice(notice);
+    set('typing');
+  }
+
+  async function listenLoop(g: number): Promise<void> {
+    if (!alive(g)) return;
+    set('listening');
+    const h = d.listen(d.onInterim);
+    mic = h;
+    const r = await h.done;
+    if (mic === h) mic = null;
+    if (!alive(g)) return; // a tap, a typed line or close() took over this turn
+    if (r.error === 'not-allowed' || r.error === 'service-not-allowed' || r.error === 'audio-capture') return toTyping(g, 'micDenied');
+    if (r.error === 'network') return toTyping(g, 'noNet');
+    if (r.error === 'unsupported') return toTyping(g, 'noMic');
+    const text = r.text.trim();
+    if (!text) {
+      silences++;
+      if (silences >= 2) return close();
+      await say(g, L('कुछ सुनाई नहीं दिया, फिर से बोलिए।', "I didn't hear anything, please say it again."));
+      return listenLoop(g);
+    }
+    silences = 0;
+    d.onTurn('me', text);
+    if (isStop(text)) return close();
+    set('thinking');
+    return respond(g, d.run(text));
+  }
+
+  function open() {
+    if (status !== 'closed') return;
+    gen++;
+    const g = gen;
+    turns = 0;
+    silences = 0;
+    mode = d.canListen() ? 'voice' : 'typing';
+    d.onNotice(mode === 'typing' ? 'noMic' : null);
+    set('speaking');
+    void (async () => {
+      await say(g, d.greeting());
+      if (!alive(g)) return;
+      if (mode === 'typing') set('typing'); else await listenLoop(g);
+    })();
+  }
+
+  function close() {
+    gen++;
+    mic?.stop();
+    mic = null;
+    d.stopSpeaking();
+    d.cancel();
+    set('closed');
+  }
+
+  /** A tap or typed line while the panel is open: it replaces whatever was being heard and becomes this turn. */
+  async function input(run: () => Reply) {
+    if (status === 'closed') return;
+    gen++;
+    const g = gen;
+    const m = mic;
+    mic = null;
+    m?.stop();
+    d.stopSpeaking();
+    silences = 0;
+    set('thinking');
+    await respond(g, run());
+  }
+
+  /** The person chose to type instead of talking. */
+  function typing() {
+    if (status === 'closed') return;
+    gen++;
+    const m = mic;
+    mic = null;
+    m?.stop();
+    d.stopSpeaking();
+    mode = 'typing';
+    set('typing');
+  }
+
+  return { open, close, input, typing, status: () => status };
+}

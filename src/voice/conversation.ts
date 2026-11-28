@@ -15,6 +15,8 @@ export type Reply = {
   share?: string;
   /** Ask the UI to open the tap list of medicines. */
   tapList?: boolean;
+  /** The person should simply say it again (the voice session keeps listening). */
+  again?: boolean;
 };
 
 type Step = { parse: Pending; ask: () => Reply; on: (i: Intent) => Reply | null };
@@ -103,7 +105,7 @@ function askQty(m: Medicine, then: (qty: number, unit: SaleUnit) => Reply): Repl
 /** A weak match is never acted on silently: ask "<name>?" first. */
 function ifSure(m: Medicine, sure: boolean, then: () => Reply): Reply {
   if (sure) return then();
-  return confirm(() => L(`${name(m)}?`, `${name(m)}?`), then, () => reply('ठीक है, दोबारा बोलिए।', 'OK, please say it again.'));
+  return confirm(() => L(`${name(m)}?`, `${name(m)}?`), then, () => reply('ठीक है, दोबारा बोलिए।', 'OK, please say it again.', { again: true }));
 }
 
 function repeat(): Reply {
@@ -220,7 +222,7 @@ function route(i: Intent): Reply {
         if (i.guesses.length) return reply('इनमें से कोई?', 'One of these?', { buttons: i.guesses.map((m) => ({ label: name(m), intent: { type: 'bill.add', items: [{ medicine: m, qty: 1, unit: m.unit === 'strip' ? 'strip' : 'piece', sure: true }] } as Intent })) });
         return reply('समझ नहीं आया, नीचे से टैप करके चुनिए।', "I didn't get that. Please pick from the list below.", { tapList: true });
       }
-      return reply('आवाज़ साफ़ नहीं आई, दोबारा बोलिए।', "I didn't catch that, please say it again.");
+      return reply('आवाज़ साफ़ नहीं आई, दोबारा बोलिए।', "I didn't catch that, please say it again.", { again: true });
     }
     default: return reply('अभी कोई सवाल नहीं पूछा है।', "There's no question to answer right now.");
   }

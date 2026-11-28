@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { canListen, hasVoice, listen } from '../src/voice/speech';
 
 describe('speech without browser support (Firefox, some Safari, tests)', () => {
@@ -11,5 +11,41 @@ describe('speech without browser support (Firefox, some Safari, tests)', () => {
   });
   it('reports no voice to speak with', () => {
     expect(hasVoice('hi')).toBe(false);
+  });
+});
+
+describe('turn-taking helpers without browser support', () => {
+  it('listenOnce resolves unsupported instead of throwing', async () => {
+    const { listenOnce } = await import('../src/voice/speech');
+    await expect(listenOnce('hi', () => {}).done).resolves.toEqual({ text: '', error: 'unsupported' });
+  });
+  it('speakAsync resolves at once when there is nothing to speak with', async () => {
+    const { speakAsync } = await import('../src/voice/speech');
+    await expect(speakAsync('नमस्ते', 'hi')).resolves.toBeUndefined();
+  });
+  it('beep is a no-op without Web Audio', async () => {
+    const { beep } = await import('../src/voice/speech');
+    expect(() => beep()).not.toThrow();
+  });
+});
+
+describe('speakAsync when the browser never says it finished', () => {
+  it('still resolves by its timeout', async () => {
+    vi.useFakeTimers();
+    const spoken: unknown[] = [];
+    const g = globalThis as Record<string, unknown>;
+    g.window = { speechSynthesis: { getVoices: () => [{ lang: 'hi-IN' }], cancel: () => {}, speak: (u: unknown) => spoken.push(u) } };
+    g.SpeechSynthesisUtterance = class { constructor(public text: string) {} };
+    vi.resetModules();
+    const { speakAsync } = await import('../src/voice/speech');
+    let done = false;
+    void speakAsync('डोलो 650 के दो पत्ते', 'hi').then(() => { done = true; });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(spoken).toHaveLength(1);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(done).toBe(true);
+    delete g.window; delete g.SpeechSynthesisUtterance;
+    vi.useRealTimers();
   });
 });

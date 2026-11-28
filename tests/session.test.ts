@@ -1,0 +1,191 @@
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ListenResult } from '../src/voice/speech';
+import type { SessionDeps, SessionStatus } from '../src/voice/session';
+
+type Store = typeof import('../src/store/store');
+type Conv = typeof import('../src/voice/conversation');
+type Sess = typeof import('../src/voice/session');
+let store: Store;
+let conv: Conv;
+let sess: Sess;
+
+const month = (n: number) => { const d = new Date(); d.setMonth(d.getMonth() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const heard = (text: string): ListenResult => ({ text, error: null });
+const silence: ListenResult = { text: '', error: 'no-speech' };
+const settle = async () => { for (let i = 0; i < 200; i++) await Promise.resolve(); };
+
+beforeEach(async () => {
+  globalThis.indexedDB = new IDBFactory();
+  vi.resetModules();
+  store = await import('../src/store/store');
+  conv = await import('../src/voice/conversation');
+  sess = await import('../src/voice/session');
+  await store.init();
+  store.startEmpty();
+  store.setLang('hi');
+  const dolo = store.addMedicine({ name: 'Dolo 650', nameHi: 'डोलो 650', salt: 'paracetamol 650mg', unit: 'strip', packSize: 10, mrp: 30, reorderLevel: 5, defaultSupplierId: null });
+  store.stockIn({ medicineId: dolo.id, qtyBase: 200, batchNo: 'D1', expiry: month(9), mrp: 30, supplierId: null });
+});
+
+/** Fake speech: records the order of calls; a listen with no scripted result waits until stopped. */
+function harness(script: ListenResult[], canListen = true) {
+  const log: string[] = [];
+  const status: SessionStatus[] = [];
+  const turns: string[] = [];
+  const notices: (string | null)[] = [];
+  let speaking = false;
+  const deps: SessionDeps = {
+    speak: async (text) => { speaking = true; log.push(`speak:${text}`); await Promise.resolve(); await Promise.resolve(); speaking = false; },
+    stopSpeaking: () => { log.push('stopSpeaking'); },
+    listen: () => {
+      if (speaking) log.push('LISTEN WHILE SPEAKING');
+      log.push('listen');
+      const next = script.shift();
+      if (next) return { done: Promise.resolve(next), stop: () => log.push('stop') };
+      let end: (r: ListenResult) => void = () => {};
+      const done = new Promise<ListenResult>((r) => { end = r; });
+      return { done, stop: () => { log.push('stop'); end({ text: '', error: 'aborted' }); } };
+    },
+    canListen: () => canListen,
+    run: (text) => conv.handle(text),
+    expectsMore: (r) => conv.getPending() !== null || r.buttons.length > 0 || r.again === true,
+    greeting: () => 'नमस्ते, बोलिए।',
+    lang: () => 'hi',
+    onStatus: (s) => status.push(s),
+    onTurn: (who, text) => turns.push(`${who}:${text}`),
+    onInterim: () => {},
+    onNotice: (n) => notices.push(n),
+    cancel: () => conv.cancelPending(),
+    wait: async () => {},
+  };
+  const session = sess.createSession(deps);
+  return { session, log, status, turns, notices, listens: () => log.filter((l) => l === 'listen').length };
+}
+
+describe('turn-taking voice session', () => {
+  it('opens with the greeting, then listens, never while speaking', async () => {
+    const h = harness([]);
+    h.session.open();
+    await settle();
+    expect(h.log.slice(0, 2)).toEqual(['speak:नमस्ते, बोलिए।', 'listen']);
+    expect(h.session.status()).toBe('listening');
+    expect(h.log).not.toContain('LISTEN WHILE SPEAKING');
+  });
+
+  it('bills by voice across turns and stops listening once the bill is saved', async () => {
+    const h = harness([heard('दो पत्ते डोलो'), heard('नकद'), heard('हाँ')]);
+    h.session.open();
+    await settle();
+    expect(store.getState().bills).toHaveLength(1);
+    expect(h.listens()).toBe(3);
+    expect(h.log).not.toContain('LISTEN WHILE SPEAKING');
+    // The saved bill offers a WhatsApp link, so the panel waits in "done" for that tap.
+    expect(h.session.status()).toBe('done');
+    h.session.close();
+    expect(h.session.status()).toBe('closed');
+  });
+
+  it('closes by itself when the reply needs nothing more', async () => {
+    const h = harness([heard('रिपोर्ट दिखाओ')]);
+    h.session.open();
+    await settle();
+    expect(h.session.status()).toBe('closed');
+    expect(h.listens()).toBe(1);
+  });
+
+  it('asks again after one silence and closes after two', async () => {
+    const h = harness([silence, silence]);
+    h.session.open();
+    await settle();
+    expect(h.log.some((l) => l.startsWith('speak:कुछ सुनाई नहीं दिया'))).toBe(true);
+    expect(h.listens()).toBe(2);
+    expect(h.session.status()).toBe('closed');
+  });
+
+  it('"रुको" closes and drops the half-asked question', async () => {
+    const h = harness([heard('दो पत्ते डोलो'), heard('नकद'), heard('रुको')]);
+    h.session.open();
+    await settle();
+    expect(h.session.status()).toBe('closed');
+    expect(conv.getPending()).toBeNull();
+    expect(store.getState().bills).toHaveLength(0);
+  });
+
+  it('close() while listening stops the mic and the voice and drops the question', async () => {
+    const h = harness([heard('दो पत्ते डोलो'), heard('नकद')]);
+    h.session.open();
+    await settle();
+    expect(conv.getPending()).not.toBeNull();
+    h.session.close();
+    await settle();
+    expect(h.log).toContain('stop');
+    expect(h.log).toContain('stopSpeaking');
+    expect(conv.getPending()).toBeNull();
+    expect(h.session.status()).toBe('closed');
+  });
+
+  it('a tap while listening becomes the turn and the cut-off listen is ignored', async () => {
+    const h = harness([]);
+    h.session.open();
+    await settle();
+    const dolo = store.getState().meds[0];
+    await h.session.input(() => conv.tapPress({ type: 'bill.add', items: [{ medicine: dolo, qty: 1, unit: 'strip', sure: true }] }));
+    await settle();
+    expect(h.log).toContain('stop');
+    expect(h.log.some((l) => l.startsWith('speak:कुछ सुनाई नहीं दिया'))).toBe(false);
+    expect(store.getState().openBill).toHaveLength(1);
+    expect(h.session.status()).toBe('listening');
+    expect(h.log).not.toContain('LISTEN WHILE SPEAKING');
+  });
+
+  it('switches to typing when the mic is denied, without listening again', async () => {
+    const h = harness([{ text: '', error: 'not-allowed' }]);
+    h.session.open();
+    await settle();
+    expect(h.notices).toContain('micDenied');
+    expect(h.session.status()).toBe('typing');
+    expect(h.listens()).toBe(1);
+  });
+
+  it('opens straight into typing without speech recognition, and typed lines stay in typing', async () => {
+    const h = harness([], false);
+    h.session.open();
+    await settle();
+    expect(h.session.status()).toBe('typing');
+    expect(h.notices).toContain('noMic');
+    await h.session.input(() => conv.handle('दो पत्ते डोलो'));
+    await settle();
+    expect(store.getState().openBill).toHaveLength(1);
+    expect(h.session.status()).toBe('typing');
+    expect(h.listens()).toBe(0);
+  });
+
+  it('closes after 12 turns', async () => {
+    store.addToBill(store.getState().meds[0].id, 10, 'strip');
+    const h = harness(Array.from({ length: 20 }, () => heard('कुल कितना हुआ')));
+    h.session.open();
+    await settle();
+    expect(h.listens()).toBe(12);
+    expect(h.session.status()).toBe('closed');
+  });
+
+  it('records both sides of the conversation', async () => {
+    const h = harness([heard('रिपोर्ट दिखाओ')]);
+    h.session.open();
+    await settle();
+    expect(h.turns[0]).toBe('app:नमस्ते, बोलिए।');
+    expect(h.turns[1]).toBe('me:रिपोर्ट दिखाओ');
+    expect(h.turns[2].startsWith('app:')).toBe(true);
+  });
+});
+
+describe('stop phrases', () => {
+  it.each(['रुको', 'बस', 'बंद करो', 'stop', "that's all", 'bas karo'])('"%s" stops', (t) => {
+    expect(sess.isStop(t)).toBe(true);
+  });
+  it.each(['बस स्टॉप वाली दवा दो पत्ते', 'दो पत्ते डोलो', 'नहीं'])('"%s" does not stop', (t) => {
+    expect(sess.isStop(t)).toBe(false);
+  });
+});
