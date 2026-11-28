@@ -1,5 +1,6 @@
 import { interpret, parseExpiry, type BillItem, type Intent, type Payment, type Pending } from '../domain/intents';
 import { expiryProblem, nearExpiry, stockOf, substitutes, toBase } from '../domain/inventory';
+import { mostMissed } from '../domain/insights';
 import { balance } from '../domain/ledger';
 import { matchName, normalize } from '../domain/match';
 import type { Medicine, SaleUnit, Screen } from '../domain/types';
@@ -224,6 +225,7 @@ function route(i: Intent): Reply {
       });
     }
     case 'many': queue = [...i.intents.slice(1), ...queue]; return route(i.intents[0]);
+    case 'brief': return brief();
     case 'chat':
       if (i.kind === 'thanks') return reply('आपका स्वागत है!', "You're welcome!");
       if (i.kind === 'who') return reply(`मैं दवादार हूँ, आपकी दुकान का सहायक। बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालता हूँ। जैसे ${example('hi')}।`, `I'm Dawadar, your shop assistant. I handle bills, stock, orders and udhaar by voice. Try ${example('en')}.`, { again: true });
@@ -495,6 +497,34 @@ function orderFlow(m: Medicine, qty: number | null): Reply {
   const add = () => { store.addOrder(m.id, qty); return reply(`${m.nameHi}, ${orderQtyLabel(m, qty)} ऑर्डर में डाले।`, `Added ${orderQtyLabel(m, qty)} of ${m.name} to orders.`, { nav: 'orders' }); };
   if (qty >= 50) return confirm(() => L(`${m.nameHi}, ${orderQtyLabel(m, qty)} ऑर्डर करूं? सही है?`, `Order ${orderQtyLabel(m, qty)} of ${m.name}? Is that right?`), add, () => reply('ठीक है, ऑर्डर नहीं डाला।', 'OK, not ordered.'));
   return add();
+}
+
+/** "Dawadar speaks first": the day in one breath, from the shop's own records, ending with the order list. */
+function brief(): Reply {
+  const s = store.getState();
+  const from = startOfDay();
+  const bills = s.bills.filter((b) => b.at >= from);
+  const sales = bills.reduce((n, b) => n + b.total, 0);
+  const parts: string[] = [bills.length
+    ? L(`आज ${money(sales)} की सेल, ${bills.length} बिल।`, `Today: ${money(sales)} from ${bills.length} ${bills.length === 1 ? 'bill' : 'bills'}.`)
+    : L('आज अभी कोई बिक्री नहीं हुई।', 'No sales yet today.')];
+  const missed = mostMissed(s.demand.filter((d) => d.at >= from), s.meds, 3);
+  if (missed.length) parts.push(L(`माँगी गईं पर नहीं थीं: ${missed.map((x) => `${name(x.medicine)} (${x.count} बार)`).join(', ')}।`, `Asked for but not in stock: ${missed.map((x) => `${name(x.medicine)} (${x.count})`).join(', ')}.`));
+  const expiring = nearExpiry(s.batches).sort((a, b) => a.expiry.localeCompare(b.expiry));
+  if (expiring.length) {
+    const first = s.meds.find((m) => m.id === expiring[0].medicineId);
+    const what = first ? `${name(first)} (${monthText(expiring[0].expiry)})` : monthText(expiring[0].expiry);
+    parts.push(L(`जल्दी एक्सपायर: ${expiring.length} बैच, सबसे पहले ${what}।`, `Expiring soon: ${expiring.length} ${expiring.length === 1 ? 'batch' : 'batches'}, first ${what}.`));
+  }
+  const owed = s.customers.map((c) => ({ c, due: balance(c.id, s.ledger) })).filter((x) => x.due > 0).sort((a, b) => b.due - a.due);
+  if (owed.length) {
+    const total = owed.reduce((n, x) => n + x.due, 0);
+    parts.push(L(`उधार बाकी: ${money(total)}, सबसे ज़्यादा ${owed[0].c.name}।`, `Udhaar due: ${money(total)}, most from ${owed[0].c.name}.`));
+  }
+  const text = parts.join(' ');
+  const toOrder = missed.length > 0 || s.orders.some((o) => o.status === 'open');
+  if (!toOrder) return { text, buttons: [] };
+  return confirm(() => `${text} ${L('ऑर्डर लिस्ट भेज दूँ?', 'Send the order list?')}`, () => orderList(), () => reply('ठीक है।', 'OK.'));
 }
 
 function orderList(): Reply {

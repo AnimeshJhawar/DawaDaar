@@ -32,6 +32,7 @@ const GROUPS: Group[] = [
     { hi: 'शर्मा जी का कितना बाकी है', en: 'how much does sharma owe', noteHi: 'बाकी रकम बताएगा', noteEn: 'Tells the balance' },
   ] },
   { titleHi: 'रिपोर्ट और स्क्रीन', titleEn: 'Reports and screens', items: [
+    { hi: 'आज का हिसाब', en: "today's summary", noteHi: 'दिन की सेल, छूटी दवाएँ, एक्सपायरी और उधार सुनाएगा, फिर ऑर्डर पूछेगा', noteEn: 'Reads the day: sales, missed medicines, expiry and udhaar, then offers the order' },
     { hi: 'आज की सेल कितनी हुई', en: "today's sales", noteHi: 'आज की कुल सेल', noteEn: "Today's total" },
     { hi: 'रिपोर्ट दिखाओ', en: 'show reports', noteHi: 'रिपोर्ट स्क्रीन खोलेगा', noteEn: 'Opens the reports screen' },
   ] },
