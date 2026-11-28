@@ -5,6 +5,7 @@ import { balance } from '../domain/ledger';
 import { matchName, normalize } from '../domain/match';
 import type { Medicine, SaleUnit, Screen } from '../domain/types';
 import * as store from '../store/store';
+import type { Understood, UnderstandReq } from './brain';
 
 export type Button = { label: string; intent: Intent };
 export type Reply = {
@@ -130,6 +131,27 @@ export function cancelPending() { pending = null; queue = []; }
 export function handle(text: string): Reply {
   const s = store.getState();
   const intent = interpret(text, { pending: pending?.parse ?? null, meds: s.meds, customers: s.customers, suppliers: s.suppliers });
+  return press(intent);
+}
+
+/**
+ * The same as handle(), but a line the rules cannot parse (with no question pending) is first shown to the AI.
+ * The AI's reading is read back and runs through handle() only on "yes", so every rule and guardrail still applies.
+ */
+export async function handleAsync(text: string, ask?: (r: UnderstandReq) => Promise<Understood>): Promise<Reply> {
+  const s = store.getState();
+  const intent = interpret(text, { pending: pending?.parse ?? null, meds: s.meds, customers: s.customers, suppliers: s.suppliers });
+  if (intent.type !== 'unclear' || pending || !ask || !s.meds.length) return press(intent);
+  const u = await ask({ text, lang: lang(), medicines: s.meds.map((m) => `${m.name} | ${m.nameHi}`), customers: s.customers.map((c) => c.name) });
+  if (pending) return press(intent); // a tap took over while the AI was thinking
+  if (u.kind === 'not_shop') {
+    fails = 0;
+    return reply('यह दुकान का काम नहीं लगता। दवा, बिल, स्टॉक, ऑर्डर या उधार के बारे में बोलिए।', "That doesn't sound like shop work. Ask me about medicines, bills, stock, orders or udhaar.", { again: true });
+  }
+  if (u.kind === 'command') {
+    const cmd = u.text.replace(/["“”]/g, '');
+    return confirm(() => L(`समझा: "${cmd}"। सही है?`, `Understood: "${cmd}". Is that right?`), () => handle(cmd), () => reply('ठीक है, दोबारा बोलिए।', 'OK, please say it again.', { again: true }));
+  }
   return press(intent);
 }
 

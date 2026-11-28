@@ -12,7 +12,7 @@ export type SessionDeps = {
   listen(onInterim: (t: string) => void): { done: Promise<ListenResult>; stop(): void };
   canListen(): boolean;
   /** Runs one line through the conversation and shows its result on screen. */
-  run(text: string): Reply;
+  run(text: string): Reply | Promise<Reply>;
   /** True when the reply waits for an answer: a pending question, answer buttons, or "say it again". */
   expectsMore(r: Reply): boolean;
   greeting(): string;
@@ -114,7 +114,9 @@ export function createSession(d: SessionDeps) {
     d.onTurn('me', text);
     if (isStop(text)) return close();
     set('thinking');
-    return respond(g, d.run(text));
+    const reply = await d.run(text);
+    if (!alive(g)) return; // closed, or a tap took over, while it was thinking
+    return respond(g, reply);
   }
 
   function open() {
@@ -144,7 +146,7 @@ export function createSession(d: SessionDeps) {
   }
 
   /** A tap or typed line while the panel is open: it replaces whatever was being heard and becomes this turn. */
-  async function input(run: () => Reply) {
+  async function input(run: () => Reply | Promise<Reply>) {
     if (status === 'closed') return;
     gen++;
     const g = gen;
@@ -154,7 +156,9 @@ export function createSession(d: SessionDeps) {
     d.stopSpeaking();
     silences = 0;
     set('thinking');
-    await respond(g, run());
+    const r = await run();
+    if (!alive(g)) return;
+    await respond(g, r);
   }
 
   /** The person chose to type instead of talking. */

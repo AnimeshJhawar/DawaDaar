@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import type { Intent } from '../domain/intents';
 import type { Screen } from '../domain/types';
-import { handle, tapPress, type Reply } from '../voice/conversation';
+import { handleAsync, tapPress, type Reply } from '../voice/conversation';
+import { understand } from '../voice/brain';
 import type { SessionNotice, SessionStatus } from '../voice/session';
 import { speak } from '../voice/speech';
 import { getState } from '../store/store';
@@ -41,7 +42,7 @@ export function showReply(r: Reply) {
   set({ reply: r, ...(r.nav ? { screen: r.nav } : {}), ...(r.openForm ? { form: r.openForm } : {}), ...(r.tapList ? { tapList: true } : {}) });
 }
 /** The open voice assistant, when there is one: taps, typed lines and any other reply become its turns, so it never talks over itself or hears itself. */
-type Bridge = { isOpen(): boolean; input(run: () => Reply): void };
+type Bridge = { isOpen(): boolean; input(run: () => Reply | Promise<Reply>): void };
 let bridge: Bridge | null = null;
 
 /** Shows and speaks a reply. Share links wait for a tap (browsers block pop-ups otherwise). */
@@ -52,11 +53,11 @@ export function applyReply(r: Reply) {
 }
 export function connectAssistant(b: Bridge) { bridge = b; }
 
-/** Runs one spoken or typed line. */
+/** Runs one spoken or typed line. Lines the rules cannot parse are shown to the AI first (see handleAsync). */
 export function say(text: string) {
-  const run = () => { const r = handle(text); showReply(r); return r; };
+  const run = async () => { const r = await handleAsync(text, understand); showReply(r); return r; };
   if (bridge?.isOpen()) { addTurn({ who: 'me', text }); bridge.input(run); return; }
-  applyReply(run());
+  void run().then((r) => speak(r.text, getState().lang));
 }
 /** Runs a tapped answer or action through the same conversation. */
 export function tap(intent: Intent) {

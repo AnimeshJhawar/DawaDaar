@@ -57,7 +57,7 @@ function deps(script: ListenResult[], log: string[] = []): SessionDeps {
 describe('review: replies outside the session go through it while it is open (critical 1)', () => {
   it('applyReply hands the reply to the open assistant instead of speaking over it', () => {
     const inputs: string[] = [];
-    ui.connectAssistant({ isOpen: () => true, input: (run) => { inputs.push(run().text); } });
+    ui.connectAssistant({ isOpen: () => true, input: (run) => { const r = run(); if (!(r instanceof Promise)) inputs.push(r.text); } });
     ui.applyReply({ text: 'ग्राहक पूछ रहे हैं: डोलो 650। है या नहीं?', buttons: [] });
     expect(inputs).toEqual(['ग्राहक पूछ रहे हैं: डोलो 650। है या नहीं?']);
     expect(ui.getUI().reply?.text).toContain('डोलो 650');

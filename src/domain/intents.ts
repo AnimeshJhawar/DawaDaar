@@ -68,7 +68,7 @@ const W = {
   upiW: N(['upi', 'यूपीआई', 'यू पी आई', 'online', 'ऑनलाइन', 'gpay', 'google pay', 'phonepe', 'फोनपे', 'paytm', 'पेटीएम']),
   account: N(['खाते', 'खाता', 'khate', 'khata', 'account', 'उधार', 'udhaar', 'udhar', 'credit']),
   owe: N(['उधार', 'udhaar', 'udhar', 'owe', 'owes', 'credit', 'लिखो', 'likho', 'बकाया']),
-  paid: N(['दिए', 'दिये', 'diye', 'जमा', 'jama', 'paid', 'pays', 'pay', 'चुकाए', 'लौटाए', 'lautaye', 'gave', 'दे', 'दिया']),
+  paid: N(['दिए', 'दिये', 'diye', 'जमा', 'jama', 'paid', 'pays', 'pay', 'चुकाए', 'लौटाए', 'lautaye', 'gave', 'दे गए', 'दे गये', 'de gaye', 'दे दिए', 'दिया']),
   howMuch: N(['कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'kitni', 'how much', 'how many', 'बाकी', 'baki', 'baaki', 'balance']),
   total: N(['कुल', 'kul', 'total', 'टोटल', 'कितना हुआ', 'kitna hua']),
   bill: N(['बिल', 'bill']),

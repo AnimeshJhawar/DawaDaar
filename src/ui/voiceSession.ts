@@ -1,6 +1,7 @@
 import { lowStock } from '../domain/inventory';
 import { getState } from '../store/store';
-import { cancelPending, getPending, handle } from '../voice/conversation';
+import { cancelPending, getPending, handleAsync } from '../voice/conversation';
+import { understand } from '../voice/brain';
 import { createSession } from '../voice/session';
 import { beep, canListen, listenOnce, speakAsync, stopSpeaking } from '../voice/speech';
 import { addTurn, connectAssistant, resetTurns, say, setInterim, setNotice, setStatus, showReply } from './ui';
@@ -27,7 +28,7 @@ export const assistant = createSession({
   stopSpeaking,
   listen: (onInterim) => { beep(); return listenOnce(lang(), onInterim); },
   canListen,
-  run: (text) => { const r = handle(text); showReply(r); return r; },
+  run: async (text) => { const r = await handleAsync(text, understand); showReply(r); return r; },
   expectsMore: (r) => getPending() !== null || r.buttons.length > 0 || r.again === true,
   greeting,
   lang,

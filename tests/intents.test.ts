@@ -129,6 +129,10 @@ describe('ambiguity and many', () => {
   });
   it('a medicine wins over a greeting word', () => expect(say('hello two strips dolo').type).toBe('bill.add'));
   it('still gives up on real gibberish', () => expect(say('how').type).toBe('unclear'));
+  it('"दे दो" (give me) is a request, not a payment', () => {
+    expect(say('भैया वो बुखार वाली की दो पत्ती दे दो').type).toBe('unclear');
+    expect(say('शर्मा जी 200 दे गए')).toMatchObject({ type: 'udhaar.pay', amount: 200 });
+  });
 });
 
 describe('answers to a pending question', () => {
