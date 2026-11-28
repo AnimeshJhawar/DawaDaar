@@ -5,7 +5,13 @@ import { t, type Key } from '../i18n/strings';
 import { getState, init, setLang, useAppState } from '../store/store';
 import { startRequests } from '../voice/conversation';
 import Bill from './screens/Bill';
+import Customer from './screens/Customer';
 import Home from './screens/Home';
+import Insights from './screens/Insights';
+import More from './screens/More';
+import Orders from './screens/Orders';
+import Stock from './screens/Stock';
+import Udhaar from './screens/Udhaar';
 import { applyReply, getUI, say, setScreen, tap, useUI } from './ui';
 import VoiceBar from './VoiceBar';
 
@@ -19,11 +25,7 @@ const NAV: { screen: Screen; key: Key; icon: ComponentType<{ size?: number }>; m
   { screen: 'more', key: 'more', icon: Ellipsis, mobile: true },
 ];
 
-const SCREENS: Partial<Record<Screen, ComponentType>> = { home: Home, bill: Bill };
-
-function Soon() {
-  return <p className="text-muted">...</p>;
-}
+const SCREENS: Record<Screen, ComponentType> = { home: Home, bill: Bill, stock: Stock, orders: Orders, udhaar: Udhaar, insights: Insights, more: More, customer: Customer };
 
 declare global {
   interface Window { __dw?: unknown }
@@ -43,7 +45,7 @@ export default function App() {
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   if (!ready) return <p className="p-6 text-lg">{t('loading', lang)}</p>;
-  const Current = SCREENS[ui.screen] ?? Soon;
+  const Current = SCREENS[ui.screen];
   const current = NAV.find((n) => n.screen === ui.screen);
 
   return (

@@ -1,0 +1,72 @@
+import { MessageCircle, UserPlus } from 'lucide-react';
+import { useState } from 'react';
+import { balance } from '../../domain/ledger';
+import { t } from '../../i18n/strings';
+import { addCustomer, addLedger, useAppState } from '../../store/store';
+import { money } from '../format';
+import { inputCls } from '../forms/Field';
+
+export default function Udhaar() {
+  const s = useAppState((x) => x);
+  const lang = s.lang;
+  const hi = lang === 'hi';
+  const [open, setOpen] = useState<string | null>(null);
+  const [amount, setAmount] = useState('');
+  const [newName, setNewName] = useState('');
+  const rows = s.customers.map((c) => ({ c, bal: balance(c.id, s.ledger) })).sort((a, b) => b.bal - a.bal);
+  const total = rows.reduce((n, r) => n + Math.max(0, r.bal), 0);
+
+  function entry(customerId: string, sign: 1 | -1) {
+    const n = Number(amount);
+    if (!(n > 0)) return;
+    addLedger(customerId, sign * n, null);
+    setAmount('');
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl bg-green p-4 text-green-ink">
+        <p className="text-sm opacity-90">{t('outstanding', lang)}</p>
+        <p className="text-3xl font-bold">{money(total)}</p>
+      </div>
+      <form onSubmit={(e) => { e.preventDefault(); if (newName.trim()) { addCustomer(newName); setNewName(''); } }} className="flex gap-2">
+        <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t('addCustomer', lang)} className={inputCls} />
+        <button aria-label={t('addCustomer', lang)} className="grid h-11 w-12 shrink-0 place-items-center rounded-xl border-2 border-green text-green"><UserPlus size={20} /></button>
+      </form>
+      <ul className="space-y-2">
+        {rows.map(({ c, bal }) => {
+          const isOpen = open === c.id;
+          const entries = s.ledger.filter((e) => e.customerId === c.id).sort((a, b) => b.at - a.at);
+          const remind = `https://wa.me/?text=${encodeURIComponent(`Namaste ${c.name}, ${s.shopName} par aapka ${money(bal)} baaki hai. Dhanyavaad.`)}`;
+          return (
+            <li key={c.id} className="rounded-xl border border-line bg-card">
+              <button onClick={() => { setOpen(isOpen ? null : c.id); setAmount(''); }} aria-expanded={isOpen} className="flex w-full items-center justify-between px-3 py-3 text-left">
+                <span className="font-semibold">{c.name}</span>
+                <span className={`font-bold ${bal > 0 ? 'text-danger' : 'text-muted'}`}>{money(bal)}</span>
+              </button>
+              {isOpen && (
+                <div className="space-y-3 border-t border-line px-3 py-3">
+                  <div className="flex flex-wrap gap-2">
+                    <input type="number" min={1} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={`${t('amount', lang)} (₹)`} className={`${inputCls} max-w-40`} />
+                    <button onClick={() => entry(c.id, 1)} className="rounded-xl border border-danger px-3 font-semibold text-danger">{t('give', lang)}</button>
+                    <button onClick={() => entry(c.id, -1)} className="rounded-xl bg-green px-3 font-semibold text-green-ink">{t('paid', lang)}</button>
+                    {bal > 0 && <a href={remind} target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded-xl border border-green px-3 py-2 font-semibold text-green"><MessageCircle size={16} />{t('remind', lang)}</a>}
+                  </div>
+                  <ul className="space-y-1 text-sm">
+                    {entries.map((e) => (
+                      <li key={e.id} className="flex justify-between">
+                        <span className="text-muted">{new Date(e.at).toLocaleDateString(hi ? 'hi-IN' : 'en-IN')} · {e.amount >= 0 ? t('give', lang) : t('paid', lang)}</span>
+                        <span className={e.amount >= 0 ? 'text-danger' : 'text-green'}>{money(Math.abs(e.amount))}</span>
+                      </li>
+                    ))}
+                    {entries.length === 0 && <li className="text-muted">{t('nothingYet', lang)}</li>}
+                  </ul>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

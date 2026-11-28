@@ -95,6 +95,7 @@ const SCREENS: [Screen, string[]][] = [
   ['home', N(['होम', 'home'])], ['bill', N(['बिल', 'bill', 'billing'])], ['stock', N(['स्टॉक', 'stock', 'inventory', 'माल'])],
   ['orders', N(['ऑर्डर', 'order', 'orders'])], ['udhaar', N(['उधार', 'udhaar', 'udhar', 'खाता', 'khata', 'credit'])],
   ['insights', N(['रिपोर्ट', 'report', 'insights', 'trends'])], ['more', N(['more', 'सेटिंग', 'settings'])],
+  ['customer', N(['ग्राहक', 'grahak', 'customer', 'customers'])],
 ];
 const MONTHS: Record<string, number> = {};
 [['जनवरी', 'jan', 'january'], ['फरवरी', 'feb', 'february'], ['मार्च', 'mar', 'march'], ['अप्रैल', 'apr', 'april'], ['मई', 'may'], ['जून', 'jun', 'june'],
@@ -349,12 +350,14 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
     if (line.has(W.expiry) && line.has(W.question)) return { type: 'ask.expiry' };
     // Money owed or paid by a person.
     const amount = firstNumber(line);
+    // "शर्मा जी 200 उधार": with no का/ने, the person is whatever comes before the amount.
+    const nameBefore = () => customerName(line) ?? (amount && amount.at > 0 ? line.tokens.slice(0, amount.at).join(' ') : null);
     if (amount && line.has(W.paid)) {
-      const name = customerName(line);
+      const name = nameBefore();
       if (name) return { type: 'udhaar.pay', customerName: name, amount: amount.value };
     }
     if (amount && line.has(W.owe)) {
-      const name = customerName(line);
+      const name = nameBefore();
       if (name) return { type: 'udhaar.give', customerName: name, amount: amount.value };
     }
     if (!amount && line.has(W.howMuch) && (line.has(W.owe) || line.has(W.howMuch))) {

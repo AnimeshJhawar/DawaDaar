@@ -20,7 +20,22 @@ const S = {
   openBill: ['चालू बिल', 'Current bill'], emptyBill: ['बिल खाली है। बोलिए या नीचे से दवा चुनिए।', 'The bill is empty. Speak, or pick a medicine below.'],
   total: ['कुल', 'Total'], cash: ['नकद', 'Cash'], upi: ['UPI', 'UPI'], cancelBill: ['बिल रद्द', 'Cancel bill'],
   addMedicine: ['दवा जोड़ें', 'Add medicine'], searchMedicine: ['दवा खोजें', 'Search medicine'], inStock: ['स्टॉक', 'in stock'], outOfStock: ['स्टॉक खत्म', 'out of stock'],
-  todayBills: ['आज के बिल', "Today's bills"], remove: ['हटाएं', 'Remove'], more_: ['और', 'More'], less: ['कम', 'Less'], nothingYet: ['अभी कुछ नहीं', 'Nothing yet'], loading: ['खुल रहा है...', 'Loading...'],
+  todayBills: ['आज के बिल', "Today's bills"],
+  all: ['सब', 'All'], low: ['कम', 'Low'], expiring: ['एक्सपायरी', 'Expiring'], newMedicine: ['नई दवा', 'New medicine'],
+  batches: ['बैच', 'Batches'], batch: ['बैच', 'Batch'], expiry: ['एक्सपायरी', 'Expiry'], mrp: ['MRP', 'MRP'], qty: ['मात्रा', 'Quantity'],
+  order: ['ऑर्डर', 'Order'], missed: ['मिस', 'Missed'], save: ['सेव करें', 'Save'], cancel: ['रद्द', 'Cancel'],
+  nameEn: ['नाम (अंग्रेज़ी)', 'Name (English)'], nameHi: ['नाम (हिंदी)', 'Name (Hindi)'], salt: ['साल्ट (ताकत के साथ)', 'Salt with strength'], saltHi: ['साल्ट (हिंदी)', 'Salt (Hindi)'],
+  unit: ['इकाई', 'Unit'], unitStrip: ['पत्ता', 'Strip'], unitBottle: ['बोतल', 'Bottle'], unitTube: ['ट्यूब', 'Tube'], unitTablet: ['गोली', 'Tablet'], unitPiece: ['पीस', 'Piece'],
+  packSize: ['एक पत्ते में गोली', 'Tablets per strip'], reorderLevel: ['कम से कम स्टॉक (पत्ते)', 'Reorder level (strips)'], supplier: ['सप्लायर', 'Supplier'], none: ['कोई नहीं', 'None'],
+  medicine: ['दवा', 'Medicine'], suggested: ['सुझाव', 'Suggested'], addToOrders: ['ऑर्डर में डालें', 'Add to orders'], markSent: ['भेज दी', 'Mark sent'], sent: ['भेजे गए', 'Sent'],
+  noOrders: ['कोई खुला ऑर्डर नहीं', 'No open orders'], missedWeek: ['पिछले 7 दिन में मिस', 'Missed in the last 7 days'], received: ['माल आया', 'Received'],
+  outstanding: ['कुल बाकी', 'Total outstanding'], addCustomer: ['नया ग्राहक', 'New customer'], give: ['उधार दिया', 'Gave on credit'], paid: ['जमा किया', 'Paid'], amount: ['रकम', 'Amount'], remind: ['याद दिलाएं', 'Remind'],
+  sales7: ['पिछले 7 दिन की सेल', 'Sales, last 7 days'], topSellers: ['सबसे ज़्यादा बिकी', 'Top sellers'], mostMissed: ['सबसे ज़्यादा मिस', 'Most missed'],
+  activity: ['आज की गतिविधि', "Today's activity"], settings: ['सेटिंग', 'Settings'], resetDemo: ['डेमो दुकान फिर से', 'Reset demo shop'], startEmpty: ['खाली दुकान शुरू करें', 'Start an empty shop'], sure: ['पक्का?', 'Are you sure?'],
+  customerMode: ['ग्राहक मोड', 'Customer mode'], customerSide: ['ग्राहक: दवा माँगिए', 'Customer: ask for a medicine'], holdToRecord: ['दबाकर दवा का नाम बोलिए', 'Hold and say the medicine'],
+  shopSide: ['दुकान: जवाब दीजिए', 'Shop: answer requests'], answerNow: ['जवाब देना शुरू करें', 'Start answering'], ask: ['पूछें', 'Ask'], listen: ['सुनें', 'Listen'],
+  pending: ['जवाब बाकी', 'Waiting'], yesInStock: ['है, आ जाइए', 'In stock, come over'], notInStock: ['अभी नहीं है', 'Not in stock'], voiceNote: ['आवाज़ संदेश', 'Voice note'],
+  recording: ['रिकॉर्ड हो रहा है...', 'Recording...'], requestSent: ['भेज दिया, जवाब का इंतज़ार कीजिए।', 'Sent. Wait for the shop to answer.'], close: ['बंद करें', 'Close'], remove: ['हटाएं', 'Remove'], more_: ['और', 'More'], less: ['कम', 'Less'], nothingYet: ['अभी कुछ नहीं', 'Nothing yet'], loading: ['खुल रहा है...', 'Loading...'],
 } satisfies Record<string, [string, string]>;
 
 export type Key = keyof typeof S;

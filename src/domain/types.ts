@@ -100,6 +100,7 @@ export type UndoOp =
   | { kind: 'stockin'; batchId: string; qty: number; reopened: string[]; prevMrp: number }
   | { kind: 'orderQty'; id: string; prevQty: number }
   | { kind: 'sent'; ids: string[] }
+  | { kind: 'restoreOrder'; line: OrderLine }
   | { kind: 'answer'; reqId: string; index: number; demandId: string | null };
 
 export interface Activity { id: string; at: number; textHi: string; textEn: string; undo: UndoOp | null; undone: boolean }

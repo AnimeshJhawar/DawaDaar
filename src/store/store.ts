@@ -52,7 +52,7 @@ function log(s: AppState, textHi: string, textEn: string, undo: UndoOp | null): 
 const medOf = (s: AppState, medId: string) => s.meds.find((m) => m.id === medId)!;
 const qtyText = (m: Medicine, qtyBase: number) => {
   if (m.unit !== 'strip') return { hi: `${qtyBase} पीस`, en: `${qtyBase} pc` };
-  if (qtyBase % m.packSize === 0) return { hi: `${qtyBase / m.packSize} पत्ते`, en: `${qtyBase / m.packSize} strip` };
+  if (qtyBase % m.packSize === 0) return { hi: `${qtyBase / m.packSize} पत्ते`, en: `${qtyBase / m.packSize} strip${qtyBase === m.packSize ? '' : 's'}` };
   return { hi: `${qtyBase} गोली`, en: `${qtyBase} tab` };
 };
 
@@ -192,6 +192,15 @@ export function setOrderQty(orderId: string, qty: number) {
     log(s, `${m.nameHi}: ऑर्डर ${prevQty} से ${qty}`, `${m.name}: order ${prevQty} to ${qty}`, { kind: 'orderQty', id: o.id, prevQty });
   });
 }
+export function removeOrder(orderId: string) {
+  update((s) => {
+    const line = s.orders.find((o) => o.id === orderId);
+    if (!line) return;
+    s.orders = s.orders.filter((o) => o.id !== orderId);
+    const m = medOf(s, line.medicineId);
+    log(s, `${m.nameHi}: ऑर्डर से हटाया`, `${m.name}: removed from orders`, { kind: 'restoreOrder', line });
+  });
+}
 export function markSent(orderIds: string[]) {
   update((s) => {
     for (const o of s.orders) if (orderIds.includes(o.id)) o.status = 'sent';
@@ -309,6 +318,9 @@ export function undo(activityId: string): { ok: boolean; reasonKey?: string } {
         if (o) o.qty = op.prevQty;
         break;
       }
+      case 'restoreOrder':
+        s.orders.push(op.line);
+        break;
       case 'sent':
         for (const o of s.orders) if (op.ids.includes(o.id) && o.status === 'sent') o.status = 'open';
         break;

@@ -88,6 +88,7 @@ describe('questions and udhaar', () => {
   it.each([
     ['शर्मा जी का दो सौ उधार', 'udhaar.give', 200], ['sharma owes two hundred', 'udhaar.give', 200],
     ['शर्मा जी ने सौ दिए', 'udhaar.pay', 100], ['sharma paid one hundred', 'udhaar.pay', 100], ['गुप्ता जी का डेढ़ सौ उधार', 'udhaar.give', 150],
+    ['शर्मा जी 200 उधार', 'udhaar.give', 200], ['रमेश 50 जमा', 'udhaar.pay', 50],
   ])('records udhaar: %s', (text, type, amount) => {
     expect(say(text)).toMatchObject({ type, amount });
   });
@@ -96,7 +97,7 @@ describe('questions and udhaar', () => {
     expect(r.type).toBe('ask.udhaar');
     if (r.type === 'ask.udhaar') expect(r.customerName.toLowerCase()).toMatch(/sharma|शर्मा/);
   });
-  it.each([['स्टॉक दिखाओ', 'stock'], ['show stock', 'stock'], ['ऑर्डर दिखाओ', 'orders'], ['open udhaar', 'udhaar'], ['नया बिल', 'bill']])('navigates with %s', (text, screen) => {
+  it.each([['स्टॉक दिखाओ', 'stock'], ['show stock', 'stock'], ['ऑर्डर दिखाओ', 'orders'], ['open udhaar', 'udhaar'], ['नया बिल', 'bill'], ['ग्राहक मोड खोलो', 'customer'], ['open customer mode', 'customer']])('navigates with %s', (text, screen) => {
     expect(say(text)).toEqual({ type: 'nav', screen });
   });
 });

@@ -448,7 +448,7 @@ function orderList(): Reply {
     () => L(`${spoken}।${sugg} भेज दूं?`, `${spoken}.${sugg} Send it?`),
     () => {
       const r = confirm(
-        () => L('व्हाट्सऐप खोल दिया। भेज दी?', 'WhatsApp is open. Did you send it?'),
+        () => L('व्हाट्सऐप वाला बटन दबाकर भेजिए। भेज दी?', 'Tap the WhatsApp button to send it. Sent?'),
         () => { if (ids.length) store.markSent(ids); return reply('भेजी हुई मार्क कर दी।', 'Marked as sent.', { nav: 'orders' }); },
         () => reply('ठीक है, लिस्ट खुली है।', 'OK, the list stays open.'),
       );
@@ -472,7 +472,7 @@ export function startRequests(): Reply {
       ask: () => ({
         text: m ? L(`ग्राहक पूछ रहे हैं: ${m.nameHi}। है या नहीं?`, `A customer asks for ${m.name}. In stock?`) : L(`ग्राहक का संदेश: "${req.transcript || 'आवाज़ सुनिए'}"। है या नहीं?`, `Customer message: "${req.transcript || 'listen to the voice note'}". In stock?`),
         buttons: [{ label: L('है', 'Yes, in stock'), intent: { type: 'reply', inStock: true } }, { label: L('नहीं है', 'Not in stock'), intent: { type: 'reply', inStock: false } }],
-        nav: 'more',
+        nav: 'customer',
       }),
       on: (a) => {
         if (a.type === 'no') { pending = null; return reply('ठीक है, बाद में।', 'OK, later.'); }

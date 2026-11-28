@@ -166,3 +166,15 @@ describe('customer refill requests', () => {
     expect(s.demand.length).toBe(0);
   });
 });
+
+describe('removing an order line', () => {
+  it('removes it and undo brings it back', async () => {
+    await store.init();
+    const { med } = await shop();
+    const { line } = store.addOrder(med.id, 10);
+    store.removeOrder(line.id);
+    expect(store.getState().orders).toHaveLength(0);
+    store.undo(last().id);
+    expect(store.getState().orders.map((o) => [o.id, o.qty, o.status])).toEqual([[line.id, 10, 'open']]);
+  });
+});
