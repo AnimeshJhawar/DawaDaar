@@ -6,7 +6,11 @@ A voice-first stock book for small pharmacies in India. The counter helper speak
 
 Built for the India Runs on Voice hackathon (Scaler x Wispr Flow), Healthcare access theme.
 
-## Run it
+## Try it live
+
+**https://animeshjhawar.github.io/dawadar/** (open in Google Chrome and allow the microphone).
+
+## Run it locally
 
 ```bash
 docker compose up --build
