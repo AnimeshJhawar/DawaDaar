@@ -2,13 +2,15 @@
 
 *Dawadar (दवादार): the keeper of medicines. Historically, the dawādār was the court official who kept the inkstand and wrote everything down. This app does that job at the pharmacy counter, by voice.*
 
-A voice-first stock book for small pharmacies in India. The counter helper speaks one line in Hindi, and Dawadar remembers every medicine a customer asked for and did not get, keeps the reorder list, and lets customers ask by voice note whether their medicine is in stock.
+A voice-first point of sale for small pharmacies in India, in Hindi and English. The person at the counter speaks one line and Dawadar makes the bill, receives stock, notes what a customer asked for and did not get, keeps the order book and the udhaar (credit) ledger, and answers questions like "डोलो कितना बचा है". Every voice step also has a tap path.
 
 Built for the India Runs on Voice hackathon (Scaler x Wispr Flow), Healthcare access theme.
 
 ## Try it live
 
-**https://dawadar.netlify.app** (open in Google Chrome and allow the microphone).
+**https://dawadar.netlify.app**
+
+Open it in Chrome or Edge and allow the microphone. It opens with a demo shop ("Balaji Medical Store") holding 40 common medicines, a week of sales, suppliers and udhaar customers. On a phone, use "Add to Home screen" to install it; after the first load it works without internet (taps work offline; voice recognition needs a connection, see Limits).
 
 ## Run it locally
 
@@ -16,44 +18,93 @@ Built for the India Runs on Voice hackathon (Scaler x Wispr Flow), Healthcare ac
 docker compose up --build
 ```
 
-Then open **http://localhost:3000 in Google Chrome** and allow the microphone.
+Then open **http://localhost:3000** in Chrome or Edge and allow the microphone.
 
 - No API keys and no `.env` file are needed.
-- Speech uses the browser's built-in Web Speech API, which works best in Chrome. Other browsers fall back to tapping.
-- The microphone only works on `localhost` or `https`, so open it on the same machine that runs Docker.
+- The microphone only works on `localhost` or `https`, so open it on the machine that runs Docker.
+- Without Docker: `npm ci && npm run dev` (Node 20.19+ or 22.12+).
 
-## Try saying (hold the mic, speak, release)
+## Browser support
 
-| Say | What happens |
-|---|---|
-| डोलो 650 नहीं है | A missed sale (demand) is recorded |
-| मोंटेयर 10 खत्म, दो स्ट्रिप मंगवाने हैं | A stock-out is recorded, then the reorder is read back for a yes |
-| मोंटेयर खत्म | Two look-alikes match, so it asks "मोंटेयर 10 या मोंटेयर एलसी?" |
-| पेरासिटामोल नहीं है | Generic name: asks "डोलो 650 या क्रोसिन एडवांस?" |
-| telma aur dolo dono khatam | Two medicines in one line, handled one at a time |
-| आज की लिस्ट | Reads the reorder list, most-asked first, then offers to send it on WhatsApp |
+| Browser | Voice | Taps |
+|---|---|---|
+| Chrome, Edge (Android, Windows, Mac) | Yes | Yes |
+| Safari (iPhone, Mac) | Varies by version | Yes |
+| Firefox | No (no speech recognition) | Yes |
 
-Switch to **ग्राहक** (Customer) at the top to send a refill request as a voice note, then back to **हेल्पर** and open the **ग्राहक** tab to answer it by saying "है" or "नहीं".
+When voice is not available, the voice bar says so and everything still works by tapping. A keyboard button in the voice bar also lets you type a command, which runs through the same parser as speech.
 
-Every voice step also has a tap equivalent. If you cannot use a microphone, open "टेस्ट: बोलने की जगह लिखें" and type the Hindi line instead.
+## Things to say
+
+Hold the saffron mic, speak, release. Or tap it once to start and once to stop.
+
+| What | Hindi | English |
+|---|---|---|
+| Bill | दो पत्ते डोलो, एक क्रोसिन | two strips dolo and one crocin |
+| Loose tablets | डोलो पाँच गोली | five tablets of dolo |
+| Remove a line | क्रोसिन हटाओ | remove crocin |
+| Total | कुल कितना हुआ | what is the total |
+| Finish | नकद / UPI से / शर्मा जी के खाते में | cash / UPI / put it on Sharma's account |
+| Missed sale | डोलो नहीं है | no dolo |
+| Stock-out | पैन 40 खत्म | pan 40 is finished |
+| Stock in | लक्ष्मी ट्रेडर्स से पचास पत्ते डोलो आए, बैच AB12, एक्सपायरी मार्च 2027 | fifty strips of dolo from Lakshmi Traders, batch AB12, expiry March 2027 |
+| Order | डोलो बीस पत्ते मंगवाने हैं | order twenty strips of dolo |
+| Order list | ऑर्डर लिस्ट | order list |
+| Stock question | डोलो कितना बचा है | how much dolo is left |
+| Sales | आज की सेल कितनी हुई | today's sales |
+| Expiry | क्या एक्सपायर होने वाला है | what is expiring |
+| Substitute | डोलो का कोई और है | substitute for dolo |
+| Udhaar | शर्मा जी का दो सौ उधार / शर्मा जी ने सौ दिए | Sharma owes two hundred / Sharma paid one hundred |
+| Balance | शर्मा जी का कितना बाकी | how much does Sharma owe |
+| Go to a screen | स्टॉक दिखाओ / ग्राहक मोड खोलो | show stock / open customer mode |
+
+Things worth trying in the demo shop:
+
+- **क्रोसिन दो पत्ते**: two look-alikes (Crocin 650 and Crocin Advance), so it asks which one instead of guessing.
+- **क्रोसिन 650 एक पत्ता**: Crocin 650 is out of stock, so it records the missed sale and offers a same-salt substitute that is in stock, then asks whether to add it to the order book.
+- **गुप्ता जी का डेढ़ सौ उधार**: Hindi number words are understood, including the fractional ones (डेढ़ सौ = 150, ढाई सौ = 250, साढ़े तीन सौ = 350).
+- **Customer mode** (More, then Customer mode): a customer holds the mic and asks for a medicine; the shop taps "Start answering" and replies है / नहीं by voice. Every नहीं becomes a missed-sale record.
+- **Undo**: every saved record (bill, stock in, udhaar entry, order) appears in the activity list with an Undo button.
 
 ## How it works
 
-- `parser.js` turns one spoken line into an action. The browser returns Hindi in Devanagari, so it matches against both Devanagari and Latin medicine names using a consonant skeleton plus edit distance, and only against the shop's list. A number counts as a quantity only when a unit follows it, so "भेज दो" is never "send 2".
-- `app.js` keeps three separate records: **demand** (asked and not available), **stock-out** and **reorder**. One never creates another automatically. Every saved record appears in the **आज** activity list with undo.
-- Safety rules: a weak name match asks "डोलो 650?" before saving, look-alikes are never picked silently, a changed quantity says the old and new value before replacing it, and the list is marked sent only after the helper confirms.
-- Data stays in the browser (localStorage). Nothing is sent to a server.
+```
+src/domain/   pure logic, no browser APIs, fully unit tested
+  match.ts       medicine matching across Devanagari and Latin: normalize, transliterate,
+                 consonant skeleton plus edit distance, look-alike detection
+  numbers.ts     Hindi and English number words (डेढ़ सौ, ढाई, साढ़े, सवा, hundred, lakh)
+  intents.ts     one spoken line to one intent (or several, in order)
+  inventory.ts   batches, earliest-expiry-first deduction, low stock, near expiry, substitutes
+  ledger.ts, insights.ts
+src/store/    app state, saved to IndexedDB on the device, with undo for every record
+src/voice/    conversation.ts runs each intent as a short dialogue (confirm, choose, ask for
+              what is missing); speech.ts wraps the Web Speech API
+src/ui/       React screens: Home, Bill, Stock, Orders, Udhaar, Insights, More, Customer
+```
+
+Safety rules the conversation follows:
+
+- It only matches against the shop's own medicine list. A weak match asks "डोलो 650?" before doing anything.
+- Look-alikes are never picked silently, even inside a multi-item line.
+- Money and stock changes are read back and saved only after a yes (or a tap).
+- Bills deduct stock from the batch that expires first. Expired batches are never sold.
+- Missed sales, stock-outs and orders are separate records; one never creates another without asking.
+- While a question is pending, only its answers are accepted.
+
+All data stays on the device in IndexedDB. There is no server and no account.
 
 ## Tests
 
 ```bash
-node test.js
+npm ci
+npm test
 ```
 
-41 spoken-style lines in Devanagari and Latin script, covering missed sales, reorders, look-alikes, generic names, two medicines in one line, and answers to pending questions. Needs Node 18 or later.
+173 tests (Vitest) over the domain, store and conversation: spoken-style lines in Devanagari, Latin and Hinglish, glued and hyphenated speech, look-alikes, number words, FEFO allocation, loose tablets, partial stock, undo (including refusing to undo a stock-in that has already been sold), and the pending-question rules.
 
 ## Limits
 
-- Recognition accuracy on real counter noise and regional accents is not yet measured; the tests use typed text.
-- The medicine list is a fixed seed of 12 common brands for the prototype.
-- Web Speech API recognition in Chrome sends audio to Google's speech service. The speech code is isolated so it can be swapped for Sarvam (Saaras and Bulbul) or Bhashini.
+- Speech recognition uses the browser's Web Speech API. In Chrome this sends audio to Google's speech service and needs an internet connection; offline, use taps or the typed command box. The speech code is isolated in `src/voice/speech.ts` so it can be swapped for Sarvam or Bhashini.
+- Recognition accuracy on real counter noise and regional accents has not been measured yet; the tests use typed text.
+- One shop on one device. No sync, GST e-invoicing, Schedule H register, payments, printing or barcode scanning yet.
+- WhatsApp sharing opens a prefilled message; the person still presses send.
