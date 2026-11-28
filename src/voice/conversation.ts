@@ -483,6 +483,11 @@ function orderList(): Reply {
   const ordered = new Set(open.map((o) => o.medicineId));
   const suggested = [...new Set(s.demand.filter((d) => d.at >= startOfDay() && !ordered.has(d.medicineId)).map((d) => d.medicineId))].map((id) => s.meds.find((m) => m.id === id)!).filter(Boolean);
   if (!open.length && !suggested.length) return reply('ऑर्डर लिस्ट खाली है।', 'The order list is empty.', { nav: 'orders' });
+  if (!open.length) {
+    const names = suggested.map(name).join(', ');
+    return reply(`कोई खुला ऑर्डर नहीं है। आज ये माँगी गईं पर नहीं थीं: ${names}। मंगवानी हों तो बोलिए, जैसे "${suggested[0].nameHi} दस पत्ते मंगवाने हैं"।`,
+      `There are no open orders. Asked for today but not in stock: ${names}. To order one, say for example "order ten strips of ${suggested[0].name}".`, { nav: 'orders' });
+  }
   const groups = new Map<string, string[]>();
   for (const o of open) {
     const m = s.meds.find((x) => x.id === o.medicineId)!;

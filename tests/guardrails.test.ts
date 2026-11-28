@@ -103,3 +103,14 @@ describe('backing out of a question', () => {
     expect(s().openBill).toHaveLength(0);
   });
 });
+
+describe('order list with nothing open', () => {
+  it('says there is no open order and points to the suggestions, without a send question', () => {
+    store.recordDemand(s().meds[0].id, 10, 'counter');
+    const r = conv.handle('ऑर्डर लिस्ट');
+    expect(r.text.startsWith('।')).toBe(false);
+    expect(r.text).toContain('कोई खुला ऑर्डर नहीं');
+    expect(r.text).toContain('डोलो 650');
+    expect(conv.getPending()).toBeNull();
+  });
+});
