@@ -1,5 +1,5 @@
 import { ChartColumn, ClipboardList, Ellipsis, House, Package, Receipt, Wallet } from 'lucide-react';
-import { useEffect, useState, type ComponentType } from 'react';
+import { Component, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import type { Screen } from '../domain/types';
 import { t, type Key } from '../i18n/strings';
 import { getState, init, setLang, useAppState } from '../store/store';
@@ -68,7 +68,7 @@ export default function App() {
           <LangSwitch />
         </header>
         {!persistent && <p className="mx-4 mt-3 rounded-lg bg-saffron/20 px-3 py-2 text-sm">{t('notSaved', lang)}</p>}
-        <div className="p-4"><Current /></div>
+        <div className="p-4"><ScreenGuard key={ui.screen} lang={lang}><Current /></ScreenGuard></div>
       </main>
 
       <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 lg:static lg:inset-auto lg:bottom-auto">
@@ -103,4 +103,20 @@ function LangSwitch() {
       <button onClick={() => setLang('en')} aria-pressed={lang === 'en'} className={`px-3 ${lang === 'en' ? 'bg-green text-green-ink' : 'text-green'}`}><span className="lg:hidden">EN</span><span className="hidden lg:inline">English</span></button>
     </div>
   );
+}
+
+/** If a screen fails to draw, show a way back instead of a blank app. */
+class ScreenGuard extends Component<{ children: ReactNode; lang: 'hi' | 'en' }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    const hi = this.props.lang === 'hi';
+    return (
+      <div className="space-y-3 rounded-2xl border border-danger bg-card p-4">
+        <p className="font-semibold">{hi ? 'यह स्क्रीन नहीं खुल पाई। आपका डेटा सुरक्षित है।' : 'This screen could not open. Your data is safe.'}</p>
+        <button onClick={() => setScreen('home')} className="rounded-xl bg-green px-4 py-2 font-semibold text-green-ink">{t('home', this.props.lang)}</button>
+      </div>
+    );
+  }
 }

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { stockOf } from '../../domain/inventory';
 import type { Bill as BillT, Medicine } from '../../domain/types';
 import { t } from '../../i18n/strings';
-import { openBillTotal, setBillQty, useAppState } from '../../store/store';
+import { priceOpenBill, setBillQty, useAppState } from '../../store/store';
 import { qtyLabel } from '../../voice/conversation';
 import { money, startOfDay } from '../format';
 import { tap, useUI } from '../ui';
@@ -16,7 +16,8 @@ export default function Bill() {
   const ui = useUI();
   const [query, setQuery] = useState('');
   const med = (id: string) => s.meds.find((m) => m.id === id)!;
-  const total = openBillTotal(s);
+  const priced = priceOpenBill(s);
+  const total = priced.total;
   const today = s.bills.filter((b) => b.at >= startOfDay()).slice().reverse();
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -32,7 +33,7 @@ export default function Bill() {
         <ul className="divide-y divide-line">
           {s.openBill.map((l) => {
             const m = med(l.medicineId);
-            const amount = Math.round((m.mrp / m.packSize) * l.qty * 100) / 100;
+            const amount = priced.lines.find((p) => p.medicineId === l.medicineId)?.amount ?? 0;
             return (
               <li key={l.medicineId} className="flex items-center gap-2 py-2">
                 <div className="min-w-0 flex-1">

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Intent } from '../domain/intents';
 import type { Screen } from '../domain/types';
-import { handle, press, type Reply } from '../voice/conversation';
+import { handle, tapPress, type Reply } from '../voice/conversation';
 import { speak } from '../voice/speech';
 import { getState } from '../store/store';
 
@@ -43,5 +43,5 @@ export function say(text: string) {
 /** Runs a tapped answer or action through the same conversation. */
 export function tap(intent: Intent) {
   set({ heard: '' });
-  applyReply(press(intent));
+  applyReply(tapPress(intent));
 }

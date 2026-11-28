@@ -46,6 +46,7 @@ export function qtyLabel(m: Medicine, qtyBase: number): string {
 }
 const orderQtyLabel = (m: Medicine, qty: number) => qtyLabel(m, m.unit === 'strip' ? qty * m.packSize : qty);
 
+const cancelButton = (): Button => ({ label: L('रद्द', 'Cancel'), intent: { type: 'no' } });
 const yesNo = (): Button[] => [{ label: L('हाँ', 'Yes'), intent: { type: 'yes' } }, { label: L('नहीं', 'No'), intent: { type: 'no' } }];
 const prefix = (text: string, r: Reply): Reply => ({ ...r, text: `${text} ${r.text}`.trim() });
 function merge(a: Reply, b: Reply): Reply {
@@ -68,12 +69,12 @@ function confirm(question: () => string, onYes: () => Reply, onNo: () => Reply):
     },
   });
 }
-function askText(question: () => string, then: (text: string) => Reply | null, buttons: () => Button[] = () => []): Reply {
+function askText(question: () => string, then: (text: string) => Reply | null, buttons: () => Button[] = () => [], onNo?: () => Reply): Reply {
   return ask({
     parse: { kind: 'name' },
-    ask: () => ({ text: question(), buttons: buttons() }),
+    ask: () => ({ text: question(), buttons: [...buttons(), cancelButton()] }),
     on: (i) => {
-      if (i.type === 'no') { pending = null; return reply('ठीक है, छोड़ दिया।', 'OK, skipped.'); }
+      if (i.type === 'no') { pending = null; return onNo ? onNo() : reply('ठीक है, छोड़ दिया।', 'OK, skipped.'); }
       if (i.type !== 'name') return null;
       const step = pending;
       pending = null;
@@ -89,7 +90,7 @@ function askQty(m: Medicine, then: (qty: number, unit: SaleUnit) => Reply): Repl
     parse: { kind: 'qty', medicine: m },
     ask: () => ({
       text: L(`${name(m)}, कितने चाहिए?`, `${name(m)}, how many?`),
-      buttons: [1, 2, 5, 10].map((n) => ({ label: m.unit === 'strip' ? `${n} ${L('पत्ते', 'strips')}` : `${n}`, intent: { type: 'qty', qty: n, unit: m.unit === 'strip' ? 'strip' : 'piece' } as Intent })),
+      buttons: [...[1, 2, 5, 10].map((n) => ({ label: m.unit === 'strip' ? `${n} ${L('पत्ते', 'strips')}` : `${n}`, intent: { type: 'qty', qty: n, unit: m.unit === 'strip' ? 'strip' : 'piece' } as Intent })), cancelButton()],
     }),
     on: (i) => {
       if (i.type === 'no') { pending = null; return reply('ठीक है, छोड़ दिया।', 'OK, skipped.'); }
@@ -133,6 +134,13 @@ export function press(intent: Intent): Reply {
   }
   while (!pending && queue.length) r = merge(r, route(queue.shift()!));
   return r;
+}
+
+const ANSWERS = new Set<Intent['type']>(['yes', 'no', 'chose', 'qty', 'reply', 'name']);
+/** A tap does what it shows: if it is not an answer to the pending question, the question is dropped and the tap runs. */
+export function tapPress(intent: Intent): Reply {
+  if (pending && !ANSWERS.has(intent.type)) cancelPending();
+  return press(intent);
 }
 
 // ---------- routing ----------
@@ -195,7 +203,7 @@ function route(i: Intent): Reply {
       const then = i.then;
       return ask({
         parse: { kind: 'choose', candidates: i.candidates },
-        ask: () => ({ text: L(`${i.candidates.map(name).join(' या ')}?`, `${i.candidates.map(name).join(' or ')}?`), buttons: i.candidates.map((m) => ({ label: name(m), intent: { type: 'chose', medicine: m } as Intent })) }),
+        ask: () => ({ text: L(`${i.candidates.map(name).join(' या ')}?`, `${i.candidates.map(name).join(' or ')}?`), buttons: [...i.candidates.map((m) => ({ label: name(m), intent: { type: 'chose', medicine: m } as Intent })), cancelButton()] }),
         on: (a) => {
           if (a.type === 'no') { pending = null; return reply('ठीक है, छोड़ दिया।', 'OK, skipped.'); }
           if (a.type !== 'chose') return null;
@@ -223,6 +231,7 @@ const startOfDay = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return 
 function swap(i: Intent, from: Medicine, to: Medicine): Intent {
   if (i.type === 'bill.add') return { ...i, items: i.items.map((x) => (x.medicine.id === from.id ? { ...x, medicine: to, sure: true } : x)) };
   if (i.type === 'many') return { ...i, intents: i.intents.map((x) => swap(x, from, to)) };
+  if (i.type === 'ambiguous') return { ...i, then: swap(i.then, from, to) };
   if ('medicine' in i && i.medicine && i.medicine.id === from.id) return { ...i, medicine: to, ...('sure' in i ? { sure: true } : {}) } as Intent;
   return i;
 }
@@ -314,13 +323,29 @@ function pay(payment: Payment, customerName: string | null): Reply {
   return withCustomer(customerName, (cid, who) => confirmSave('udhaar', cid, who));
 }
 
+/** Cuts the open bill to what stock can still fill; the cut part is a missed sale. Returns what to tell the helper, or null. */
+function fixShort(): string | null {
+  const cut = store.trimOpenBill();
+  if (!cut.length) return null;
+  const s = store.getState();
+  for (const c of cut) store.recordDemand(c.medicineId, c.missing, 'bill');
+  const names = cut.map((c) => name(s.meds.find((m) => m.id === c.medicineId)!)).join(', ');
+  return L(`${names} का स्टॉक कम है, बिल उतना कर दिया।`, `Not enough ${names} in stock, so the bill was reduced.`);
+}
+
 function confirmSave(payment: Payment, customerId: string | null, who: string | null): Reply {
+  const note = fixShort();
+  if (note && !store.getState().openBill.length) return reply(`${note} बिल खाली है।`, `${note} The bill is empty.`, { nav: 'bill' });
+  if (note) return prefix(note, confirmSave(payment, customerId, who));
   const total = store.openBillTotal();
   const how = payment === 'cash' ? L('नकद', 'cash') : payment === 'upi' ? 'UPI' : L(`${who} के खाते में`, `on ${who}'s account`);
   return confirm(
     () => L(`कुल ${money(total)}, ${how}। बिल सेव कर दूं?`, `Total ${money(total)}, ${how}. Save the bill?`),
     () => {
+      // The bill may have changed by tap since the total was read back: never save an amount that was not confirmed.
+      if (store.priceOpenBill().short > 0 || store.openBillTotal() !== total) return prefix(L('बिल बदल गया है।', 'The bill has changed.'), confirmSave(payment, customerId, who));
       const bill = store.finishBill(payment, customerId);
+      if (!bill) return reply('बिल सेव नहीं हो सका, स्टॉक देखिए।', 'The bill could not be saved. Please check the stock.', { nav: 'bill' });
       const s = store.getState();
       const lines = bill.lines.map((l) => { const m = s.meds.find((x) => x.id === l.medicineId)!; return `${m.name} x ${qtyLabel(m, l.qty)}: ${money(l.amount)}`; });
       const text = `${s.shopName}\n${new Date(bill.at).toLocaleString('en-IN')}\n${lines.join('\n')}\nTotal: ${money(bill.total)} (${payment})`;
@@ -350,7 +375,7 @@ function stockout(m: Medicine): Reply {
   );
 }
 
-type StockInDraft = { medicine: Medicine; qtyBase: number | null; supplierId: string | null; supplierName: string | null; batchNo: string | null; expiry: string | null; mrp: number };
+type StockInDraft = { medicine: Medicine; qtyBase: number | null; supplierId: string | null; supplierName: string | null; batchNo: string | null; expiry: string | null; mrp: number; noSupplier?: boolean };
 
 function stockInFlow(i: Extract<Intent, { type: 'stockin' }>): Reply {
   if (!i.medicine) {
@@ -380,14 +405,18 @@ function stockInSteps(d: StockInDraft): Reply {
     const sup = store.getState().suppliers.find((x) => x.id === m.defaultSupplierId);
     if (sup) { d.supplierId = sup.id; d.supplierName = sup.name; }
   }
-  if (!d.supplierId) {
+  if (!d.supplierId && !d.noSupplier) {
+    const skip = () => { d.noSupplier = true; return stockInSteps(d); };
     return askText(() => L('किस सप्लायर से आया?', 'Which supplier is it from?'), (spoken) => {
       const s = store.getState();
       const found = matchName(spoken, s.suppliers);
-      if (found) { d.supplierId = found.id; d.supplierName = s.suppliers.find((x) => x.id === found.id)!.name; }
-      else { const x = store.addSupplier(spoken); d.supplierId = x.id; d.supplierName = x.name; }
-      return stockInSteps(d);
-    }, () => store.getState().suppliers.slice(0, 4).map((x) => ({ label: x.name, intent: { type: 'name', name: x.name } as Intent })));
+      if (found) { d.supplierId = found.id; d.supplierName = s.suppliers.find((x) => x.id === found.id)!.name; return stockInSteps(d); }
+      return confirm(
+        () => L(`नया सप्लायर ${spoken}, जोड़ दूं?`, `New supplier ${spoken}. Add them?`),
+        () => { const x = store.addSupplier(spoken); d.supplierId = x.id; d.supplierName = x.name; return stockInSteps(d); },
+        skip,
+      );
+    }, () => store.getState().suppliers.slice(0, 4).map((x) => ({ label: x.name, intent: { type: 'name', name: x.name } as Intent })), skip);
   }
   if (!d.expiry) {
     return askText(() => L('एक्सपायरी कब की है? जैसे मार्च 2027', 'What is the expiry? For example March 2027'), (spoken) => {

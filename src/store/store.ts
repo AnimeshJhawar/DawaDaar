@@ -100,24 +100,50 @@ export function setBillQty(medId: string, qtyBase: number) {
 }
 export function removeFromBill(medId: string) { update((s) => { s.openBill = s.openBill.filter((l) => l.medicineId !== medId); }); }
 export function cancelBill() { update((s) => { s.openBill = []; }); }
+export type PricedLine = { medicineId: string; qty: number; amount: number; short: number; parts: { batchId: string; qty: number; amount: number }[] };
+/** Prices the open bill exactly as it would be saved: each line from the batches that expire first, at those batches' MRP. */
+export function priceOpenBill(s: AppState = state): { lines: PricedLine[]; total: number; short: number } {
+  const work = s.batches.map((b) => ({ ...b }));
+  const lines = s.openBill.map((open): PricedLine => {
+    const m = medOf(s, open.medicineId);
+    const { allocations, short } = allocateFEFO(open.medicineId, open.qty, work);
+    const parts = allocations.map((a) => {
+      const b = work.find((x) => x.id === a.batchId)!;
+      b.qty -= a.qty;
+      return { batchId: b.id, qty: a.qty, amount: lineAmount(m, b, a.qty) };
+    });
+    return { medicineId: open.medicineId, qty: open.qty, amount: round(parts.reduce((n, p) => n + p.amount, 0)), short, parts };
+  });
+  return { lines, total: round(lines.reduce((n, l) => n + l.amount, 0)), short: lines.reduce((n, l) => n + l.short, 0) };
+}
 export function openBillTotal(s: AppState = state): number {
-  return round(s.openBill.reduce((n, l) => {
-    const m = medOf(s, l.medicineId);
-    return n + (m.mrp / m.packSize) * l.qty;
-  }, 0));
+  return priceOpenBill(s).total;
+}
+/** Cuts open-bill lines down to what is still in stock; returns what was cut per medicine. */
+export function trimOpenBill(): { medicineId: string; missing: number }[] {
+  const cut = priceOpenBill().lines.filter((l) => l.short > 0).map((l) => ({ medicineId: l.medicineId, missing: l.short }));
+  if (!cut.length) return cut;
+  update((s) => {
+    for (const c of cut) {
+      const line = s.openBill.find((l) => l.medicineId === c.medicineId);
+      if (line) line.qty -= c.missing;
+    }
+    s.openBill = s.openBill.filter((l) => l.qty > 0);
+  });
+  return cut;
 }
 
-/** Saves the open bill: stock is taken earliest expiry first and udhaar goes to the customer's ledger. */
-export function finishBill(payment: Bill['payment'], customerId: string | null): Bill {
+/** Saves the open bill: stock is taken earliest expiry first and udhaar goes to the customer's ledger. Returns null when stock can no longer fill it. */
+export function finishBill(payment: Bill['payment'], customerId: string | null): Bill | null {
+  const priced = priceOpenBill();
+  if (!priced.lines.length || priced.short > 0) return null;
   return update((s) => {
     const lines: Bill['lines'] = [];
-    for (const open of s.openBill) {
-      const m = medOf(s, open.medicineId);
-      const { allocations } = allocateFEFO(open.medicineId, open.qty, s.batches);
-      for (const a of allocations) {
-        const b = s.batches.find((x) => x.id === a.batchId)!;
-        b.qty -= a.qty;
-        lines.push({ medicineId: m.id, batchId: b.id, qty: a.qty, saleUnit: open.saleUnit, amount: lineAmount(m, b, a.qty) });
+    for (const p of priced.lines) {
+      const open = s.openBill.find((l) => l.medicineId === p.medicineId)!;
+      for (const part of p.parts) {
+        s.batches.find((x) => x.id === part.batchId)!.qty -= part.qty;
+        lines.push({ medicineId: p.medicineId, batchId: part.batchId, qty: part.qty, saleUnit: open.saleUnit, amount: part.amount });
       }
     }
     const bill: Bill = { id: id(), at: now(), lines, total: round(lines.reduce((n, l) => n + l.amount, 0)), payment, customerId };
@@ -281,6 +307,18 @@ export function answerRequest(reqId: string, index: number, inStock: boolean) {
 }
 
 // ---------- undo ----------
+/** True when other records still point at the medicine, customer or supplier, so removing it would orphan them. */
+function inUse(s: AppState, coll: string, recId: string): boolean {
+  if (coll === 'meds') {
+    return s.batches.some((b) => b.medicineId === recId) || s.openBill.some((l) => l.medicineId === recId)
+      || s.bills.some((b) => b.lines.some((l) => l.medicineId === recId)) || s.orders.some((o) => o.medicineId === recId)
+      || s.demand.some((d) => d.medicineId === recId) || s.stockouts.some((x) => x.medicineId === recId)
+      || s.requests.some((r) => r.items.some((i) => i.medicineId === recId));
+  }
+  if (coll === 'customers') return s.ledger.some((e) => e.customerId === recId) || s.bills.some((b) => b.customerId === recId);
+  if (coll === 'suppliers') return s.batches.some((b) => b.supplierId === recId) || s.orders.some((o) => o.supplierId === recId) || s.meds.some((m) => m.defaultSupplierId === recId);
+  return false;
+}
 export function undo(activityId: string): { ok: boolean; reasonKey?: string } {
   const a = state.activity.find((x) => x.id === activityId);
   if (!a || a.undone || !a.undo) return { ok: false, reasonKey: 'undoNotPossible' };
@@ -289,6 +327,7 @@ export function undo(activityId: string): { ok: boolean; reasonKey?: string } {
     const b = state.batches.find((x) => x.id === op.batchId);
     if (!b || b.qty < op.qty) return { ok: false, reasonKey: 'undoStockUsed' };
   }
+  if (op.kind === 'remove' && inUse(state, op.coll, op.id)) return { ok: false, reasonKey: 'undoInUse' };
   update((s) => {
     switch (op.kind) {
       case 'remove':

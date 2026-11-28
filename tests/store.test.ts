@@ -64,7 +64,7 @@ describe('billing', () => {
     await store.init();
     const { med, early, late } = await shop();
     store.addToBill(med.id, 25, 'tablet');
-    const bill = store.finishBill('cash', null);
+    const bill = store.finishBill('cash', null)!;
     expect(bill.total).toBe(75);
     expect(bill.lines.map((l) => [l.batchId, l.qty])).toEqual([[early.id, 20], [late.id, 5]]);
     expect(stockOf(med.id, store.getState().batches)).toBe(45);
@@ -81,7 +81,7 @@ describe('billing', () => {
     const { med } = await shop();
     const c = store.addCustomer('शर्मा जी');
     store.addToBill(med.id, 10, 'strip');
-    const bill = store.finishBill('udhaar', c.id);
+    const bill = store.finishBill('udhaar', c.id)!;
     expect(store.getState().ledger.filter((e) => e.customerId === c.id).map((e) => [e.amount, e.billId])).toEqual([[30, bill.id]]);
   });
   it('undoes a bill and puts the stock back', async () => {

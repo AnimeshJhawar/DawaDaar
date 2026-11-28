@@ -297,6 +297,7 @@ function answer(line: Line, p: Pending, ctx: ParseCtx): Intent {
       if (line.has(W.yes) || line.has(N(['है', 'hai', 'available', 'मिलेगा', 'milega']))) return { type: 'reply', inStock: true };
       return unclear;
     case 'name': {
+      if (line.size <= 2 && line.has(W.no)) return { type: 'no' };
       const name = line.tokens.length ? normalize(line.tokens.join(' ')) : '';
       return name ? { type: 'name', name } : unclear;
     }
