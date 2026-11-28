@@ -32,11 +32,11 @@ Then open **http://localhost:3000** in Chrome or Edge and allow the microphone.
 | Safari (iPhone, Mac) | Varies by version | Yes |
 | Firefox | No (no speech recognition) | Yes |
 
-When voice is not available, the voice bar says so and everything still works by tapping. A keyboard button in the voice bar also lets you type a command, which runs through the same parser as speech.
+When voice is not available (or the microphone is blocked), the assistant panel says so and switches to a typing box that runs through the same parser as speech. Every screen also works by tapping.
 
 ## Things to say
 
-Hold the saffron mic, speak, release. Or tap it once to start and once to stop.
+Tap the saffron **बोलिए** button once and just talk. Dawadar greets you, listens until you stop speaking, does the work, and answers out loud. If it needs something ("नकद या UPI?"), it listens again by itself; when the job is done it closes. Say **रुको** or tap ✕ to stop at any time. You can also tap the answer buttons, or tap **लिखें** to type.
 
 | What | Hindi | English |
 |---|---|---|
@@ -78,7 +78,9 @@ src/domain/   pure logic, no browser APIs, fully unit tested
   ledger.ts, insights.ts
 src/store/    app state, saved to IndexedDB on the device, with undo for every record
 src/voice/    conversation.ts runs each intent as a short dialogue (confirm, choose, ask for
-              what is missing); speech.ts wraps the Web Speech API
+              what is missing); session.ts is the tap-once turn-taking loop (greet, listen
+              until quiet, act, speak, listen again only while an answer is needed, never
+              while speaking); speech.ts wraps the Web Speech API
 src/ui/       React screens: Home, Bill, Stock, Orders, Udhaar, Insights, More, Customer
 ```
 
@@ -100,7 +102,7 @@ npm ci
 npm test
 ```
 
-173 tests (Vitest) over the domain, store and conversation: spoken-style lines in Devanagari, Latin and Hinglish, glued and hyphenated speech, look-alikes, number words, FEFO allocation, loose tablets, partial stock, undo (including refusing to undo a stock-in that has already been sold), and the pending-question rules.
+213 tests (Vitest) over the domain, store and conversation: spoken-style lines in Devanagari, Latin and Hinglish, glued and hyphenated speech, look-alikes, number words, FEFO allocation, loose tablets, partial stock, undo (including refusing to undo a stock-in that has already been sold), the pending-question rules, and the voice session's turn-taking (never listening while speaking, silence, stop words, taps mid-turn, mic denied).
 
 ## Limits
 
