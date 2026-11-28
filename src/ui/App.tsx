@@ -1,3 +1,103 @@
+import { ChartColumn, ClipboardList, Ellipsis, House, Package, Receipt, Wallet } from 'lucide-react';
+import { useEffect, useState, type ComponentType } from 'react';
+import type { Screen } from '../domain/types';
+import { t, type Key } from '../i18n/strings';
+import { getState, init, setLang, useAppState } from '../store/store';
+import { startRequests } from '../voice/conversation';
+import Home from './screens/Home';
+import { applyReply, getUI, say, setScreen, tap, useUI } from './ui';
+import VoiceBar from './VoiceBar';
+
+const NAV: { screen: Screen; key: Key; icon: ComponentType<{ size?: number }>; mobile: boolean }[] = [
+  { screen: 'home', key: 'home', icon: House, mobile: true },
+  { screen: 'bill', key: 'bill', icon: Receipt, mobile: true },
+  { screen: 'stock', key: 'stock', icon: Package, mobile: true },
+  { screen: 'orders', key: 'orders', icon: ClipboardList, mobile: true },
+  { screen: 'udhaar', key: 'udhaar', icon: Wallet, mobile: false },
+  { screen: 'insights', key: 'insights', icon: ChartColumn, mobile: false },
+  { screen: 'more', key: 'more', icon: Ellipsis, mobile: true },
+];
+
+const SCREENS: Partial<Record<Screen, ComponentType>> = { home: Home };
+
+function Soon() {
+  return <p className="text-muted">...</p>;
+}
+
+declare global {
+  interface Window { __dw?: unknown }
+}
+
 export default function App() {
-  return <h1 className="p-4 text-2xl font-bold text-green">Dawadar</h1>;
+  const [ready, setReady] = useState(false);
+  const [persistent, setPersistent] = useState(true);
+  const lang = useAppState((s) => s.lang);
+  const shopName = useAppState((s) => s.shopName);
+  const ui = useUI();
+
+  useEffect(() => {
+    void init().then((r) => { setPersistent(r.persistent); setReady(true); });
+    window.__dw = { handle: say, press: tap, getState, getUI, startRequests: () => applyReply(startRequests()) };
+  }, []);
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+
+  if (!ready) return <p className="p-6 text-lg">{t('loading', lang)}</p>;
+  const Current = SCREENS[ui.screen] ?? Soon;
+  const current = NAV.find((n) => n.screen === ui.screen);
+
+  return (
+    <div className="min-h-dvh lg:grid lg:grid-cols-[220px_minmax(0,1fr)_400px]">
+      <aside className="hidden border-r border-line bg-card p-4 lg:block">
+        <Brand name={shopName} lang={lang} />
+        <nav className="mt-6 space-y-1">
+          {NAV.map((n) => (
+            <button key={n.screen} onClick={() => setScreen(n.screen)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left font-semibold ${ui.screen === n.screen ? 'bg-green text-green-ink' : 'text-ink hover:bg-bg'}`}>
+              <n.icon size={20} /> {t(n.key, lang)}
+            </button>
+          ))}
+        </nav>
+      </aside>
+
+      <main className="min-w-0 pb-[calc(19rem+env(safe-area-inset-bottom))] lg:pb-8">
+        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur">
+          <div className="min-w-0 lg:hidden"><Brand name={shopName} lang={lang} /></div>
+          <h1 className="hidden text-2xl font-bold lg:block">{current ? t(current.key, lang) : t(ui.screen as Key, lang)}</h1>
+          <LangSwitch />
+        </header>
+        {!persistent && <p className="mx-4 mt-3 rounded-lg bg-saffron/20 px-3 py-2 text-sm">{t('notSaved', lang)}</p>}
+        <div className="p-4"><Current /></div>
+      </main>
+
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 lg:static lg:inset-auto lg:bottom-auto">
+        <VoiceBar />
+      </div>
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {NAV.filter((n) => n.mobile).map((n) => (
+          <button key={n.screen} onClick={() => setScreen(n.screen)} className={`flex h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${ui.screen === n.screen ? 'text-green' : 'text-muted'}`}>
+            <n.icon size={22} /> {t(n.key, lang)}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+function Brand({ name, lang }: { name: string; lang: 'hi' | 'en' }) {
+  return (
+    <div>
+      <p className="text-xl font-bold leading-none text-green">Dawadar <span className="text-base font-semibold text-muted">दवादार</span></p>
+      <p className="text-xs text-muted">{name} · {t('appTagline', lang)}</p>
+    </div>
+  );
+}
+
+function LangSwitch() {
+  const lang = useAppState((s) => s.lang);
+  return (
+    <div role="group" aria-label="language" className="flex shrink-0 overflow-hidden rounded-xl border border-green text-sm font-semibold">
+      <button onClick={() => setLang('hi')} aria-pressed={lang === 'hi'} className={`px-3 ${lang === 'hi' ? 'bg-green text-green-ink' : 'text-green'}`}>हिंदी</button>
+      <button onClick={() => setLang('en')} aria-pressed={lang === 'en'} className={`px-3 ${lang === 'en' ? 'bg-green text-green-ink' : 'text-green'}`}><span className="lg:hidden">EN</span><span className="hidden lg:inline">English</span></button>
+    </div>
+  );
 }
