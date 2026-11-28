@@ -67,6 +67,10 @@
   .b.d { align-self: flex-start; background: var(--green-tint); border: 1px solid #C4DDD3; border-bottom-left-radius: 6px; }
   .b.d small { color: var(--green); }
   .b.c { align-self: flex-end; background: var(--card); border: 1px dashed var(--line); }
+  .chat.tight { gap: 6px; }
+  .chat.tight .b { font-size: 18px; padding: 6px 15px 6px; }
+  .chat.tight .b small { font-size: 10px; }
+  .chat.tight .chips { margin-top: 5px; }
   .chips { display: flex; gap: 8px; margin-top: 8px; }
   .chip { font-size: 15px; font-weight: 600; padding: 2px 12px; border-radius: 999px; background: var(--card); border: 1px solid #C4DDD3; color: var(--green); }
 
@@ -201,7 +205,7 @@
 <section class="slide">
   <p class="kicker">The problem</p>
   <h2>Every "नहीं है" at the counter is a sale the shop never learns from.</h2>
-  <div class="row" style="margin-top:40px; align-items:flex-start;">
+  <div class="row" style="margin-top:34px; align-items:flex-start;">
     <div class="grow" style="max-width:520px">
       <div class="chat">
         <div class="b p"><small>Customer</small>मोंटेयर एलसी है?</div>
@@ -211,12 +215,12 @@
       <p class="lede" style="font-size:19px; margin-top:28px">The person at the counter is serving a queue with their hands full. Typing a bill, a stock entry or an udhaar note means stopping, so the small things never get recorded.</p>
     </div>
     <div class="grow">
-      <div class="card" style="padding:30px 32px">
+      <div class="card" style="padding:26px 32px">
         <div class="stat">
-          <div class="n">5 to 6 times a week</div>
+          <div class="n">5 to 6<span style="font-size:30px; color:var(--ink); margin-left:12px">times a week</span></div>
           <div class="l">a customer asks for a medicine the shop does not have. Nobody writes it down, so the shop never learns what to stock.</div>
         </div>
-        <p class="src" style="margin-top:18px">Source: our Round 1 interviews with pharmacy owners.</p>
+        <p class="src" style="margin-top:12px">Source: our Round 1 interviews with pharmacy owners.</p>
       </div>
       <div class="card" style="margin-top:16px; padding:22px 32px">
         <h3 style="font-size:20px">The brief</h3>
@@ -235,10 +239,10 @@
       <h2 style="font-size:46px">One saffron button.<br>Then just talk.</h2>
       <p class="lede" style="font-size:20px">Dawadar greets you, listens until you stop, does the work, answers out loud, asks only what it needs and closes when the job is done. Hindi, English and Hinglish.</p>
       <div style="margin-top:34px"><div class="mic"><span class="dot"></span>बोलिए</div></div>
-      <p class="src" style="margin-top:30px">A real exchange in the demo shop. Prices are the demo list's MRPs: Dolo 650 ₹33 a strip, Crocin Advance ₹28.</p>
+      <p class="src" style="margin-top:30px">Replies as the app words them, in the demo shop. Prices are the demo list's MRPs: Dolo 650 ₹33 a strip, Crocin Advance ₹28.</p>
     </div>
     <div class="grow">
-      <div class="chat">
+      <div class="chat tight">
         <div class="b d"><small>Dawadar</small>नमस्ते! बोलिए, क्या करना है?</div>
         <div class="b p"><small>Counter</small>दो पत्ते डोलो, एक क्रोसिन</div>
         <div class="b d"><small>Dawadar</small>क्रोसिन 650 या क्रोसिन एडवांस?</div>
@@ -248,7 +252,7 @@
         <div class="b p"><small>Counter</small>UPI</div>
         <div class="b d"><small>Dawadar</small>कुल ₹94, UPI। बिल सेव कर दूं?</div>
         <div class="b p"><small>Counter</small>हाँ</div>
-        <div class="b d"><small>Dawadar</small>बिल सेव हुआ, ₹94। <span class="chip" style="margin-left:6px">WhatsApp पर भेजें</span></div>
+        <div class="b d"><small>Dawadar</small>बिल सेव हुआ, ₹94। <span class="chip" style="margin-left:6px">व्हाट्सऐप पर भेजें</span></div>
       </div>
     </div>
   </div>
@@ -305,12 +309,12 @@
     </div>
     <div class="feat">
       <h3>Stock in</h3>
-      <p>Supplier, quantity, batch, expiry and MRP in one sentence. Everything is read back before saving.</p>
+      <p>Supplier, quantity, batch and expiry in one sentence. Everything is read back before saving.</p>
       <div class="say">लक्ष्मी ट्रेडर्स से पचास पत्ते डोलो आए, बैच AB12, एक्सपायरी मार्च 2027</div>
     </div>
     <div class="feat">
       <h3>Order book</h3>
-      <p>Grouped by supplier and sent on WhatsApp. Missed sales feed straight into it.</p>
+      <p>Grouped by supplier and sent on WhatsApp. A missed sale goes in with one yes.</p>
       <div class="say">ऑर्डर लिस्ट</div>
     </div>
     <div class="feat">
@@ -441,7 +445,7 @@
     </tr>
     <tr>
       <td>Speech output</td>
-      <td>The device's own voices. Every reply is also shown on screen.</td>
+      <td>The device's own voices.</td>
       <td>Same file. Swap in Sarvam AI Bulbul [4] or Bhashini [5].</td>
     </tr>
     <tr>
@@ -467,7 +471,7 @@
   <p class="kicker">Launch plan</p>
   <h2>Start at one counter, prove it, then ride the distributor's route.</h2>
   <div class="tl">
-    <div class="ph first"><div class="dot">1</div><h3>Pilot</h3><p>The founder's father's pharmacy, then 10 shops nearby in tier 2/3 towns. We set them up in person.</p></div>
+    <div class="ph first"><div class="dot">1</div><h3>Pilot</h3><p>The founder's father's pharmacy, then 10 shops nearby in tier 2/3 towns.</p></div>
     <div class="ph"><div class="dot">2</div><h3>Measure</h3><p>Missed-sale capture and billing time, against how each shop works today.</p></div>
     <div class="ph"><div class="dot">3</div><h3>Distribute</h3><p>Through distributors and stockists, who already visit every chemist. Pharmarack counts 60,000+ independent distributors. [2]</p></div>
     <div class="ph"><div class="dot">4</div><h3>Freemium</h3><p>Billing by voice stays free. Paid: cloud backup, multi-device, GST invoices.</p></div>

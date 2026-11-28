@@ -94,7 +94,7 @@ const W = {
 const SCREENS: [Screen, string[]][] = [
   ['home', N(['होम', 'home'])], ['bill', N(['बिल', 'bill', 'billing'])], ['stock', N(['स्टॉक', 'stock', 'inventory', 'माल'])],
   ['orders', N(['ऑर्डर', 'order', 'orders'])], ['udhaar', N(['उधार', 'udhaar', 'udhar', 'खाता', 'khata', 'credit'])],
-  ['insights', N(['रिपोर्ट', 'report', 'insights', 'trends'])], ['more', N(['more', 'सेटिंग', 'settings'])],
+  ['insights', N(['रिपोर्ट', 'रिपोर्ट्स', 'report', 'reports', 'insights', 'trends'])], ['more', N(['more', 'सेटिंग', 'settings'])],
   ['customer', N(['ग्राहक', 'grahak', 'customer', 'customers'])],
   ['help', N(['मदद', 'madad', 'help', 'guide', 'गाइड', 'how to use'])],
 ];
