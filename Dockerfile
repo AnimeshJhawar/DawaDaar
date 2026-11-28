@@ -7,6 +7,8 @@ COPY . .
 RUN npm run build
 
 FROM nginx:1.27-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Railway and similar hosts pass the port in $PORT; locally it defaults to 80 (docker-compose maps 3000:80).
+ENV PORT=80
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80

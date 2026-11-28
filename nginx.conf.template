@@ -1,5 +1,5 @@
 server {
-  listen 80;
+  listen ${PORT};
   root /usr/share/nginx/html;
   index index.html;
   # The service worker and the page must be re-checked on every load so updates reach the shop.
