@@ -193,6 +193,7 @@
 <!-- 1. Title -->
 <section class="slide title-slide">
   <div class="event">SCALER x WISPR FLOW · INDIA RUNS ON VOICE · HEALTHCARE ACCESS</div>
+  <img src="../../public/brand/mark-light.png" alt="" style="width:96px;height:96px;border-radius:22px;border:1px solid var(--line);margin-bottom:18px">
   <h1 class="brand">Dawadar<span>दवादार</span></h1>
   <p class="meaning">"Keeper of medicines." Historically, the court official who kept the inkstand and wrote everything down.</p>
   <p class="tag">A voice-first point of sale for India's<br>small pharmacies. <span class="green">Tap once and just talk.</span></p>
@@ -297,6 +298,36 @@
   <div class="foot"><span><b>Dawadar</b> दवादार</span><span>04</span></div>
 </section>
 
+<!-- 4b. Understanding -->
+<section class="slide">
+  <p class="kicker">Understanding messy speech</p>
+  <h2>Rules first. AI only when they miss. Your "yes" always.</h2>
+  <div class="flow">
+    <div class="step s1">
+      <span class="num">Most lines</span>
+      <h3>Rules, on the phone</h3>
+      <p>Pharmacy grammar written for the counter: Hindi, English and Hinglish, number words, strips and loose tablets, look-alikes. Instant, offline, free.</p>
+      <div class="b p">दो पत्ते डोलो, एक क्रोसिन</div>
+    </div>
+    <div class="arrow"><i></i></div>
+    <div class="step">
+      <span class="num">The rest</span>
+      <h3>Open-source AI rewrites it</h3>
+      <p>Only the line and the shop's medicine names go to our relay. The model may only use names from that list, and never picks a medicine from a symptom.</p>
+      <div class="b p">लक्ष्मी ट्रेडर्स को बोलना है एलेग्रा दस पत्ते भेजो</div>
+    </div>
+    <div class="arrow"><i></i></div>
+    <div class="step s4">
+      <span class="num">Always</span>
+      <h3>Read back, then act</h3>
+      <p>Dawadar says what it understood and acts only on "yes", through the same rules and checks. Not shop work? It says so politely.</p>
+      <div class="b d">समझा: "एलेग्रा दस पत्ते मंगवाने हैं"। सही है?</div>
+    </div>
+  </div>
+  <div class="loopnote"><span class="pill">If the AI is off or slow</span>The app answers exactly as it does without it. The demo, the Docker image and every guardrail work with no API key.</div>
+  <div class="foot"><span><b>Dawadar</b> दवादार</span><span>05</span></div>
+</section>
+
 <!-- 5. Features -->
 <section class="slide">
   <p class="kicker">What works today</p>
@@ -323,9 +354,9 @@
       <div class="say">शर्मा जी का दो सौ उधार</div>
     </div>
     <div class="feat">
-      <h3>Questions</h3>
-      <p>Stock left, today's sales, what is expiring, substitutes, a customer's balance. It can also open screens.</p>
-      <div class="say">रिपोर्ट दिखाओ</div>
+      <h3>The day, spoken</h3>
+      <p>Dawadar speaks first: sales, what customers asked for and did not get, what is expiring, who owes udhaar. Then it offers the order list.</p>
+      <div class="say">आज का हिसाब</div>
     </div>
     <div class="feat">
       <h3>Customer mode</h3>
@@ -334,13 +365,13 @@
     </div>
   </div>
   <div class="strip">
-    <span class="hi">252 automated tests</span>
+    <span class="hi">TESTCOUNT automated tests</span>
     <span>Installable</span>
     <span>Offline for taps</span>
     <span>Data stays on the device</span>
-    <span>No account, no server, no API keys</span>
+    <span>Runs with no API key</span>
   </div>
-  <div class="foot"><span><b>Dawadar</b> दवादार</span><span>05</span></div>
+  <div class="foot"><span><b>Dawadar</b> दवादार</span><span>06</span></div>
 </section>
 
 <!-- 6. Safety -->
@@ -379,7 +410,7 @@
       </div>
     </div>
   </div>
-  <div class="foot"><span><b>Dawadar</b> दवादार</span><span>06</span></div>
+  <div class="foot"><span><b>Dawadar</b> दवादार</span><span>07</span></div>
 </section>
 
 <!-- 7. Missed sales -->
@@ -404,7 +435,7 @@
       <p class="src" style="font-size:15px">In customer mode, every नहीं the shop gives to a voice request is also recorded as a missed sale.</p>
     </div>
   </div>
-  <div class="foot"><span><b>Dawadar</b> दवादार</span><span>07</span></div>
+  <div class="foot"><span><b>Dawadar</b> दवादार</span><span>08</span></div>
 </section>
 
 <!-- 8. Who and how many -->
@@ -430,7 +461,7 @@
     </div>
   </div>
   <p class="src" style="margin-top:16px; font-size:15px">How records are kept today: we found no independent survey of billing software use among chemists, only vendor claims. What we can show is our own interview finding: missed requests are not written down at all.</p>
-  <div class="foot"><span><b>Dawadar</b> दवादार</span><span>08</span></div>
+  <div class="foot"><span><b>Dawadar</b> दवादार</span><span>09</span></div>
 </section>
 
 <!-- 9. Dependencies -->
@@ -455,6 +486,11 @@
       <td>Typing and tapping run through the same parser, so the shop never stops.</td>
     </tr>
     <tr>
+      <td>AI backup</td>
+      <td>Only for lines the rules miss: an open-source model on Groq's free tier, via our relay on Railway's free plan.</td>
+      <td>The app answers by rules, as without it. Any OpenAI-compatible host, or a local Ollama, works with the same relay.</td>
+    </tr>
+    <tr>
       <td>Data</td>
       <td>On the device, in IndexedDB. No account, no server.</td>
       <td>Release plan: optional cloud backup and sync, deployed on Railway with Postgres.</td>
@@ -462,9 +498,9 @@
   </table>
   <div class="zero">
     <span class="n">₹0</span>
-    <p><b>Running cost today.</b> No paid API is used. <span class="muted">Built with React, TypeScript, Vite, IndexedDB and the Web Speech API; ships as a static site or a Docker image (nginx).</span></p>
+    <p><b>Running cost today.</b> No paid API is used; the AI backup runs on free tiers. <span class="muted">Built with React, TypeScript, Vite, IndexedDB and the Web Speech API; ships as a static site or a Docker image (nginx).</span></p>
   </div>
-  <div class="foot"><span><b>Dawadar</b> दवादार</span><span>09</span></div>
+  <div class="foot"><span><b>Dawadar</b> दवादार</span><span>10</span></div>
 </section>
 
 <!-- 10. Launch plan -->
@@ -482,7 +518,7 @@
     <div class="card"><div class="lab">Pilot success looks like</div><p>Missed requests recorded each week, compared with the 5 to 6 a week owners told us go unrecorded.</p></div>
     <div class="card"><div class="lab">And</div><p>Seconds per bill by voice versus the shop's current method, and shops still using it after a month.</p></div>
   </div>
-  <div class="foot"><span><b>Dawadar</b> दवादार</span><span>10</span></div>
+  <div class="foot"><span><b>Dawadar</b> दवादार</span><span>11</span></div>
 </section>
 
 <!-- 11. Sources -->
@@ -503,7 +539,7 @@
     <li>Team J.O.A.T, Round 1 interviews with pharmacy owners (primary research): 5 to 6 missed requests a week, not recorded.</li>
   </ol>
   <p class="caveat">Not found: a reliable tier-wise count of pharmacies, and an independent survey of billing software use among chemists. Where the deck draws a conclusion from these gaps, it says so.</p>
-  <div class="foot"><span><b>Dawadar</b> दवादार</span><span>11</span></div>
+  <div class="foot"><span><b>Dawadar</b> दवादार</span><span>12</span></div>
 </section>
 
 <!-- 12. Close -->
@@ -516,7 +552,7 @@
     <span class="k">Team</span><span class="v">J.O.A.T <span class="muted" style="font-weight:400">(2 members)</span></span>
   </div>
   <div class="mic" style="position:absolute; right:96px; bottom:110px; font-size:40px; padding:18px 44px 18px 22px"><span class="dot" style="width:62px;height:62px"></span>बोलिए</div>
-  <div class="foot" style="bottom:34px"><span>Scaler x Wispr Flow · India Runs on Voice</span><span>12</span></div>
+  <div class="foot" style="bottom:34px"><span>Scaler x Wispr Flow · India Runs on Voice</span><span>13</span></div>
   <div class="band"></div>
 </section>
 

@@ -6,6 +6,12 @@ A voice-first point of sale for small pharmacies in India, in Hindi and English.
 
 Built for the India Runs on Voice hackathon (Scaler x Wispr Flow), Healthcare access theme.
 
+**What makes it different from "speech to a database":**
+
+1. **It records the sales you lose.** "नहीं है" becomes data: a missed-sale record, then a suggested order, then a WhatsApp message to the distributor. A billing app only sees what was sold.
+2. **It knows how a pharmacy counter talks.** Strips and loose tablets (पत्ता / गोली), Hindi number words (डेढ़ सौ), look-alike medicines (Crocin 650 or Crocin Advance?), oldest batch first, expired stock refused, पांच vs पचास checked.
+3. **It talks back, and speaks first.** It asks, reads back, and saves nothing without a "yes". One tap on "आज का हिसाब" reads the day: sales, what customers asked for and did not get, what is expiring, who owes udhaar, then offers to send the order list.
+
 ## Try it live
 
 **https://dawadar.netlify.app**
@@ -60,6 +66,7 @@ Tap the saffron **बोलिए** button once and just talk. Dawadar greets yo
 | Udhaar | शर्मा जी का दो सौ उधार / शर्मा जी ने सौ दिए | Sharma owes two hundred / Sharma paid one hundred |
 | Balance | शर्मा जी का कितना बाकी | how much does Sharma owe |
 | Go to a screen | स्टॉक दिखाओ / ग्राहक मोड खोलो | show stock / open customer mode |
+| The day, spoken | आज का हिसाब | today's summary |
 
 Things worth trying in the demo shop:
 
@@ -96,7 +103,18 @@ Safety rules the conversation follows:
 - Missed sales, stock-outs and orders are separate records; one never creates another without asking.
 - While a question is pending, only its answers are accepted.
 
-All data stays on the device in IndexedDB. There is no server and no account.
+All shop data stays on the device in IndexedDB. There is no account.
+
+### Messy speech: rules first, AI only as a backup
+
+Everyday lines are understood instantly by the rules above, on the device, for free. Only a line the rules cannot parse (and only when no question is pending) is sent to a small relay (`brain/server.mjs`), together with the shop's medicine and customer names. The relay asks an open-source model (by default on Groq's free tier, any OpenAI-compatible API works) to rewrite it into one plain command the rules already know, or to say it is not shop work.
+
+- The app reads the AI's version back ("समझा: दो पत्ते डोलो 650। सही है?") and runs it only on "yes", through the same rules and guardrails.
+- The model may only use names from the shop's list and is told never to pick a medicine from a symptom. Dawadar does not prescribe.
+- Lines that are not shop work (weather, cricket, jokes) are turned down politely.
+- If the relay is off, slow (8 to 9 s), or unsure, the app answers exactly as it would without it.
+
+It is optional. `docker compose up` runs without it and without any key. To turn it on locally, put a free key in `.env` (see `.env.example`) and run `docker compose --profile brain up --build`. The hosted demo proxies `/api/*` to the relay on Railway.
 
 ## Tests
 
