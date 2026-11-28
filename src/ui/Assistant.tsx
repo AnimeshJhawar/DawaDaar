@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { t, type Key } from '../i18n/strings';
 import { useAppState } from '../store/store';
 import { assistant, openAssistant } from './voiceSession';
-import { say, tap, useUI } from './ui';
+import { addTurn, say, tap, useUI } from './ui';
 
 const STATUS_KEY: Record<string, Key> = { listening: 'stListening', speaking: 'stSpeaking', thinking: 'stThinking', typing: 'stTyping', done: 'stDone' };
 const HINT_KEY = 'dawadar-hint-seen';
@@ -84,7 +84,7 @@ export default function Assistant() {
       {showAnswers && (
         <div className="flex flex-wrap gap-2 px-4 py-2">
           {reply.buttons.map((b, i) => (
-            <button key={i} onClick={() => tap(b.intent)} className={`min-h-[48px] rounded-xl border-2 px-4 text-base font-semibold ${i === 0 ? 'border-green bg-green text-green-ink' : 'border-green text-green'}`}>{b.label}</button>
+            <button key={i} onClick={() => { addTurn({ who: 'me', text: b.label }); tap(b.intent); }} className={`min-h-[48px] rounded-xl border-2 px-4 text-base font-semibold ${i === 0 ? 'border-green bg-green text-green-ink' : 'border-green text-green'}`}>{b.label}</button>
           ))}
           {reply.share && (
             <a href={reply.share} target="_blank" rel="noreferrer" className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border-2 border-green px-4 font-semibold text-green"><Share2 size={18} /> {t('share', lang)}</a>
