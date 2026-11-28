@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { createHandler } from '../brain/server.mjs';
+
+const body = (o: unknown) => JSON.stringify(o);
+const good = { text: 'वो डोलो वाली दो', lang: 'hi', medicines: ['Dolo 650 | डोलो 650'], customers: [] };
+const modelSays = (content: string) => {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fetchImpl = (async (url: string, init: RequestInit) => { calls.push({ url, init }); return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 }); }) as unknown as typeof fetch;
+  return { fetchImpl, calls };
+};
+const env = { LLM_API_KEY: 'test-key', LLM_MODEL: 'test-model', LLM_BASE_URL: 'https://llm.example/v1' };
+const post = (h: ReturnType<typeof createHandler>, b: string, ip = '1.1.1.1') => h({ method: 'POST', path: '/api/understand', ip, body: b });
+
+describe('relay', () => {
+  it('without a key it says unsure and calls nothing', async () => {
+    const m = modelSays('{"kind":"command","text":"x"}');
+    const r = await post(createHandler({ fetchImpl: m.fetchImpl, env: {} }), body(good));
+    expect(r.status).toBe(200);
+    expect(JSON.parse(r.body)).toEqual({ kind: 'unsure' });
+    expect(m.calls).toHaveLength(0);
+  });
+  it('passes a good command through, sending the key only to the model API', async () => {
+    const m = modelSays('{"kind":"command","text":"दो पत्ते डोलो 650"}');
+    const r = await post(createHandler({ fetchImpl: m.fetchImpl, env }), body(good));
+    expect(JSON.parse(r.body)).toEqual({ kind: 'command', text: 'दो पत्ते डोलो 650' });
+    expect(m.calls[0].url).toBe('https://llm.example/v1/chat/completions');
+    expect(String((m.calls[0].init.headers as Record<string, string>).authorization)).toBe('Bearer test-key');
+    expect(r.body).not.toContain('test-key');
+  });
+  it('a too-long or broken model answer is unsure', async () => {
+    const long = modelSays(JSON.stringify({ kind: 'command', text: 'x'.repeat(121) }));
+    expect(JSON.parse((await post(createHandler({ fetchImpl: long.fetchImpl, env }), body(good))).body)).toEqual({ kind: 'unsure' });
+    const junk = modelSays('not json');
+    expect(JSON.parse((await post(createHandler({ fetchImpl: junk.fetchImpl, env }), body(good))).body)).toEqual({ kind: 'unsure' });
+  });
+  it('a failing model API is unsure', async () => {
+    const boom = (async () => { throw new Error('down'); }) as unknown as typeof fetch;
+    expect(JSON.parse((await post(createHandler({ fetchImpl: boom, env }), body(good))).body)).toEqual({ kind: 'unsure' });
+  });
+  it('rejects input over 300 characters', async () => {
+    const r = await post(createHandler({ fetchImpl: modelSays('{}').fetchImpl, env }), body({ ...good, text: 'क'.repeat(301) }));
+    expect(r.status).toBe(400);
+  });
+  it('limits each visitor to 20 lines a minute', async () => {
+    let t = 0;
+    const h = createHandler({ fetchImpl: modelSays('{"kind":"not_shop"}').fetchImpl, env, now: () => t });
+    for (let i = 0; i < 20; i++) expect((await post(h, body(good))).status).toBe(200);
+    expect((await post(h, body(good))).status).toBe(429);
+    expect((await post(h, body(good), '2.2.2.2')).status).toBe(200);
+    t = 61_000;
+    expect((await post(h, body(good))).status).toBe(200);
+  });
+  it('health says whether the AI is on, without the key', async () => {
+    const r = await createHandler({ fetchImpl: modelSays('{}').fetchImpl, env })({ method: 'GET', path: '/health', ip: '1', body: '' });
+    expect(JSON.parse(r.body)).toEqual({ ok: true, ai: true, model: 'test-model' });
+  });
+});

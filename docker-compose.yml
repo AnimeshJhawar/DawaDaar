@@ -4,3 +4,14 @@ services:
     ports:
       - "3000:80"
     restart: unless-stopped
+
+  # Optional AI step for lines the rules cannot parse. Off by default, so `docker compose up` needs no keys.
+  # To use it: put LLM_API_KEY in .env (see .env.example), then run `docker compose --profile brain up --build`.
+  brain:
+    build: ./brain
+    profiles: ["brain"]
+    environment:
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+    restart: unless-stopped
