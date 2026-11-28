@@ -1,0 +1,326 @@
+import { useSyncExternalStore } from 'react';
+import { loadState, saveState } from '../data/db';
+import { demoState, emptyState } from '../data/seed';
+import { allocateFEFO, lineAmount, stockOf } from '../domain/inventory';
+import { findMedicine, normalize } from '../domain/match';
+import { medicineWords } from '../domain/words';
+import type { Activity, AppState, Batch, Bill, Customer, Demand, Lang, LedgerEntry, Medicine, OrderLine, RefillRequest, SaleUnit, Supplier, UndoOp } from '../domain/types';
+
+let state: AppState = emptyState();
+let persistent = false;
+let timer: ReturnType<typeof setTimeout> | null = null;
+const listeners = new Set<() => void>();
+
+const id = () => crypto.randomUUID();
+const now = () => Date.now();
+const round = (n: number) => Math.round(n * 100) / 100;
+
+export const getState = () => state;
+export function subscribe(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+export function useAppState<T>(select: (s: AppState) => T): T {
+  return select(useSyncExternalStore(subscribe, getState, getState));
+}
+
+/** Runs a change on a copy of the state, then publishes and schedules a save. */
+function update<T>(fn: (s: AppState) => T): T {
+  const next = structuredClone(state);
+  const result = fn(next);
+  state = next;
+  listeners.forEach((l) => l());
+  scheduleSave();
+  return result;
+}
+function scheduleSave() {
+  if (!persistent) return;
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => { timer = null; void saveState(state).catch(() => { persistent = false; }); }, 300);
+}
+/** Writes any pending change now. */
+export async function flush(): Promise<void> {
+  if (timer) { clearTimeout(timer); timer = null; }
+  if (persistent) await saveState(state);
+}
+
+function log(s: AppState, textHi: string, textEn: string, undo: UndoOp | null): Activity {
+  const a: Activity = { id: id(), at: now(), textHi, textEn, undo, undone: false };
+  s.activity.push(a);
+  return a;
+}
+const medOf = (s: AppState, medId: string) => s.meds.find((m) => m.id === medId)!;
+const qtyText = (m: Medicine, qtyBase: number) => {
+  if (m.unit !== 'strip') return { hi: `${qtyBase} पीस`, en: `${qtyBase} pc` };
+  if (qtyBase % m.packSize === 0) return { hi: `${qtyBase / m.packSize} पत्ते`, en: `${qtyBase / m.packSize} strip` };
+  return { hi: `${qtyBase} गोली`, en: `${qtyBase} tab` };
+};
+
+export async function init(): Promise<{ persistent: boolean }> {
+  const loaded = await loadState();
+  persistent = loaded.persistent;
+  state = loaded.state ?? demoState(new Date());
+  listeners.forEach((l) => l());
+  if (!loaded.state) scheduleSave();
+  return { persistent };
+}
+export const isPersistent = () => persistent;
+
+export function setLang(lang: Lang) { update((s) => { s.lang = lang; }); }
+export function resetDemo() { update((s) => Object.assign(s, demoState(new Date()), { lang: s.lang })); }
+export function startEmpty() { update((s) => Object.assign(s, emptyState(), { lang: s.lang })); }
+
+// ---------- open bill ----------
+const inBill = (s: AppState, medId: string) => s.openBill.filter((l) => l.medicineId === medId).reduce((n, l) => n + l.qty, 0);
+
+/** Adds up to what is in stock; returns what was added and what was short. */
+export function addToBill(medId: string, qtyBase: number, saleUnit: SaleUnit): { added: number; short: number } {
+  return update((s) => {
+    const available = Math.max(0, stockOf(medId, s.batches) - inBill(s, medId));
+    const added = Math.min(qtyBase, available);
+    if (added > 0) {
+      const line = s.openBill.find((l) => l.medicineId === medId);
+      const m = medOf(s, medId);
+      if (line) {
+        line.qty += added;
+        line.saleUnit = m.unit !== 'strip' ? 'piece' : line.qty % m.packSize === 0 ? 'strip' : 'tablet';
+      } else s.openBill.push({ medicineId: medId, qty: added, saleUnit });
+    }
+    return { added, short: qtyBase - added };
+  });
+}
+/** Sets a bill line's quantity by tap, capped at stock; 0 removes it. */
+export function setBillQty(medId: string, qtyBase: number) {
+  update((s) => {
+    const line = s.openBill.find((l) => l.medicineId === medId);
+    if (!line) return;
+    line.qty = Math.max(0, Math.min(qtyBase, stockOf(medId, s.batches)));
+    if (line.qty === 0) s.openBill = s.openBill.filter((l) => l !== line);
+  });
+}
+export function removeFromBill(medId: string) { update((s) => { s.openBill = s.openBill.filter((l) => l.medicineId !== medId); }); }
+export function cancelBill() { update((s) => { s.openBill = []; }); }
+export function openBillTotal(s: AppState = state): number {
+  return round(s.openBill.reduce((n, l) => {
+    const m = medOf(s, l.medicineId);
+    return n + (m.mrp / m.packSize) * l.qty;
+  }, 0));
+}
+
+/** Saves the open bill: stock is taken earliest expiry first and udhaar goes to the customer's ledger. */
+export function finishBill(payment: Bill['payment'], customerId: string | null): Bill {
+  return update((s) => {
+    const lines: Bill['lines'] = [];
+    for (const open of s.openBill) {
+      const m = medOf(s, open.medicineId);
+      const { allocations } = allocateFEFO(open.medicineId, open.qty, s.batches);
+      for (const a of allocations) {
+        const b = s.batches.find((x) => x.id === a.batchId)!;
+        b.qty -= a.qty;
+        lines.push({ medicineId: m.id, batchId: b.id, qty: a.qty, saleUnit: open.saleUnit, amount: lineAmount(m, b, a.qty) });
+      }
+    }
+    const bill: Bill = { id: id(), at: now(), lines, total: round(lines.reduce((n, l) => n + l.amount, 0)), payment, customerId };
+    s.bills.push(bill);
+    if (payment === 'udhaar' && customerId) s.ledger.push({ id: id(), customerId, at: bill.at, amount: bill.total, billId: bill.id });
+    s.openBill = [];
+    const who = customerId ? s.customers.find((c) => c.id === customerId)?.name ?? '' : '';
+    const pay = { cash: ['नकद', 'cash'], upi: ['UPI', 'UPI'], udhaar: [`उधार ${who}`, `udhaar ${who}`] }[payment];
+    log(s, `बिल ₹${bill.total} (${pay[0].trim()})`, `Bill ₹${bill.total} (${pay[1].trim()})`, { kind: 'bill', billId: bill.id });
+    return bill;
+  });
+}
+
+// ---------- demand, stock-out, stock-in ----------
+export function recordDemand(medId: string, qtyBase: number, source: Demand['source']): Demand {
+  return update((s) => {
+    const d: Demand = { id: id(), medicineId: medId, at: now(), qty: qtyBase, source };
+    s.demand.push(d);
+    const m = medOf(s, medId);
+    log(s, `${m.nameHi}: ग्राहक को नहीं मिली`, `${m.name}: missed sale`, { kind: 'remove', coll: 'demand', id: d.id });
+    return d;
+  });
+}
+
+/** Notes that a medicine ran out; with zeroStock, sets its remaining recorded stock to zero. */
+export function recordStockout(medId: string, zeroStock: boolean) {
+  return update((s) => {
+    const zeroed: { batchId: string; qty: number }[] = [];
+    if (zeroStock) for (const b of s.batches) if (b.medicineId === medId && b.qty > 0) { zeroed.push({ batchId: b.id, qty: b.qty }); b.qty = 0; }
+    const rec = { id: id(), medicineId: medId, at: now() };
+    s.stockouts.push(rec);
+    const m = medOf(s, medId);
+    log(s, `${m.nameHi}: स्टॉक खत्म`, `${m.name}: out of stock`, { kind: 'stockout', id: rec.id, zeroed });
+    return rec;
+  });
+}
+
+export function stockIn(input: { medicineId: string; qtyBase: number; batchNo: string | null; expiry: string; mrp: number; supplierId: string | null }): Batch {
+  return update((s) => {
+    const m = medOf(s, input.medicineId);
+    const batch: Batch = { id: id(), medicineId: m.id, batchNo: input.batchNo, expiry: input.expiry, qty: input.qtyBase, mrp: input.mrp, supplierId: input.supplierId, receivedAt: now() };
+    s.batches.push(batch);
+    const reopened: string[] = [];
+    for (const o of s.orders) if (o.medicineId === m.id && o.status !== 'received') { reopened.push(o.id); o.status = 'received'; }
+    const prevMrp = m.mrp;
+    m.mrp = input.mrp;
+    const q = qtyText(m, input.qtyBase);
+    log(s, `${m.nameHi}: ${q.hi} आए`, `${m.name}: ${q.en} received`, { kind: 'stockin', batchId: batch.id, qty: input.qtyBase, reopened, prevMrp });
+    return batch;
+  });
+}
+
+// ---------- orders ----------
+export function addOrder(medId: string, qty: number): { replaced: OrderLine | null; line: OrderLine } {
+  return update((s) => {
+    const existing = s.orders.find((o) => o.medicineId === medId && o.status === 'open');
+    if (existing) return { replaced: existing, line: existing };
+    const m = medOf(s, medId);
+    const line: OrderLine = { id: id(), medicineId: medId, qty, supplierId: m.defaultSupplierId, status: 'open', at: now() };
+    s.orders.push(line);
+    log(s, `${m.nameHi}: ${qty} ऑर्डर में`, `${m.name}: ${qty} added to orders`, { kind: 'remove', coll: 'orders', id: line.id });
+    return { replaced: null, line };
+  });
+}
+export function setOrderQty(orderId: string, qty: number) {
+  update((s) => {
+    const o = s.orders.find((x) => x.id === orderId);
+    if (!o) return;
+    const prevQty = o.qty;
+    o.qty = qty;
+    const m = medOf(s, o.medicineId);
+    log(s, `${m.nameHi}: ऑर्डर ${prevQty} से ${qty}`, `${m.name}: order ${prevQty} to ${qty}`, { kind: 'orderQty', id: o.id, prevQty });
+  });
+}
+export function markSent(orderIds: string[]) {
+  update((s) => {
+    for (const o of s.orders) if (orderIds.includes(o.id)) o.status = 'sent';
+    log(s, 'ऑर्डर लिस्ट भेजी', 'Order list sent', { kind: 'sent', ids: orderIds });
+  });
+}
+
+// ---------- people and money ----------
+export function addCustomer(name: string): Customer {
+  return update((s) => {
+    const c: Customer = { id: id(), name: name.trim(), phone: null };
+    s.customers.push(c);
+    log(s, `नया ग्राहक: ${c.name}`, `New customer: ${c.name}`, { kind: 'remove', coll: 'customers', id: c.id });
+    return c;
+  });
+}
+export function addSupplier(name: string): Supplier {
+  return update((s) => {
+    const x: Supplier = { id: id(), name: name.trim(), phone: null };
+    s.suppliers.push(x);
+    log(s, `नया सप्लायर: ${x.name}`, `New supplier: ${x.name}`, { kind: 'remove', coll: 'suppliers', id: x.id });
+    return x;
+  });
+}
+export function addLedger(customerId: string, amount: number, billId: string | null): LedgerEntry {
+  return update((s) => {
+    const e: LedgerEntry = { id: id(), customerId, at: now(), amount, billId };
+    s.ledger.push(e);
+    const c = s.customers.find((x) => x.id === customerId);
+    const n = c?.name ?? '';
+    log(s, amount >= 0 ? `${n}: ₹${amount} उधार` : `${n}: ₹${-amount} जमा`, amount >= 0 ? `${n}: ₹${amount} on credit` : `${n}: paid ₹${-amount}`, { kind: 'remove', coll: 'ledger', id: e.id });
+    return e;
+  });
+}
+
+export function addMedicine(input: Omit<Medicine, 'id' | 'base' | 'variant'> & { saltHi?: string }): Medicine {
+  return update((s) => {
+    const { saltHi, ...rest } = input;
+    const m: Medicine = { ...rest, id: id(), ...medicineWords(input.name, input.nameHi, input.salt, saltHi) };
+    s.meds.push(m);
+    log(s, `नई दवा: ${m.nameHi}`, `New medicine: ${m.name}`, { kind: 'remove', coll: 'meds', id: m.id });
+    return m;
+  });
+}
+
+// ---------- customer refill requests ----------
+export function addRequest(transcript: string, audio: Blob | null): RefillRequest {
+  return update((s) => {
+    const match = transcript ? findMedicine(normalize(transcript).split(' '), s.meds) : { status: 'none' as const };
+    const meds = match.status === 'one' ? [match.medicine] : match.status === 'many' ? match.medicines : [];
+    const req: RefillRequest = {
+      id: id(), at: now(), transcript, audio,
+      items: meds.length ? meds.map((m) => ({ medicineId: m.id, status: 'pending' as const, demandId: null })) : [{ medicineId: null, status: 'pending', demandId: null }],
+    };
+    s.requests.push(req);
+    log(s, `ग्राहक का सवाल: ${transcript || 'आवाज़ संदेश'}`, `Customer request: ${transcript || 'voice note'}`, { kind: 'remove', coll: 'requests', id: req.id });
+    return req;
+  });
+}
+/** Answers one medicine in a request; a "no" is a missed sale. */
+export function answerRequest(reqId: string, index: number, inStock: boolean) {
+  update((s) => {
+    const req = s.requests.find((r) => r.id === reqId);
+    if (!req || !req.items[index]) return;
+    const item = req.items[index];
+    item.status = inStock ? 'hai' : 'nahi';
+    let demandId: string | null = null;
+    if (!inStock && item.medicineId) {
+      const m = medOf(s, item.medicineId);
+      const d: Demand = { id: id(), medicineId: m.id, at: now(), qty: m.packSize, source: 'customer' };
+      s.demand.push(d);
+      demandId = d.id;
+    }
+    item.demandId = demandId;
+    const name = item.medicineId ? medOf(s, item.medicineId) : null;
+    log(s, `ग्राहक को जवाब: ${name?.nameHi ?? 'दवा'} ${inStock ? 'है' : 'नहीं है'}`, `Told customer: ${name?.name ?? 'medicine'} ${inStock ? 'in stock' : 'not in stock'}`, { kind: 'answer', reqId, index, demandId });
+  });
+}
+
+// ---------- undo ----------
+export function undo(activityId: string): { ok: boolean; reasonKey?: string } {
+  const a = state.activity.find((x) => x.id === activityId);
+  if (!a || a.undone || !a.undo) return { ok: false, reasonKey: 'undoNotPossible' };
+  const op = a.undo;
+  if (op.kind === 'stockin') {
+    const b = state.batches.find((x) => x.id === op.batchId);
+    if (!b || b.qty < op.qty) return { ok: false, reasonKey: 'undoStockUsed' };
+  }
+  update((s) => {
+    switch (op.kind) {
+      case 'remove':
+        (s[op.coll] as { id: string }[]) = (s[op.coll] as { id: string }[]).filter((x) => x.id !== op.id);
+        break;
+      case 'bill': {
+        const bill = s.bills.find((b) => b.id === op.billId);
+        if (bill) for (const l of bill.lines) { const b = s.batches.find((x) => x.id === l.batchId); if (b) b.qty += l.qty; }
+        s.bills = s.bills.filter((b) => b.id !== op.billId);
+        s.ledger = s.ledger.filter((e) => e.billId !== op.billId);
+        break;
+      }
+      case 'stockout':
+        for (const z of op.zeroed) { const b = s.batches.find((x) => x.id === z.batchId); if (b) b.qty += z.qty; }
+        s.stockouts = s.stockouts.filter((x) => x.id !== op.id);
+        break;
+      case 'stockin': {
+        const b = s.batches.find((x) => x.id === op.batchId)!;
+        s.batches = s.batches.filter((x) => x.id !== op.batchId);
+        for (const o of s.orders) if (op.reopened.includes(o.id)) o.status = 'open';
+        const m = s.meds.find((x) => x.id === b.medicineId);
+        if (m) m.mrp = op.prevMrp;
+        break;
+      }
+      case 'orderQty': {
+        const o = s.orders.find((x) => x.id === op.id);
+        if (o) o.qty = op.prevQty;
+        break;
+      }
+      case 'sent':
+        for (const o of s.orders) if (op.ids.includes(o.id) && o.status === 'sent') o.status = 'open';
+        break;
+      case 'answer': {
+        const r = s.requests.find((x) => x.id === op.reqId);
+        if (r?.items[op.index]) { r.items[op.index].status = 'pending'; r.items[op.index].demandId = null; }
+        if (op.demandId) s.demand = s.demand.filter((d) => d.id !== op.demandId);
+        break;
+      }
+    }
+    const act = s.activity.find((x) => x.id === activityId);
+    if (act) act.undone = true;
+  });
+  return { ok: true };
+}

@@ -1,0 +1,130 @@
+import { medicineWords } from '../domain/words';
+import type { AppState, Batch, Bill, Demand, LedgerEntry, Medicine, OrderLine, Unit } from '../domain/types';
+
+// [id, name, nameHi, salt, saltHi, unit, packSize, mrp, reorderLevel]
+type Row = [string, string, string, string, string, Unit, number, number, number];
+const ROWS: Row[] = [
+  ['dolo650', 'Dolo 650', 'डोलो 650', 'paracetamol 650mg', 'पेरासिटामोल', 'strip', 15, 33, 20],
+  ['crocin650', 'Crocin 650', 'क्रोसिन 650', 'paracetamol 650mg', 'पेरासिटामोल', 'strip', 15, 34, 10],
+  ['crocinadv', 'Crocin Advance', 'क्रोसिन एडवांस', 'paracetamol 500mg', 'पेरासिटामोल', 'strip', 15, 28, 10],
+  ['calpol500', 'Calpol 500', 'कैलपोल 500', 'paracetamol 500mg', 'पेरासिटामोल', 'strip', 15, 15, 10],
+  ['combiflam', 'Combiflam', 'कॉम्बिफ्लेम', 'ibuprofen 400mg paracetamol 325mg', 'आइबुप्रोफेन', 'strip', 20, 48, 10],
+  ['montair10', 'Montair 10', 'मोंटेयर 10', 'montelukast 10mg', 'मोंटेलुकास्ट', 'strip', 15, 270, 4],
+  ['montairlc', 'Montair LC', 'मोंटेयर एलसी', 'montelukast 10mg levocetirizine 5mg', 'मोंटेलुकास्ट', 'strip', 15, 250, 4],
+  ['telma40', 'Telma 40', 'टेल्मा 40', 'telmisartan 40mg', 'टेल्मिसार्टन', 'strip', 15, 215, 6],
+  ['pantocid40', 'Pantocid 40', 'पैंटोसिड 40', 'pantoprazole 40mg', 'पैंटोप्राजोल', 'strip', 15, 180, 6],
+  ['pan40', 'Pan 40', 'पैन 40', 'pantoprazole 40mg', 'पैंटोप्राजोल', 'strip', 15, 155, 6],
+  ['omez20', 'Omez 20', 'ओमेज 20', 'omeprazole 20mg', 'ओमेप्राजोल', 'strip', 15, 60, 5],
+  ['azithral500', 'Azithral 500', 'एजिथ्राल 500', 'azithromycin 500mg', 'एजिथ्रोमाइसिन', 'strip', 5, 119, 6],
+  ['augmentin625', 'Augmentin 625', 'ऑगमेंटिन 625', 'amoxicillin 500mg clavulanic acid 125mg', 'एमोक्सिसिलिन', 'strip', 10, 220, 4],
+  ['ecosprin75', 'Ecosprin 75', 'इकोस्प्रिन 75', 'aspirin 75mg', 'एस्पिरिन', 'strip', 14, 6, 15],
+  ['shelcal500', 'Shelcal 500', 'शेलकाल 500', 'calcium 500mg vitamin d3 250iu', 'कैल्शियम', 'strip', 15, 120, 6],
+  ['cipcal500', 'Cipcal 500', 'सिपकाल 500', 'calcium 500mg vitamin d3 250iu', 'कैल्शियम', 'strip', 15, 110, 6],
+  ['cetzine', 'Cetzine', 'सेटजीन', 'cetirizine 10mg', 'सेटिरिजीन', 'strip', 10, 20, 10],
+  ['okacet', 'Okacet', 'ओकासेट', 'cetirizine 10mg', 'सेटिरिजीन', 'strip', 10, 18, 10],
+  ['allegra120', 'Allegra 120', 'एलेग्रा 120', 'fexofenadine 120mg', 'फेक्सोफेनाडीन', 'strip', 10, 210, 4],
+  ['glycomet500', 'Glycomet 500', 'ग्लाइकोमेट 500', 'metformin 500mg', 'मेटफॉर्मिन', 'strip', 20, 30, 15],
+  ['glycometgp1', 'Glycomet GP 1', 'ग्लाइकोमेट जीपी 1', 'metformin 500mg glimepiride 1mg', 'मेटफॉर्मिन', 'strip', 15, 110, 8],
+  ['amlokind5', 'Amlokind 5', 'एम्लोकाइंड 5', 'amlodipine 5mg', 'एम्लोडिपिन', 'strip', 15, 25, 10],
+  ['losar50', 'Losar 50', 'लोसार 50', 'losartan 50mg', 'लोसार्टन', 'strip', 10, 50, 8],
+  ['atorva10', 'Atorva 10', 'एटोर्वा 10', 'atorvastatin 10mg', 'एटोरवास्टेटिन', 'strip', 15, 95, 6],
+  ['thyronorm50', 'Thyronorm 50', 'थायरोनॉर्म 50', 'thyroxine 50mcg', 'थायरोक्सिन', 'bottle', 1, 190, 4],
+  ['sinarest', 'Sinarest', 'साइनारेस्ट', 'paracetamol phenylephrine chlorpheniramine', 'पेरासिटामोल', 'strip', 10, 60, 6],
+  ['metrogyl400', 'Metrogyl 400', 'मेट्रोजिल 400', 'metronidazole 400mg', 'मेट्रोनिडाजोल', 'strip', 15, 20, 6],
+  ['norfloxtz', 'Norflox TZ', 'नॉरफ्लॉक्स टीजेड', 'norfloxacin 400mg tinidazole 600mg', 'नॉरफ्लॉक्सासिन', 'strip', 10, 80, 5],
+  ['zincovit', 'Zincovit', 'जिंकोविट', 'multivitamin multimineral', 'मल्टीविटामिन', 'strip', 15, 110, 6],
+  ['becosules', 'Becosules', 'बीकोस्यूल्स', 'vitamin b complex vitamin c', 'विटामिन', 'strip', 20, 50, 8],
+  ['limcee', 'Limcee', 'लिमसी', 'vitamin c 500mg', 'विटामिन सी', 'strip', 15, 25, 8],
+  ['digene', 'Digene Syrup', 'डाइजीन सिरप', 'antacid gel', 'एंटासिड', 'bottle', 1, 130, 4],
+  ['benadryl', 'Benadryl Syrup', 'बेनाड्रिल सिरप', 'diphenhydramine', 'डाइफेनहाइड्रामाइन', 'bottle', 1, 120, 4],
+  ['ascorills', 'Ascoril LS', 'एस्कोरिल एलएस', 'ambroxol levosalbutamol guaiphenesin', 'एम्ब्रोक्सोल', 'bottle', 1, 115, 4],
+  ['volini', 'Volini Gel', 'वोलिनी जेल', 'diclofenac gel', 'डाइक्लोफेनाक', 'tube', 1, 140, 4],
+  ['betadine', 'Betadine Ointment', 'बीटाडीन ऑइंटमेंट', 'povidone iodine', 'पोविडोन', 'tube', 1, 120, 3],
+  ['vicks', 'Vicks Vaporub', 'विक्स वेपोरब', 'menthol camphor', 'मेंथॉल', 'tube', 1, 155, 4],
+  ['electral', 'Electral Powder', 'इलेक्ट्रॉल पाउडर', 'oral rehydration salts', 'ओआरएस', 'tube', 1, 22, 15],
+  ['disprin', 'Disprin', 'डिस्प्रिन', 'aspirin 350mg', 'एस्पिरिन', 'strip', 10, 12, 8],
+  ['cheston', 'Cheston Cold', 'चेस्टन कोल्ड', 'cetirizine paracetamol phenylephrine', 'सेटिरिजीन', 'strip', 10, 55, 6],
+];
+
+/** Deterministic pseudo-random numbers, so the demo shop is the same every time. */
+function rng(seed: number) {
+  return () => {
+    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const month = (d: Date, plus: number) => { const x = new Date(d.getFullYear(), d.getMonth() + plus, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
+
+export function emptyState(): AppState {
+  return { version: 1, lang: 'hi', shopName: 'Balaji Medical Store', meds: [], batches: [], bills: [], demand: [], stockouts: [], orders: [], suppliers: [], customers: [], ledger: [], requests: [], activity: [], openBill: [] };
+}
+
+const SUPPLIERS = [{ id: 's-lakshmi', name: 'Lakshmi Traders', phone: null }, { id: 's-aastha', name: 'Aastha Medicos', phone: null }, { id: 's-shree', name: 'Shree Pharma Distributors', phone: null }];
+// Stock levels that make the demo interesting: out of stock, low, and a few expiring soon.
+const ZERO = new Set(['crocin650', 'zincovit']);
+const LOW = new Set(['pan40', 'allegra120', 'montairlc', 'electral']);
+const SOON = new Set(['dolo650', 'cetzine', 'benadryl', 'limcee', 'glycomet500']);
+
+export function demoState(today: Date = new Date()): AppState {
+  const r = rng(42);
+  const s = emptyState();
+  s.suppliers = SUPPLIERS.map((x) => ({ ...x }));
+  s.meds = ROWS.map(([id, name, nameHi, salt, saltHi, unit, packSize, mrp, reorderLevel], i): Medicine => ({
+    id, name, nameHi, salt, unit, packSize, mrp, reorderLevel, defaultSupplierId: SUPPLIERS[i % 3].id, ...medicineWords(name, nameHi, salt, saltHi),
+  }));
+  const batches: Batch[] = [];
+  for (const m of s.meds) {
+    const units = (n: number) => n * m.packSize;
+    const n = ZERO.has(m.id) ? 0 : LOW.has(m.id) ? 1 : 1 + Math.floor(r() * 2);
+    for (let k = 0; k < n; k++) {
+      const strips = LOW.has(m.id) ? Math.max(1, Math.floor(m.reorderLevel / 2)) : m.reorderLevel + 5 + Math.floor(r() * 25);
+      const expiry = SOON.has(m.id) && k === 0 ? month(today, 1) : month(today, 4 + Math.floor(r() * 18));
+      batches.push({ id: `b-${m.id}-${k}`, medicineId: m.id, batchNo: `${m.id.slice(0, 2).toUpperCase()}${2600 + Math.floor(r() * 99)}`, expiry, qty: units(strips), mrp: m.mrp, supplierId: m.defaultSupplierId, receivedAt: today.getTime() - (30 + k * 20) * 86400000 });
+    }
+  }
+  s.batches = batches;
+  s.customers = [
+    { id: 'c-sharma', name: 'शर्मा जी', phone: null }, { id: 'c-gupta', name: 'गुप्ता जी', phone: null },
+    { id: 'c-ramesh', name: 'रमेश वर्मा', phone: null }, { id: 'c-sunita', name: 'सुनीता दीदी', phone: null },
+  ];
+  const bills: Bill[] = [];
+  const ledger: LedgerEntry[] = [];
+  const sellable = s.meds.filter((m) => !ZERO.has(m.id));
+  for (let day = 6; day >= 0; day--) {
+    const count = 7 + Math.floor(r() * 7);
+    for (let b = 0; b < count; b++) {
+      const at = new Date(today.getFullYear(), today.getMonth(), today.getDate() - day, 9 + Math.floor(r() * 12), Math.floor(r() * 60)).getTime();
+      if (at > today.getTime()) continue;
+      const lines = Array.from({ length: 1 + Math.floor(r() * 3) }, () => {
+        const m = sellable[Math.floor(r() * sellable.length)];
+        const strips = m.unit === 'strip' ? 1 + Math.floor(r() * 2) : 1;
+        const qty = strips * m.packSize;
+        return { medicineId: m.id, batchId: `b-${m.id}-0`, qty, saleUnit: m.unit === 'strip' ? ('strip' as const) : ('piece' as const), amount: m.mrp * strips };
+      });
+      const total = lines.reduce((n, l) => n + l.amount, 0);
+      const roll = r();
+      const udhaar = roll > 0.92;
+      const customerId = udhaar ? s.customers[Math.floor(r() * 3)].id : null;
+      const id = `bill-${day}-${b}`;
+      bills.push({ id, at, lines, total, payment: udhaar ? 'udhaar' : roll > 0.6 ? 'upi' : 'cash', customerId });
+      if (customerId) ledger.push({ id: `l-${id}`, customerId, at, amount: total, billId: id });
+    }
+  }
+  s.bills = bills.sort((a, b) => a.at - b.at);
+  ledger.push({ id: 'l-sharma-open', customerId: 'c-sharma', at: today.getTime() - 9 * 86400000, amount: 450, billId: null });
+  ledger.push({ id: 'l-gupta-paid', customerId: 'c-gupta', at: today.getTime() - 3 * 86400000, amount: -100, billId: null });
+  ledger.push({ id: 'l-ramesh-open', customerId: 'c-ramesh', at: today.getTime() - 12 * 86400000, amount: 980, billId: null });
+  s.ledger = ledger;
+  const ago = (d: number) => today.getTime() - d * 86400000;
+  const demand: [string, number][] = [['zincovit', 0], ['zincovit', 1], ['zincovit', 3], ['crocin650', 0], ['crocin650', 2], ['montairlc', 1]];
+  s.demand = demand.map(([medicineId, d], i): Demand => ({ id: `d-${i}`, medicineId, at: ago(d), qty: s.meds.find((m) => m.id === medicineId)!.packSize, source: 'counter' }));
+  const orders: OrderLine[] = [
+    { id: 'o-zincovit', medicineId: 'zincovit', qty: 10, supplierId: 's-lakshmi', status: 'open', at: ago(1) },
+    { id: 'o-pan40', medicineId: 'pan40', qty: 6, supplierId: 's-shree', status: 'open', at: ago(0) },
+  ];
+  s.orders = orders;
+  s.requests = [{ id: 'r-1', at: ago(0), transcript: 'मुझे टेल्मा 40 चाहिए', audio: null, items: [{ medicineId: 'telma40', status: 'pending', demandId: null }] }];
+  return s;
+}

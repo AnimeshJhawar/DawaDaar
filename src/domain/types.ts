@@ -70,3 +70,54 @@ export interface Demand {
   qty: number;
   source: 'counter' | 'bill' | 'customer';
 }
+
+export interface Supplier { id: string; name: string; phone: string | null }
+export interface Customer { id: string; name: string; phone: string | null }
+export interface Stockout { id: string; medicineId: string; at: number }
+export interface OrderLine {
+  id: string;
+  medicineId: string;
+  /** In strips or pieces. */
+  qty: number;
+  supplierId: string | null;
+  status: 'open' | 'sent' | 'received';
+  at: number;
+}
+export interface RefillRequest {
+  id: string;
+  at: number;
+  transcript: string;
+  audio: Blob | null;
+  items: { medicineId: string | null; status: 'pending' | 'hai' | 'nahi'; demandId: string | null }[];
+}
+/** A medicine waiting on the open bill; batches are chosen when the bill is saved. */
+export interface OpenLine { medicineId: string; qty: number; saleUnit: SaleUnit }
+
+export type UndoOp =
+  | { kind: 'remove'; coll: 'demand' | 'orders' | 'ledger' | 'customers' | 'suppliers' | 'meds' | 'requests'; id: string }
+  | { kind: 'bill'; billId: string }
+  | { kind: 'stockout'; id: string; zeroed: { batchId: string; qty: number }[] }
+  | { kind: 'stockin'; batchId: string; qty: number; reopened: string[]; prevMrp: number }
+  | { kind: 'orderQty'; id: string; prevQty: number }
+  | { kind: 'sent'; ids: string[] }
+  | { kind: 'answer'; reqId: string; index: number; demandId: string | null };
+
+export interface Activity { id: string; at: number; textHi: string; textEn: string; undo: UndoOp | null; undone: boolean }
+
+export interface AppState {
+  version: 1;
+  lang: Lang;
+  shopName: string;
+  meds: Medicine[];
+  batches: Batch[];
+  bills: Bill[];
+  demand: Demand[];
+  stockouts: Stockout[];
+  orders: OrderLine[];
+  suppliers: Supplier[];
+  customers: Customer[];
+  ledger: LedgerEntry[];
+  requests: RefillRequest[];
+  activity: Activity[];
+  openBill: OpenLine[];
+}
