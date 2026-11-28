@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dawadar</title>
+<style>
+  :root { --bg:#f7f5f0; --card:#fff; --ink:#1d1b16; --muted:#6b665c; --brand:#0b6e4f; --brand-ink:#fff; --warn:#b3261e; --line:#e4dfd4; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, "Noto Sans Devanagari", sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:var(--brand); color:var(--brand-ink); }
+  header h1 { margin:0; font-size:20px; } header small { display:block; font-weight:400; opacity:.85; font-size:12px; }
+  .roles button { border:1px solid #ffffff80; background:transparent; color:#fff; padding:6px 10px; border-radius:8px; font-size:14px; }
+  .roles button.on { background:#fff; color:var(--brand); }
+  main { max-width:520px; margin:0 auto; padding:16px; }
+  .banner { background:#fdecea; color:var(--warn); padding:8px 12px; border-radius:8px; margin-bottom:12px; }
+  .tabs { display:flex; gap:6px; margin-bottom:12px; }
+  .tabs button { flex:1; padding:8px 4px; border:1px solid var(--line); background:var(--card); border-radius:8px; font-size:14px; }
+  .tabs button.on { border-color:var(--brand); color:var(--brand); font-weight:600; }
+  .counts { display:flex; gap:8px; margin-bottom:16px; }
+  .count { flex:1; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px; text-align:center; }
+  .count b { display:block; font-size:28px; }
+  .mic { display:block; width:180px; height:180px; margin:8px auto 4px; border-radius:50%; border:none; background:var(--brand); color:#fff; font-size:20px; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  .mic.live { background:var(--warn); transform:scale(1.05); }
+  .hint { text-align:center; color:var(--muted); font-size:13px; margin:0 0 12px; }
+  .heard { min-height:20px; color:var(--muted); text-align:center; font-size:14px; }
+  .reply { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin:12px 0; min-height:72px; }
+  .reply .hi { font-size:22px; line-height:1.35; } .reply .latin { color:var(--muted); font-size:13px; margin-top:4px; }
+  .choices { display:flex; flex-wrap:wrap; gap:8px; }
+  .choice { flex:1 1 40%; padding:14px 8px; border-radius:12px; border:2px solid var(--brand); background:var(--card); font-size:20px; }
+  .choice small { display:block; font-size:12px; color:var(--muted); } .choice.yes { background:var(--brand); color:#fff; } .choice.yes small { color:#e6f2ec; }
+  ul.items { list-style:none; padding:0; margin:0; } ul.items li { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .tag { font-size:12px; color:var(--muted); }
+  details { margin-top:20px; background:var(--card); border:1px dashed var(--line); border-radius:10px; padding:8px 12px; }
+  details input { width:100%; padding:8px; font-size:16px; margin:8px 0; } details button, .small-btn { padding:8px 12px; border-radius:8px; border:1px solid var(--brand); background:#fff; color:var(--brand); }
+  .tapgrid { display:grid; grid-template-columns:1fr auto auto; gap:6px; align-items:center; margin-top:8px; }
+  li.undone { opacity:.5; text-decoration:line-through; }
+  select { padding:8px; font-size:16px; max-width:100%; }
+  .tapgrid { grid-template-columns:1fr auto auto auto; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dawadar <small>दवादार · दुकान की आवाज़ वाली स्टॉक बुक</small></h1>
+  <div class="roles"><button id="role-helper" class="on">हेल्पर</button> <button id="role-customer">ग्राहक</button></div>
+</header>
+<main>
+  <div id="offline" class="banner" hidden>इंटरनेट नहीं है, नीचे टैप से लिखें · Internet nahi hai</div>
+  <div id="voice-note" class="banner" hidden>इस फ़ोन में हिंदी आवाज़ नहीं मिली, जवाब सिर्फ़ लिखकर दिखेगा।</div>
+
+  <section id="helper">
+    <nav class="tabs">
+      <button data-tab="home" class="on">होम</button><button data-tab="list">लिस्ट</button><button data-tab="log">आज</button><button data-tab="requests">ग्राहक <span id="req-badge"></span></button>
+    </nav>
+
+    <div class="counts">
+      <div class="count"><b id="c-missed">0</b>आज मिस<br><span class="tag">missed today</span></div>
+      <div class="count"><b id="c-reorder">0</b>मंगवाना है<br><span class="tag">to reorder</span></div>
+    </div>
+    <button id="mic" class="mic" aria-label="दबाकर बोलिए">🎤<br>दबाकर बोलिए</button>
+    <p class="hint">दबाए रखें, बोलें, छोड़ दें · Hold, speak, release</p>
+    <div id="heard" class="heard"></div>
+    <div class="reply"><div id="reply-hi" class="hi">बोलिए, जैसे "डोलो 650 नहीं है"</div><div id="reply-latin" class="latin">Boliye, jaise "Dolo 650 nahi hai"</div></div>
+    <div id="choices" class="choices"></div>
+
+    <div data-panel="home">
+      <details id="tap-panel"><summary>टैप से लिखें · Tap instead</summary><div id="tapgrid" class="tapgrid"></div></details>
+      <details><summary>टेस्ट: बोलने की जगह लिखें (Test only)</summary>
+        <input id="test-input" placeholder="जैसे: मोंटेयर 10 खत्म दो स्ट्रिप मंगवाने हैं"><button id="test-send">भेजें</button>
+      </details>
+    </div>
+
+    <div data-panel="list" hidden>
+      <ul id="reorder-list" class="items"></ul>
+      <div class="choices"><button id="read-list" class="choice yes"><span>लिस्ट सुनाओ</span><small>Read list</small></button><button id="send-list" class="choice"><span>भेज दो</span><small>Send on WhatsApp</small></button></div>
+    </div>
+    <div data-panel="log" hidden><ul id="log-list" class="items"></ul></div>
+    <div data-panel="requests" hidden><ul id="req-list" class="items"></ul></div>
+  </section>
+
+  <section id="customer" hidden>
+    <button id="rec" class="mic" aria-label="दबाकर बोलिए">🎤<br>दवाई माँगिए</button>
+    <p class="hint">दबाए रखें, अपनी दवाई का नाम बोलें (20 सेकंड तक)</p>
+    <div id="rec-heard" class="heard"></div>
+    <details><summary>टैप से पूछें · Tap instead</summary>
+      <select id="cust-pick"></select> <button id="cust-ask" class="small-btn">पूछें</button>
+    </details>
+    <details><summary>टेस्ट: बोलने की जगह लिखें (Test only)</summary>
+      <input id="test-cust" placeholder="जैसे: मुझे टेल्मा 40 चाहिए"><button id="test-cust-send">भेजें</button>
+    </details>
+    <h3>आपके सवाल</h3><ul id="my-reqs" class="items"></ul>
+  </section>
+</main>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
