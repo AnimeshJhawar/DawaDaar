@@ -186,7 +186,7 @@ function customerName(line: Line): string | null {
   return null;
 }
 
-function parseExpiry(tokens: string[]): string | null {
+export function parseExpiry(tokens: string[]): string | null {
   let month: number | null = null;
   let year: number | null = null;
   for (let i = 0; i < tokens.length; i++) {
