@@ -1,0 +1,54 @@
+import type { Batch, Medicine, SaleUnit } from './types';
+
+const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+/** A batch is unsellable once its expiry month is before the current month. */
+export const isExpired = (b: Batch, today: Date = new Date()) => b.expiry < monthKey(today);
+
+export function toBase(med: Medicine, qty: number, unit: SaleUnit): number {
+  return unit === 'strip' ? qty * med.packSize : qty;
+}
+
+export function stockOf(medId: string, batches: Batch[], today: Date = new Date()): number {
+  return batches.filter((b) => b.medicineId === medId && !isExpired(b, today)).reduce((n, b) => n + b.qty, 0);
+}
+
+/** Takes stock earliest expiry first, skipping expired and empty batches. */
+export function allocateFEFO(medId: string, qtyBase: number, batches: Batch[], today: Date = new Date()): { allocations: { batchId: string; qty: number }[]; short: number } {
+  const usable = batches
+    .filter((b) => b.medicineId === medId && b.qty > 0 && !isExpired(b, today))
+    .sort((a, b) => a.expiry.localeCompare(b.expiry) || a.receivedAt - b.receivedAt);
+  let need = qtyBase;
+  const allocations: { batchId: string; qty: number }[] = [];
+  for (const b of usable) {
+    if (need <= 0) break;
+    const take = Math.min(b.qty, need);
+    allocations.push({ batchId: b.id, qty: take });
+    need -= take;
+  }
+  return { allocations, short: need };
+}
+
+export function lineAmount(med: Medicine, batch: Batch, qtyBase: number): number {
+  return Math.round((batch.mrp / med.packSize) * qtyBase * 100) / 100;
+}
+
+export function lowStock(meds: Medicine[], batches: Batch[], today: Date = new Date()): Medicine[] {
+  return meds.filter((m) => stockOf(m.id, batches, today) < m.reorderLevel * m.packSize);
+}
+
+/** Batches with stock whose expiry month starts within `days` days. */
+export function nearExpiry(batches: Batch[], today: Date = new Date(), days = 60): Batch[] {
+  const limit = today.getTime() + days * 86400000;
+  return batches
+    .filter((b) => b.qty > 0 && !isExpired(b, today))
+    .filter((b) => {
+      const [y, m] = b.expiry.split('-').map(Number);
+      return new Date(y, m - 1, 1).getTime() <= limit;
+    })
+    .sort((a, b) => a.expiry.localeCompare(b.expiry));
+}
+
+export function substitutes(med: Medicine, meds: Medicine[], batches: Batch[], today: Date = new Date()): Medicine[] {
+  return meds.filter((m) => m.id !== med.id && m.salt === med.salt && stockOf(m.id, batches, today) > 0);
+}
