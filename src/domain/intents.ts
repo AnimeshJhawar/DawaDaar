@@ -54,7 +54,7 @@ export type Intent =
 
 const N = (list: string[]) => list.map(normalize);
 // Everyday verbs and fillers that must never fuzzy-match a medicine ("डाल" is not डोलो).
-neverMedicine(['डाल', 'डालो', 'दे', 'देना', 'दीजिए', 'दिया', 'दिए', 'कर', 'करो', 'करना', 'निकाल', 'निकालो', 'भेजो', 'रख', 'रखो', 'लिख', 'लिखो', 'लो', 'ले', 'है', 'हैं', 'था', 'जी', 'भैया', 'दीदी', 'वाली', 'वाला', 'खाते', 'में', 'पे', 'pe', 'dal', 'daal', 'karo', 'kar', 'diya', 'de', 'do', 'lo', 'hai']);
+neverMedicine(['ना', 'ने', 'नी', 'अपन', 'apan', 'आपो', 'aapo', 'दीजिए', 'dijiye', 'डाल', 'डालो', 'दे', 'देना', 'दीजिए', 'दिया', 'दिए', 'कर', 'करो', 'करना', 'निकाल', 'निकालो', 'भेजो', 'रख', 'रखो', 'लिख', 'लिखो', 'लो', 'ले', 'है', 'हैं', 'था', 'जी', 'भैया', 'दीदी', 'वाली', 'वाला', 'खाते', 'में', 'पे', 'pe', 'dal', 'daal', 'karo', 'kar', 'diya', 'de', 'do', 'lo', 'hai']);
 const W = {
   yes: N(['haan', 'han', 'haa', 'ha', 'हाँ', 'हां', 'हा', 'sahi', 'सही', 'theek', 'ठीक', 'yes', 'ok', 'okay', 'ओके', 'bilkul', 'बिल्कुल', 'kar do', 'कर दो', 'yeah', 'sure', 'correct', 'right', 'done', 'हो गया', 'ho gaya', 'bhej di', 'भेज दी', 'bhej diya', 'भेज दिया', 'sent']),
   no: N(['nahi', 'nahin', 'nai', 'नहीं', 'नही', 'galat', 'गलत', 'no', 'mat', 'मत', 'rehne do', 'रहने दो', 'not', 'wrong', 'ना']),
@@ -62,14 +62,14 @@ const W = {
   send: N(['bhej', 'भेज', 'send']),
   filler: N(['है', 'hai', 'जी', 'ji', 'please', 'भैया', 'bhaiya', 'bhai', 'भाई', 'तो', 'to', 'yaar', 'यार', 'sir', 'madam', 'is', 'it', 'that', 'वाला', 'वाली', 'wala', 'wali']),
   unitStrip: N(['strip', 'strips', 'पत्ता', 'पत्ते', 'पत्ती', 'patta', 'patte', 'स्ट्रिप', 'स्ट्रिप्स', 'पत्तों']),
-  unitTablet: N(['गोली', 'गोलियां', 'गोलियाँ', 'goli', 'goliyan', 'tablet', 'tablets', 'tab', 'tabs', 'टेबलेट', 'टैबलेट']),
+  unitTablet: N(['गोली', 'गोलियां', 'गोलियाँ', 'goli', 'goliyan', 'tablet', 'tablets', 'tab', 'tabs', 'टेबलेट', 'टैबलेट', 'कैप्सूल', 'capsule', 'capsules', 'kapsul']),
   unitPiece: N(['bottle', 'bottles', 'बोतल', 'botal', 'shishi', 'शीशी', 'piece', 'pieces', 'पीस', 'tube', 'tubes', 'ट्यूब', 'डिब्बा', 'dibba', 'box', 'पैकेट', 'packet', 'packets', 'sachet', 'पाउच', 'pouch']),
   numFiller: N(['of', 'का', 'की', 'के', 'wali', 'वाली', 'wala', 'वाला']),
   navTrigger: N(['दिखाओ', 'dikhao', 'खोलो', 'kholo', 'show', 'open', 'चलो', 'chalo', 'go', 'जाओ', 'jao', 'पेज', 'page']),
   cashW: N(['नकद', 'naqad', 'nakad', 'कैश', 'cash', 'kesh']),
   upiW: N(['upi', 'यूपीआई', 'यू पी आई', 'online', 'ऑनलाइन', 'gpay', 'google pay', 'google pe', 'गूगल पे', 'phonepe', 'phone pe', 'फोनपे', 'फोन पे', 'paytm', 'पेटीएम']),
   account: N(['खाते', 'खाता', 'khate', 'khata', 'account', 'उधार', 'udhaar', 'udhar', 'credit']),
-  owe: N(['उधार', 'udhaar', 'udhar', 'owe', 'owes', 'credit', 'लिखो', 'likho', 'बकाया']),
+  owe: N(['उधार', 'udhaar', 'udhar', 'owe', 'owes', 'credit', 'लिखो', 'likho', 'लिख लो', 'likh lo', 'बकाया', 'चढ़ा', 'चढा', 'chadha', 'chadhao', 'baki likh', 'बाकी लिख']),
   paid: N(['दिए', 'दिये', 'diye', 'जमा', 'jama', 'paid', 'pays', 'pay', 'चुकाए', 'लौटाए', 'lautaye', 'gave', 'दे गए', 'दे गये', 'de gaye', 'दे दिए', 'दिया']),
   howMuch: N(['कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'kitni', 'how much', 'how many', 'बाकी', 'baki', 'baaki', 'balance']),
   total: N(['कुल', 'kul', 'total', 'टोटल', 'कितना हुआ', 'kitna hua']),
@@ -81,22 +81,22 @@ const W = {
   remove: N(['हटाओ', 'hatao', 'हटा', 'hata', 'remove', 'delete', 'निकालो', 'nikalo']),
   subst: N(['कोई और', 'koi aur', 'substitute', 'alternative', 'दूसरी', 'doosri', 'dusri', 'बदले में', 'badle me', 'generic']),
   stockQ: N(['कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'बचा', 'bacha', 'बचे', 'बची', 'how much', 'how many', 'left', 'है क्या', 'hai kya', 'milega', 'मिलेगा', 'in stock']),
-  arrived: N(['आए', 'आये', 'aaye', 'aaya', 'आया', 'आई', 'aayi', 'received', 'came', 'arrived', 'मिले', 'mile', 'माल']),
+  arrived: N(['आए', 'आये', 'aaye', 'aaya', 'आया', 'आई', 'aayi', 'received', 'came', 'arrived', 'मिले', 'mile', 'माल', 'स्टॉक में डालो', 'स्टॉक में डाल', 'स्टॉक में जोड़', 'stock me dalo', 'stock mein dalo', 'add to stock']),
   // Not an arrival: a phone call, or something that will come later.
-  notArrived: N(['फोन', 'phone', 'call', 'कॉल', 'आएगी', 'आएगा', 'आएंगे', 'aayega', 'aayegi', 'कल', 'kal', 'tomorrow', 'will']),
+  notArrived: N(['मांगने', 'माँगने', 'mangne', 'मिला नहीं', 'mila nahi', 'फोन', 'phone', 'call', 'कॉल', 'आएगी', 'आएगा', 'आएंगे', 'aayega', 'aayegi', 'कल', 'kal', 'tomorrow', 'will']),
   batch: N(['बैच', 'batch']),
   mrp: N(['mrp', 'एमआरपी', 'एम आर पी']),
   from: N(['से', 'se', 'from']),
-  out: N(['खत्म', 'khatam', 'khatm', 'खतम', 'finished', 'ran out', 'out of stock', 'khatam ho gaya', 'एक भी नहीं', 'ek bhi nahi', 'नहीं बचा', 'nahi bacha', 'नहीं बची', 'none left']),
+  out: N(['ज़ीरो हो', 'जीरो हो', 'zero ho', 'स्टॉक ज़ीरो', 'स्टॉक जीरो', 'stock zero', 'खत्म', 'khatam', 'khatm', 'खतम', 'finished', 'ran out', 'out of stock', 'khatam ho gaya', 'एक भी नहीं', 'ek bhi nahi', 'नहीं बचा', 'nahi bacha', 'नहीं बची', 'none left']),
   // "खत्म तो नहीं हुई ना?" asks; it does not report.
   askTag: N(['तो नहीं', 'to nahi', 'ना', 'na', 'क्या', 'kya', 'is it']),
-  missed: N(['नहीं है', 'nahi hai', 'नहीं था', 'nahi tha', 'not available', 'unavailable', 'नहीं मिला', 'nahi mila', 'मांगा', 'maanga', 'manga', 'asked', 'नहीं', 'nahi', 'nahin', 'मिस', 'miss', 'missed', 'पूछ', 'पूछा', 'poochh', 'puchh', 'asking', 'माँग रहा', 'मांग रहा', 'don t have', 'dont have', 'do not have', 'not have']),
+  missed: N(['मांगने', 'माँगने', 'mangne', 'मिला नहीं', 'mila nahi', 'नहीं है', 'nahi hai', 'नहीं था', 'nahi tha', 'not available', 'unavailable', 'नहीं मिला', 'nahi mila', 'मांगा', 'maanga', 'manga', 'asked', 'नहीं', 'nahi', 'nahin', 'मिस', 'miss', 'missed', 'पूछ', 'पूछा', 'poochh', 'puchh', 'asking', 'माँग रहा', 'मांग रहा', 'don t have', 'dont have', 'do not have', 'not have']),
   orderW: N(['order', 'ऑर्डर', 'आर्डर', 'reorder', 'भेजो', 'bhejo', 'भिजवा', 'bhijwa']),
   orderPrefix: N(['मंगवा', 'मंगा', 'mangwa', 'mangva', 'mangaa', 'लाना', 'lana']),
   sell: N(['बेचना', 'बेचो', 'sell', 'बिल']),
   first: N(['pehla', 'pehli', 'pehle', 'पहला', 'पहली', 'पहले', 'first', '1']),
   second: N(['dusra', 'doosra', 'dusri', 'दूसरा', 'दूसरी', 'second', '2']),
-  nameEnd: N(['का', 'की', 'के', 'ने', 'ka', 'ki', 'ke', 'ne']),
+  nameEnd: N(['का', 'की', 'के', 'ने', 'पर', 'ka', 'ki', 'ke', 'ne', 'par']),
   enNameEnd: N(['owes', 'owe', 'paid', 'pays', 'gave', 'has']),
   // The spoken day summary. Bare "हिसाब" is left alone: "शर्मा जी का हिसाब" is a person's account.
   orderListQ: N(['क्या क्या मंगाना', 'क्या क्या मंगवाना', 'kya kya mangana', 'kya kya mangwana', 'what to order', 'what all to order']),
@@ -173,8 +173,22 @@ function namesAndPositions(m: MedMatch): { medicine: Medicine; pos: number[] }[]
 function quantities(line: Line, m: MedMatch): { medicine: Medicine; qty: number | null; unit: SaleUnit | null }[] {
   const named = namesAndPositions(m).map((x) => ({ ...x, start: Math.min(...x.pos), end: Math.max(...x.pos), qty: null as number | null, unit: null as SaleUnit | null }));
   const used = m.status === 'none' ? new Set<number>() : m.used;
+  // A medicine's own strength said as a number ("डोलो छह सौ पचास", "dolo six fifty", "जीपी 1") is part of its name.
+  const strengthEnd = (i: number): number => {
+    const prev = [...named].reverse().find((n) => n.end < i && line.tokens.slice(n.end + 1, i).every((x) => used.has(line.tokens.indexOf(x)) || !readNumber([x], 0)));
+    if (!prev || i - prev.end > 2) return -1;
+    const own = prev.medicine.variant.map(normalize).filter((v) => /^\d+$/.test(v)).map(Number);
+    const a = readNumber(line.tokens, i);
+    if (!a || unitOf(line.tokens[i + a.len])) return -1;
+    if (own.includes(a.value)) return i + a.len;
+    const b = readNumber(line.tokens, i + a.len);
+    if (b && own.includes(a.value * 100 + b.value) && !unitOf(line.tokens[i + a.len + b.len])) return i + a.len + b.len;
+    return -1;
+  };
   for (let i = 0; i < line.size; i++) {
     if (used.has(i) || verbDo(line, i)) continue;
+    const skipTo = strengthEnd(i);
+    if (skipTo > 0) { i = skipTo - 1; continue; }
     const r = readNumber(line.tokens, i);
     if (!r) continue;
     let j = i + r.len;
@@ -188,7 +202,11 @@ function quantities(line: Line, m: MedMatch): { medicine: Medicine; qty: number 
     const ofPrev = W.numFiller.includes(line.tokens[i - 1]) ? named.find((n) => n.end === i - 2 && n.qty === null) : undefined;
     // "टेल्मा 40 दो": a bare number right after the name, ending the line, is the quantity.
     const trailing = !unit && j >= line.size ? named.find((n) => n.end === i - 1 && n.qty === null) : undefined;
-    const target = ofPrev ?? after ?? before ?? trailing;
+    // Name-first speech ("dolo do patta, combiflam ek patta"): a number belongs to the medicine just before it.
+    const firstNum = line.tokens.findIndex((_, x) => !used.has(x) && !!readNumber(line.tokens, x) && strengthEnd(x) < 0);
+    const nameFirst = named.length > 0 && Math.min(...named.map((n) => n.start)) < firstNum;
+    const prevNear = nameFirst ? [...named].reverse().find((n) => n.end < i && n.qty === null && line.tokens.slice(n.end + 1, i).every((x) => W.numFiller.includes(x) || W.filler.includes(x))) : undefined;
+    const target = prevNear ?? ofPrev ?? after ?? before ?? trailing;
     if (target) { target.qty = r.value; target.unit = unit; i = j - 1; }
   }
   return named.map(({ medicine, qty, unit }) => ({ medicine, qty, unit }));
@@ -216,6 +234,8 @@ function personBefore(line: Line, ends: string[]): string | null {
 
 function customerName(line: Line): string | null {
   const t = line.tokens;
+  const naam = line.indexOf(N(['नाम', 'naam']));
+  if (naam > 1 && W.nameEnd.includes(t[naam - 1])) return t.slice(0, naam - 1).join(' ');
   const does = t.indexOf('does');
   const owe = line.indexOf(N(['owe', 'owes']));
   if (does >= 0 && owe > does + 1) return t.slice(does + 1, owe).join(' ');
@@ -409,8 +429,22 @@ function withMedicine(line: Line, match: MedMatch, supplierSaid = false): Intent
   return { type: 'bill.add', items: q.map((x) => ({ medicine: x.medicine, qty: x.qty ?? 1, unit: x.unit ?? defaultUnit(x.medicine), sure })) };
 }
 
+/** "do patte nahi teen patte dolo": a quantity corrected mid-sentence keeps only the second one. */
+function dropCorrections(text: string): string {
+  const t = normalize(text).split(' ').filter(Boolean);
+  const NO = N(['नहीं', 'nahi', 'nahin', 'no', 'नही']);
+  for (let i = 0; i < t.length; i++) {
+    const a = readNumber(t, i);
+    if (!a) continue;
+    let j = i + a.len;
+    if (unitOf(t[j])) j++;
+    if (NO.includes(t[j]) && readNumber(t, j + 1)) return [...t.slice(0, i), ...t.slice(j + 1)].join(' ');
+  }
+  return text;
+}
+
 export function interpret(text: string, ctx: ParseCtx): Intent {
-  const line = new Line(text);
+  const line = new Line(ctx.pending ? text : dropCorrections(text));
   if (!line.size) return { type: 'unclear', guesses: [] };
   if (ctx.pending) return answer(line, ctx.pending, ctx);
 
@@ -419,9 +453,9 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
   // Asking for help needs no "open" word: "मदद", "help", "how to use".
   if (line.size <= 3 && line.has(N(['मदद', 'madad', 'help', 'guide', 'गाइड', 'how to use']))) return { type: 'nav', screen: 'help' };
   if (line.has(N(['मदद चाहिए', 'madad chahiye', 'कैसे चलाते', 'कैसे चलाएं', 'kaise chalate', 'how do i use', 'how to use']))) return { type: 'nav', screen: 'help' };
-  if (line.has(W.orderListQ)) return { type: 'order.list' };
+  if (line.has(W.orderListQ) || (line.has(W.list) && line.has(W.orderW))) return { type: 'order.list' };
   // "आज का हिसाब" is the day; "शर्मा जी का हिसाब" is Sharma ji's account; "डोलो का हिसाब" is neither.
-  if (line.has(W.brief) || line.has(W.hisab)) {
+  if ((line.has(W.brief) || line.has(W.hisab)) && !firstNumber(line)) {
     const who = customerName(line);
     const person = who && !who.split(' ').every((w) => W.dayWords.includes(w)) ? who : null;
     if (person && findMedicine(line.tokens, ctx.meds).status === 'none') return { type: 'ask.udhaar', customerName: person };
@@ -441,7 +475,8 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
     if (line.has(W.sales)) return { type: 'ask.sales' };
     if (line.has(W.expiry) && line.has(W.question)) return { type: 'ask.expiry' };
     // Money owed or paid by a person.
-    const amount = firstNumber(line);
+    const meSe = line.tokens.findIndex((x, i) => (x === normalize('से') || x === 'se') && ['में', 'me', 'mein'].map(normalize).includes(line.tokens[i - 1]));
+    const amount = (meSe >= 0 ? firstNumber(line, new Set(Array.from({ length: meSe + 1 }, (_, i) => i))) : null) ?? firstNumber(line);
     // "शर्मा जी 200 उधार": with no का/ने, the person is whatever comes before the amount.
     const nameBefore = () => customerName(line) ?? (amount && amount.at > 0 ? line.tokens.slice(0, amount.at).join(' ') : null);
     // "सुनीता दीदी को 400 उधार दिया": को marks who was given credit.

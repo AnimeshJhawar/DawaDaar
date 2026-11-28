@@ -1,7 +1,8 @@
 // Red-team corpus: realistic, messy counter lines written blind (without reading the parser), with the
 // expected outcome for each. Run: npx vitest run tests/redteam.test.ts  (REDTEAM_VERBOSE=1 lists every case)
 import { describe, expect, it } from 'vitest';
-import cases from './corpus/redteam.json';
+import round1 from './corpus/redteam.json';
+import round2 from './corpus/redteam2.json';
 import { demoState } from '../src/data/seed';
 import { interpret, type Intent } from '../src/domain/intents';
 import { matchName } from '../src/domain/match';
@@ -47,8 +48,10 @@ function matches(got: Intent, e: Exp): boolean {
 }
 const show = (i: Intent): string => JSON.stringify(i, (k, v) => (k === 'medicine' || k === 'candidates' || k === 'guesses' ? (Array.isArray(v) ? v.map((m: { id: string }) => m.id) : v?.id ?? v) : v)).slice(0, 160);
 
-describe('red-team corpus', () => {
-  const list = cases as Case[];
+// Round 1 was used to fix the parser. Round 2 was written afterwards by a different author, as a held-out check.
+const ROUNDS: [string, Case[], number][] = [['round 1', round1 as Case[], 0.97], ['round 2 (held out)', round2 as Case[], 0.97]];
+
+describe.each(ROUNDS)('red-team corpus, %s', (name, list, min) => {
   it('scores the parser and never acts on a no_action line', () => {
     const fails: string[] = [];
     const unsafe: string[] = [];
@@ -62,8 +65,8 @@ describe('red-team corpus', () => {
       else fails.push(`${c.id}: "${c.said}"\n   want ${JSON.stringify(c.expect)}\n   got  ${show(got)}`);
     }
     const rate = ok / list.length;
-    if (env.REDTEAM_VERBOSE || fails.length + unsafe.length) console.log(`\nRED TEAM ${ok}/${list.length} (${Math.round(rate * 100)}%)\nUNSAFE:\n${unsafe.join('\n')}\nWRONG:\n${fails.join('\n')}`);
+    if (env.REDTEAM_VERBOSE || fails.length + unsafe.length) console.log(`\nRED TEAM ${name} ${ok}/${list.length} (${Math.round(rate * 100)}%)\nUNSAFE:\n${unsafe.join('\n')}\nWRONG:\n${fails.join('\n')}`);
     expect(unsafe).toEqual([]);
-    expect(rate).toBeGreaterThanOrEqual(Number(env.REDTEAM_MIN ?? 0.97));
+    expect(rate).toBeGreaterThanOrEqual(Number(env.REDTEAM_MIN ?? min));
   });
 });

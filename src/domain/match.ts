@@ -102,7 +102,7 @@ function variantHere(v: string, tokens: string[], k: number): boolean {
 }
 
 // Brand suffixes for a different product ("Pan D", "Montair FX", "Crocin Cold"), unless the shop's medicine has that suffix.
-const SUFFIXES = new Set(['d', 'डी', 'dsr', 'डीएसआर', 'sr', 'एसआर', 'xr', 'एक्सआर', 'cr', 'सीआर', 'plus', 'प्लस', 'fx', 'एफएक्स', 'mr', 'एमआर', 'ds', 'डीएस', 'cv', 'सीवी', 'cold', 'कोल्ड', 'syrup', 'सिरप', 'forte', 'फोर्ट', 'kid', 'kids', 'किड'].map(normalize));
+const SUFFIXES = new Set(['z', 'ज़ेड', 'जेड', 'd', 'डी', 'dsr', 'डीएसआर', 'sr', 'एसआर', 'xr', 'एक्सआर', 'cr', 'सीआर', 'plus', 'प्लस', 'fx', 'एफएक्स', 'mr', 'एमआर', 'ds', 'डीएस', 'cv', 'सीवी', 'cold', 'कोल्ड', 'syrup', 'सिरप', 'forte', 'फोर्ट', 'kid', 'kids', 'किड'].map(normalize));
 
 /** "टेल्मा 80" when the shop has Telma 40, or "पैन डी" when it has Pan 40: a different product was said. */
 function otherStrength(m: Medicine, tokens: string[], at: number[]): boolean {
@@ -112,6 +112,11 @@ function otherStrength(m: Medicine, tokens: string[], at: number[]): boolean {
   if (next && SUFFIXES.has(next) && !m.variant.some((v) => normalize(v) === next || variantHere(v, tokens, k)) && !normalize(m.name).split(' ').includes(next)) return true;
   const strengths = m.variant.map(normalize).filter((v) => /^\d+$/.test(v)).map(Number);
   if (!strengths.length) return false;
+  // After a lettered variant (GP, LC) the number is part of the name: it must be this medicine's own.
+  if (next && m.variant.some((v) => !/^\d+$/.test(normalize(v)) && variantHere(v, tokens, k))) {
+    const after = spokenNumber(tokens[k + 1]) ?? spokenNumber(tokens[k + 2] && tokens[k + 1] + tokens[k + 2]);
+    if (after !== null && !strengths.includes(after) && !UNIT_WORDS.has(tokens[k + 2] ?? '')) return true;
+  }
   const n = spokenNumber(tokens[k]);
   if (n === null || n < 25 || strengths.includes(n)) return false;
   return !UNIT_WORDS.has(tokens[k + 1] ?? '');
@@ -128,8 +133,11 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
         const joined = tokens.slice(i, i + span).join('');
         if (/^\d+$/.test(joined)) continue;
         if (tokens.slice(i, i + span).some((t) => SKIP.has(t))) continue;
+        if (latin(joined).length <= 2 && !m.base.some((b) => normalize(b) === joined)) continue;
         for (const b of m.base) {
-          const s = wordScore(joined, b);
+          const nb = latin(normalize(b).replace(/ /g, ''));
+          const lj = latin(joined);
+          const s = span === 2 && lj.length >= 4 && nb.startsWith(lj) && nb.length - lj.length <= 2 ? Math.max(0.8, wordScore(joined, b)) : wordScore(joined, b);
           if (s > best) { best = s; at = Array.from({ length: span }, (_, k) => i + k); }
         }
       }
@@ -137,6 +145,14 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
     if (otherStrength(m, tokens, at)) best = 0;
     return { m, score: best, at };
   });
+  // "ग्लाइकोमेट जीपी 2" when GP 2 is not stocked: the जीपी belongs to a sibling, so plain Glycomet 500 is not it either.
+  for (const x of scored) {
+    if (!x.at.length || x.score < ACCEPT) continue;
+    const end = Math.max(...x.at);
+    const sibling = meds.some((o) => o.id !== x.m.id && o.base.some((b) => x.m.base.includes(b)) &&
+      o.variant.some((v) => !/^\d+$/.test(normalize(v)) && !x.m.variant.includes(v) && [end + 1, end + 2].some((k) => variantHere(v, tokens, k))));
+    if (sibling && !x.m.variant.some((v) => [end + 1, end + 2].some((k) => variantHere(v, tokens, k)))) x.score = 0;
+  }
   scored.sort((a, b) => b.score - a.score);
   const guesses = scored.filter((s) => s.score >= 0.5).slice(0, 3).map((s) => s.m);
   const top = scored[0];

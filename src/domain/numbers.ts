@@ -8,6 +8,8 @@ const EXTRA: Record<string, number> = {
   aath: 8, ath: 8, nau: 9, das: 10, dus: 10, gyarah: 11, barah: 12, baarah: 12, terah: 13, chaudah: 14, pandrah: 15,
   solah: 16, satrah: 17, atharah: 18, unnis: 19, bees: 20, bis: 20, pachis: 25, pachchis: 25, tees: 30, chalis: 40,
   chaalis: 40, pachas: 50, pachaas: 50, sattar: 70, assi: 80, nabbe: 90,
+  // Regional: Bihari दुगो / एगो, Gujarati बे.
+  'दुगो': 2, 'दूगो': 2, 'एगो': 1, 'तीनगो': 3, 'चारगो': 4, duggo: 2, dugo: 2, ego: 1, 'बे': 2,
   zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11,
   twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
   twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
