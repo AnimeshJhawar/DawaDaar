@@ -3,7 +3,7 @@ import { getState } from '../store/store';
 import { cancelPending, getPending, handle } from '../voice/conversation';
 import { createSession } from '../voice/session';
 import { beep, canListen, listenOnce, speakAsync, stopSpeaking } from '../voice/speech';
-import { addTurn, connectAssistant, resetTurns, setInterim, setNotice, setStatus, showReply } from './ui';
+import { addTurn, connectAssistant, resetTurns, say, setInterim, setNotice, setStatus, showReply } from './ui';
 
 let greeted = false;
 const lang = () => getState().lang;
@@ -45,4 +45,12 @@ export function openAssistant() {
   if (assistant.status() !== 'closed') return;
   resetTurns();
   assistant.open();
+}
+
+/** Help-page "try it": opens the assistant if needed and runs the line as if it had been spoken. */
+export function tryLine(text: string) {
+  // A tap on an example does what it shows, so a half-asked question is dropped first.
+  cancelPending();
+  if (assistant.status() === 'closed') { resetTurns(); greeted = true; assistant.open(); }
+  say(text);
 }

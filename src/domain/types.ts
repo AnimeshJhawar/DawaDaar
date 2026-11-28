@@ -1,7 +1,7 @@
 export type Lang = 'hi' | 'en';
 export type Unit = 'strip' | 'bottle' | 'tube';
 export type SaleUnit = 'strip' | 'tablet' | 'piece';
-export type Screen = 'home' | 'bill' | 'stock' | 'orders' | 'udhaar' | 'insights' | 'more' | 'customer';
+export type Screen = 'home' | 'bill' | 'stock' | 'orders' | 'udhaar' | 'insights' | 'more' | 'customer' | 'help';
 
 export interface Medicine {
   id: string;

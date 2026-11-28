@@ -1,4 +1,4 @@
-import { ChartColumn, ClipboardList, Ellipsis, House, Package, Receipt, Wallet } from 'lucide-react';
+import { ChartColumn, CircleHelp, ClipboardList, Ellipsis, House, Package, Receipt, Wallet } from 'lucide-react';
 import { Component, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import type { Screen } from '../domain/types';
 import { t, type Key } from '../i18n/strings';
@@ -6,6 +6,7 @@ import { getState, init, setLang, useAppState } from '../store/store';
 import { startRequests } from '../voice/conversation';
 import Bill from './screens/Bill';
 import Customer from './screens/Customer';
+import Help from './screens/Help';
 import Home from './screens/Home';
 import Insights from './screens/Insights';
 import More from './screens/More';
@@ -24,9 +25,10 @@ const NAV: { screen: Screen; key: Key; icon: ComponentType<{ size?: number }>; m
   { screen: 'udhaar', key: 'udhaar', icon: Wallet, mobile: false },
   { screen: 'insights', key: 'insights', icon: ChartColumn, mobile: false },
   { screen: 'more', key: 'more', icon: Ellipsis, mobile: true },
+  { screen: 'help', key: 'help', icon: CircleHelp, mobile: false },
 ];
 
-const SCREENS: Record<Screen, ComponentType> = { home: Home, bill: Bill, stock: Stock, orders: Orders, udhaar: Udhaar, insights: Insights, more: More, customer: Customer };
+const SCREENS: Record<Screen, ComponentType> = { home: Home, bill: Bill, stock: Stock, orders: Orders, udhaar: Udhaar, insights: Insights, more: More, customer: Customer, help: Help };
 
 declare global {
   interface Window { __dw?: unknown }
@@ -66,7 +68,10 @@ export default function App() {
         <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur">
           <div className="min-w-0 lg:hidden"><Brand name={shopName} lang={lang} /></div>
           <h1 className="hidden text-2xl font-bold lg:block">{current ? t(current.key, lang) : t(ui.screen as Key, lang)}</h1>
-          <LangSwitch />
+          <div className="flex shrink-0 items-center gap-2">
+            <button onClick={() => setScreen('help')} aria-label={t('help', lang)} className="grid h-11 w-11 place-items-center rounded-xl border border-green text-green lg:hidden"><CircleHelp size={22} /></button>
+            <LangSwitch />
+          </div>
         </header>
         {!persistent && <p className="mx-4 mt-3 rounded-lg bg-saffron/20 px-3 py-2 text-sm">{t('notSaved', lang)}</p>}
         <div className="p-4"><ScreenGuard key={ui.screen} lang={lang}><Current /></ScreenGuard></div>

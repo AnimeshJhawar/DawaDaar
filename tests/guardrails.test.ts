@@ -85,3 +85,21 @@ describe('stock-in checks', () => {
     expect(() => store.stockIn({ medicineId: s().meds[0].id, qtyBase: 10, batchNo: null, expiry: month(-1), mrp: 30, supplierId: null })).toThrow();
   });
 });
+
+describe('backing out of a question', () => {
+  it('"रद्द" answers a yes/no question as no', () => {
+    conv.handle('दो पत्ते डोलो');
+    conv.handle('नकद');
+    expect(conv.getPending()?.kind).toBe('yesno');
+    conv.handle('रद्द');
+    expect(conv.getPending()).toBeNull();
+    expect(s().bills).toHaveLength(0);
+    expect(s().openBill).toHaveLength(1);
+  });
+  it('"हाँ रद्द करो" to "cancel the bill?" is a yes', () => {
+    conv.handle('दो पत्ते डोलो');
+    conv.handle('बिल रद्द करो');
+    conv.handle('हाँ रद्द करो');
+    expect(s().openBill).toHaveLength(0);
+  });
+});

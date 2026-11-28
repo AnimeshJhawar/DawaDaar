@@ -96,6 +96,7 @@ const SCREENS: [Screen, string[]][] = [
   ['orders', N(['ऑर्डर', 'order', 'orders'])], ['udhaar', N(['उधार', 'udhaar', 'udhar', 'खाता', 'khata', 'credit'])],
   ['insights', N(['रिपोर्ट', 'report', 'insights', 'trends'])], ['more', N(['more', 'सेटिंग', 'settings'])],
   ['customer', N(['ग्राहक', 'grahak', 'customer', 'customers'])],
+  ['help', N(['मदद', 'madad', 'help', 'guide', 'गाइड', 'how to use'])],
 ];
 const MONTHS: Record<string, number> = {};
 [['जनवरी', 'jan', 'january'], ['फरवरी', 'feb', 'february'], ['मार्च', 'mar', 'march'], ['अप्रैल', 'apr', 'april'], ['मई', 'may'], ['जून', 'jun', 'june'],
@@ -256,6 +257,8 @@ function yesNo(line: Line, ctx: ParseCtx): Intent | null {
   if (findMedicine(line.tokens, ctx.meds).status !== 'none') return null;
   if (line.has(W.no)) return { type: 'no' };
   if (line.has(W.yes) || line.has(W.send)) return { type: 'yes' };
+  // A bare "रद्द / cancel" backs out of the question; "हाँ रद्द करो" stays a yes (checked above).
+  if (line.has(W.cancel)) return { type: 'no' };
   return null;
 }
 
@@ -338,6 +341,8 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
 
   // Navigation and whole-shop commands.
   if (line.has(N(['नया बिल', 'naya bill', 'new bill']))) return { type: 'nav', screen: 'bill' };
+  // Asking for help needs no "open" word: "मदद", "help", "how to use".
+  if (line.size <= 3 && line.has(N(['मदद', 'madad', 'help', 'guide', 'गाइड', 'how to use']))) return { type: 'nav', screen: 'help' };
   if (line.has(W.bill) && line.has(W.cancel)) return { type: 'bill.cancel' };
   if (line.has(W.navTrigger)) {
     const screen = SCREENS.find(([, words]) => line.has(words));

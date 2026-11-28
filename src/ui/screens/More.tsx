@@ -1,4 +1,4 @@
-import { Store, Users } from 'lucide-react';
+import { CircleHelp, Store, Users } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '../../i18n/strings';
 import { resetDemo, setLang, startEmpty, undo, useAppState } from '../../store/store';
@@ -22,6 +22,9 @@ export default function More() {
 
   return (
     <div className="space-y-5">
+      <button onClick={() => setScreen('help')} className="flex w-full items-center gap-3 rounded-2xl bg-green p-4 text-left font-semibold text-green-ink">
+        <CircleHelp /> {lang === 'hi' ? 'मदद और डेमो गाइड: कैसे बोलें, क्या बोलें' : 'Help and demo guide: what to say and how'}
+      </button>
       <button onClick={() => setScreen('customer')} className="flex w-full items-center gap-3 rounded-2xl border-2 border-saffron bg-card p-4 text-left font-semibold">
         <Users className="text-saffron" /> {t('customerMode', lang)}
       </button>
