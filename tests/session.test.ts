@@ -181,6 +181,21 @@ describe('turn-taking voice session', () => {
   });
 });
 
+describe('replies that carry a WhatsApp link', () => {
+  it('wait for the tap instead of listening, keeping the question answerable', async () => {
+    store.addOrder(store.getState().meds[0].id, 5);
+    const h = harness([heard('ऑर्डर लिस्ट'), heard('हाँ')]);
+    h.session.open();
+    await settle();
+    expect(h.listens()).toBe(2);
+    expect(h.session.status()).toBe('done');
+    expect(conv.getPending()).not.toBeNull();
+    await h.session.input(() => conv.tapPress({ type: 'yes' }));
+    await settle();
+    expect(store.getState().orders[0].status).toBe('sent');
+  });
+});
+
 describe('talking again from the panel', () => {
   it('talk() after a finished turn listens again', async () => {
     const h = harness([heard('दो पत्ते डोलो'), heard('नकद'), heard('हाँ')]);
