@@ -161,5 +161,20 @@ export function createSession(d: SessionDeps) {
     set('typing');
   }
 
-  return { open, close, input, typing, status: () => status };
+  /** The big button inside the panel: stop talking now, skip the reply, or start listening again. */
+  function talk() {
+    if (status === 'closed') return;
+    if (status === 'listening') { mic?.stop(); return; }
+    if (status === 'speaking') { d.stopSpeaking(); return; }
+    if (!d.canListen()) return;
+    gen++;
+    const g = gen;
+    mode = 'voice';
+    silences = 0;
+    turns = 0;
+    d.onNotice(null);
+    void listenLoop(g);
+  }
+
+  return { open, close, input, typing, talk, status: () => status };
 }

@@ -1,0 +1,48 @@
+import { lowStock } from '../domain/inventory';
+import { getState } from '../store/store';
+import { cancelPending, getPending, handle } from '../voice/conversation';
+import { createSession } from '../voice/session';
+import { beep, canListen, listenOnce, speakAsync, stopSpeaking } from '../voice/speech';
+import { addTurn, connectAssistant, resetTurns, setInterim, setNotice, setStatus, showReply } from './ui';
+
+let greeted = false;
+const lang = () => getState().lang;
+const L = (hi: string, en: string) => (lang() === 'hi' ? hi : en);
+
+/** First open: one useful line about the shop. Later opens: just "बोलिए". */
+function greeting(): string {
+  if (greeted) return L('जी, बोलिए।', 'Yes, go ahead.');
+  greeted = true;
+  const s = getState();
+  const waiting = s.requests.reduce((n, r) => n + r.items.filter((i) => i.status === 'pending').length, 0);
+  const low = lowStock(s.meds, s.batches).length;
+  const nudge = waiting
+    ? L(`${waiting} ग्राहक जवाब का इंतज़ार कर रहे हैं।`, `${waiting} customer ${waiting === 1 ? 'request is' : 'requests are'} waiting.`)
+    : low ? L(`${low} दवाएं कम हैं।`, `${low} medicines are running low.`) : '';
+  return `${L('नमस्ते!', 'Hello!')} ${nudge} ${L('बोलिए, क्या करना है?', 'What would you like to do?')}`.replace(/\s+/g, ' ');
+}
+
+export const assistant = createSession({
+  speak: (text) => speakAsync(text, lang()),
+  stopSpeaking,
+  listen: (onInterim) => { beep(); return listenOnce(lang(), onInterim); },
+  canListen,
+  run: (text) => { const r = handle(text); showReply(r); return r; },
+  expectsMore: (r) => getPending() !== null || r.buttons.length > 0 || r.again === true,
+  greeting,
+  lang,
+  onStatus: setStatus,
+  onTurn: (who, text) => addTurn({ who, text }),
+  onInterim: setInterim,
+  onNotice: setNotice,
+  cancel: cancelPending,
+  wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+});
+
+connectAssistant({ isOpen: () => assistant.status() !== 'closed', input: (run) => { void assistant.input(run); } });
+
+export function openAssistant() {
+  if (assistant.status() !== 'closed') return;
+  resetTurns();
+  assistant.open();
+}

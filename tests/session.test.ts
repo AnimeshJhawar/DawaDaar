@@ -181,6 +181,26 @@ describe('turn-taking voice session', () => {
   });
 });
 
+describe('talking again from the panel', () => {
+  it('talk() after a finished turn listens again', async () => {
+    const h = harness([heard('दो पत्ते डोलो'), heard('नकद'), heard('हाँ')]);
+    h.session.open();
+    await settle();
+    expect(h.session.status()).toBe('done');
+    h.session.talk();
+    await settle();
+    expect(h.session.status()).toBe('listening');
+    expect(h.listens()).toBe(4);
+  });
+  it('talk() while listening ends the listen so what was said is used', async () => {
+    const h = harness([]);
+    h.session.open();
+    await settle();
+    h.session.talk();
+    expect(h.log).toContain('stop');
+  });
+});
+
 describe('stop phrases', () => {
   it.each(['रुको', 'बस', 'बंद करो', 'stop', "that's all", 'bas karo'])('"%s" stops', (t) => {
     expect(sess.isStop(t)).toBe(true);

@@ -13,7 +13,8 @@ import Orders from './screens/Orders';
 import Stock from './screens/Stock';
 import Udhaar from './screens/Udhaar';
 import { applyReply, getUI, say, setScreen, tap, useUI } from './ui';
-import VoiceBar from './VoiceBar';
+import Assistant from './Assistant';
+import { openAssistant } from './voiceSession';
 
 const NAV: { screen: Screen; key: Key; icon: ComponentType<{ size?: number }>; mobile: boolean }[] = [
   { screen: 'home', key: 'home', icon: House, mobile: true },
@@ -40,7 +41,7 @@ export default function App() {
 
   useEffect(() => {
     void init().then((r) => { setPersistent(r.persistent); setReady(true); });
-    window.__dw = { handle: say, press: tap, getState, getUI, startRequests: () => applyReply(startRequests()) };
+    window.__dw = { handle: say, press: tap, getState, getUI, startRequests: () => applyReply(startRequests()), open: openAssistant };
   }, []);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
@@ -49,7 +50,7 @@ export default function App() {
   const current = NAV.find((n) => n.screen === ui.screen);
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[220px_minmax(0,1fr)_400px]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[220px_minmax(0,1fr)]">
       <aside className="hidden border-r border-line bg-card p-4 lg:block">
         <Brand name={shopName} lang={lang} />
         <nav className="mt-6 space-y-1">
@@ -61,7 +62,7 @@ export default function App() {
         </nav>
       </aside>
 
-      <main className="min-w-0 pb-[calc(19rem+env(safe-area-inset-bottom))] lg:pb-8">
+      <main className="min-w-0 pb-[calc(10rem+env(safe-area-inset-bottom))] lg:pb-28">
         <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur">
           <div className="min-w-0 lg:hidden"><Brand name={shopName} lang={lang} /></div>
           <h1 className="hidden text-2xl font-bold lg:block">{current ? t(current.key, lang) : t(ui.screen as Key, lang)}</h1>
@@ -71,9 +72,7 @@ export default function App() {
         <div className="p-4"><ScreenGuard key={ui.screen} lang={lang}><Current /></ScreenGuard></div>
       </main>
 
-      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 lg:static lg:inset-auto lg:bottom-auto">
-        <VoiceBar />
-      </div>
+      <Assistant />
 
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
         {NAV.filter((n) => n.mobile).map((n) => (
