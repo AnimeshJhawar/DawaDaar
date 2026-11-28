@@ -8,6 +8,8 @@
     <link rel="icon" type="image/png" href="/brand/favicon-64.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Dawadar</title>
+    <!-- Apply a saved theme before the first paint, so the page does not flash the other theme. -->
+    <script>try { var t = localStorage.getItem('dawadar-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
   </head>
   <body>
     <div id="root"></div>

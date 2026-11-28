@@ -93,7 +93,9 @@ const W = {
   nameEnd: N(['का', 'की', 'के', 'ने', 'ka', 'ki', 'ke', 'ne']),
   enNameEnd: N(['owes', 'owe', 'paid', 'pays', 'gave', 'has']),
   // The spoken day summary. Bare "हिसाब" is left alone: "शर्मा जी का हिसाब" is a person's account.
-  brief: N(['आज का हिसाब', 'हिसाब सुनाओ', 'हिसाब बताओ', 'दिन कैसा रहा', 'आज कैसा रहा', 'aaj ka hisab', 'aaj ka hisaab', 'hisab sunao', 'hisaab sunao', "today's summary", 'todays summary', 'day summary', 'daily summary', 'how was today', 'summary']),
+  brief: N(['आज का हिसाब', 'हिसाब सुनाओ', 'हिसाब बताओ', 'दिन कैसा रहा', 'आज कैसा रहा', 'aaj ka hisab', 'aaj ka hisaab', 'hisab sunao', 'hisaab sunao', "today's summary", 'todays summary', 'day summary', 'daily summary', 'how was today']),
+  hisab: N(['हिसाब', 'hisab', 'hisaab']),
+  dayWords: N(['आज', 'aaj', 'today', 'दिन', 'din', 'पूरा', 'पूरे', 'pura', 'poora', 'भाई', 'bhai', 'भैया', 'bhaiya', 'यार', 'yaar', 'whole', 'the', 'day']),
   // Small talk: answered politely, never treated as a failed command.
   who: N(['who are you', 'what can you do', 'कौन हो', 'kaun ho', 'कौन हैं', 'kaun hain', 'क्या कर सकते', 'kya kar sakte']),
   thanks: N(['thank you', 'thanks', 'thank', 'धन्यवाद', 'dhanyavaad', 'dhanyawad', 'शुक्रिया', 'shukriya', 'थैंक यू', 'थैंक्स']),
@@ -352,7 +354,13 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
   if (line.has(N(['नया बिल', 'naya bill', 'new bill']))) return { type: 'nav', screen: 'bill' };
   // Asking for help needs no "open" word: "मदद", "help", "how to use".
   if (line.size <= 3 && line.has(N(['मदद', 'madad', 'help', 'guide', 'गाइड', 'how to use']))) return { type: 'nav', screen: 'help' };
-  if (line.has(W.brief)) return { type: 'brief' };
+  // "आज का हिसाब" is the day; "शर्मा जी का हिसाब" is Sharma ji's account; "डोलो का हिसाब" is neither.
+  if (line.has(W.brief) || line.has(W.hisab)) {
+    const who = customerName(line);
+    const person = who && !who.split(' ').every((w) => W.dayWords.includes(w)) ? who : null;
+    if (person && findMedicine(line.tokens, ctx.meds).status === 'none') return { type: 'ask.udhaar', customerName: person };
+    if (!person && line.has(W.brief) && findMedicine(line.tokens, ctx.meds).status === 'none') return { type: 'brief' };
+  }
   if (line.has(W.bill) && line.has(W.cancel)) return { type: 'bill.cancel' };
   if (line.has(W.navTrigger)) {
     const screen = SCREENS.find(([, words]) => line.has(words));

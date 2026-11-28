@@ -7,6 +7,8 @@ const UNSURE = { kind: 'unsure' };
 const MAX_IN = 300;
 const MAX_OUT = 120;
 const PER_MINUTE = 20;
+// The relay's address is public and visitor addresses can be forged, so all visitors together are capped too.
+const ALL_PER_MINUTE = 60;
 const TIMEOUT_MS = 8000;
 
 const json = (status, obj) => ({ status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }, body: JSON.stringify(obj) });
@@ -27,14 +29,19 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
   const model = env.LLM_MODEL || 'llama-3.1-8b-instant';
   const base = (env.LLM_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
   const seen = new Map();
+  let all = [];
 
   function limited(ip) {
     const t = now();
+    all = all.filter((x) => t - x < 60_000);
+    if (all.length >= ALL_PER_MINUTE) return true;
     const recent = (seen.get(ip) || []).filter((x) => t - x < 60_000);
     if (recent.length >= PER_MINUTE) { seen.set(ip, recent); return true; }
     recent.push(t);
-    seen.set(ip, recent);
-    if (seen.size > 5000) seen.clear();
+    all.push(t);
+    seen.delete(ip);
+    seen.set(ip, recent); // re-inserted, so the Map stays ordered from least to most recently seen
+    while (seen.size > 5000) seen.delete(seen.keys().next().value); // forget the oldest visitors, not everyone
     return false;
   }
 
@@ -76,7 +83,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT || 8080);
   http.createServer((req, res) => {
     let body = '';
-    req.on('data', (c) => { body += c; if (body.length > 64_000) req.destroy(); });
+    req.setEncoding('utf8'); // keeps a Hindi character whole even when it is split across two chunks
+    req.setTimeout(10_000, () => req.destroy());
+    req.on('data', (c) => { body += c; if (Buffer.byteLength(body) > 64_000) req.destroy(); });
     req.on('end', async () => {
       // Behind Netlify's proxy the visitor's address is in x-nf-client-connection-ip; behind others, x-forwarded-for.
       const ip = String(req.headers['x-nf-client-connection-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();

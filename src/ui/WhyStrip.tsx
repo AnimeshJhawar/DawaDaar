@@ -10,7 +10,7 @@ export default function WhyStrip() {
       text: L('भीड़ में टाइप करने का समय नहीं होता। जो दवा नहीं थी और जो उधार दिया, वो लिखा ही नहीं जाता।', 'A busy counter has no time to type. Medicines customers asked for, and udhaar given, never get written down.') },
     { icon: Mic, title: L('बस बोलिए', 'Just say it'),
       text: L('जैसे हेल्पर से बोलते हैं। दवादार बिल बनाता है, छूटी बिक्री लिखता है, ऑर्डर बनाता है और दिन का हिसाब सुनाता है।', 'Talk like you would to a helper. Dawadar bills, records what you could not sell, builds the order and reads you the day.') },
-    { icon: ShieldCheck, title: L('बिना "हाँ" कुछ नहीं', 'Nothing without your "yes"'),
+    { icon: ShieldCheck, title: L('पैसा और माल सिर्फ़ "हाँ" पर', 'Money and stock move only on "yes"'),
       text: L('हर काम पढ़कर सुनाता है। एक जैसी दवाओं पर पूछता है, एक्सपायर्ड माल नहीं लेता, पांच और पचास पर रुककर पूछता है।', 'It reads everything back, asks between look-alike medicines, refuses expired stock and double-checks big quantities.') },
   ];
   return (

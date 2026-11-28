@@ -115,7 +115,7 @@ export function createSession(d: SessionDeps) {
     if (isStop(text)) return close();
     set('thinking');
     const reply = await d.run(text);
-    if (!alive(g)) return; // closed, or a tap took over, while it was thinking
+    if (!alive(g) || reply.stale) return; // closed, or a tap took over, while it was thinking
     return respond(g, reply);
   }
 
@@ -157,7 +157,7 @@ export function createSession(d: SessionDeps) {
     silences = 0;
     set('thinking');
     const r = await run();
-    if (!alive(g)) return;
+    if (!alive(g) || r.stale) return;
     await respond(g, r);
   }
 

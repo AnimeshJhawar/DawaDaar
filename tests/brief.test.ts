@@ -31,6 +31,19 @@ function busyDay() {
   store.addLedger(sharma.id, 450, null);
 }
 
+describe('a person\'s account is not the day summary (review I3)', () => {
+  const ctx = { pending: null, meds: MEDS, customers: [{ id: 'c1', name: 'शर्मा जी' }], suppliers: [] };
+  it.each([['शर्मा जी का हिसाब बताओ', 'शर्मा जी'], ['sharma ka hisab sunao', 'sharma']])('"%s" asks for that person', (line, who) => {
+    expect(interpret(line, ctx)).toEqual({ type: 'ask.udhaar', customerName: who });
+  });
+  it.each(['sharma summary', 'डोलो का हिसाब बताओ'])('"%s" is not the day summary', (line) => {
+    expect(interpret(line, ctx).type).not.toBe('brief');
+  });
+  it.each(['आज का हिसाब', 'भाई आज का पूरा हिसाब बताओ', 'हिसाब सुनाओ'])('"%s" is still the day summary', (line) => {
+    expect(interpret(line, ctx)).toEqual({ type: 'brief' });
+  });
+});
+
 describe('spoken day summary', () => {
   it.each(['आज का हिसाब', 'हिसाब सुनाओ', 'दिन कैसा रहा', "today's summary", 'how was today'])('"%s" asks for the summary', (line) => {
     expect(interpret(line, { pending: null, meds: MEDS, customers: [], suppliers: [] })).toEqual({ type: 'brief' });

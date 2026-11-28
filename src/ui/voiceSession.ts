@@ -28,7 +28,7 @@ export const assistant = createSession({
   stopSpeaking,
   listen: (onInterim) => { beep(); return listenOnce(lang(), onInterim); },
   canListen,
-  run: async (text) => { const r = await handleAsync(text, understand); showReply(r); return r; },
+  run: async (text) => { const r = await handleAsync(text, understand); if (!r.stale) showReply(r); return r; },
   expectsMore: (r) => getPending() !== null || r.buttons.length > 0 || r.again === true,
   greeting,
   lang,

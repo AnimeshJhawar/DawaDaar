@@ -19,6 +19,8 @@ export type Reply = {
   tapList?: boolean;
   /** The person should simply say it again (the voice session keeps listening). */
   again?: boolean;
+  /** An AI answer that arrived after the conversation moved on: show and say nothing. */
+  stale?: boolean;
 };
 
 type Step = { parse: Pending; ask: () => Reply; on: (i: Intent) => Reply | null };
@@ -26,6 +28,8 @@ type Step = { parse: Pending; ask: () => Reply; on: (i: Intent) => Reply | null 
 let pending: Step | null = null;
 let queue: Intent[] = [];
 let fails = 0;
+/** Bumped by every line, tap and cancel, so a slow AI answer can tell the conversation has moved on. */
+let turn = 0;
 
 // ---------- language helpers ----------
 const lang = () => store.getState().lang;
@@ -126,7 +130,7 @@ function repeat(): Reply {
 
 // ---------- entry points ----------
 export function getPending(): Pending | null { return pending?.parse ?? null; }
-export function cancelPending() { pending = null; queue = []; }
+export function cancelPending() { pending = null; queue = []; turn++; }
 
 export function handle(text: string): Reply {
   const s = store.getState();
@@ -142,8 +146,13 @@ export async function handleAsync(text: string, ask?: (r: UnderstandReq) => Prom
   const s = store.getState();
   const intent = interpret(text, { pending: pending?.parse ?? null, meds: s.meds, customers: s.customers, suppliers: s.suppliers });
   if (intent.type !== 'unclear' || pending || !ask || !s.meds.length) return press(intent);
-  const u = await ask({ text, lang: lang(), medicines: s.meds.map((m) => `${m.name} | ${m.nameHi}`), customers: s.customers.map((c) => c.name) });
-  if (pending) return press(intent); // a tap took over while the AI was thinking
+  const mine = ++turn;
+  // Closest guesses first, then the rest, at most 300 names: the relay keeps the request small.
+  const guessed = new Set(intent.guesses.map((m) => m.id));
+  const meds = [...intent.guesses, ...s.meds.filter((m) => !guessed.has(m.id))].slice(0, 300);
+  const u = await ask({ text, lang: lang(), medicines: meds.map((m) => `${m.name} | ${m.nameHi}`), customers: s.customers.slice(0, 100).map((c) => c.name) });
+  // A tap, another line or closing the panel happened while the AI was thinking: its answer no longer applies.
+  if (turn !== mine) return { text: '', buttons: [], stale: true };
   if (u.kind === 'not_shop') {
     fails = 0;
     return reply('यह दुकान का काम नहीं लगता। दवा, बिल, स्टॉक, ऑर्डर या उधार के बारे में बोलिए।', "That doesn't sound like shop work. Ask me about medicines, bills, stock, orders or udhaar.", { again: true });
@@ -156,6 +165,7 @@ export async function handleAsync(text: string, ask?: (r: UnderstandReq) => Prom
 }
 
 export function press(intent: Intent): Reply {
+  turn++;
   let r: Reply;
   if (pending) {
     if (intent.type === 'unclear') return repeat();

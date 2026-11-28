@@ -91,6 +91,45 @@ describe('the AI only helps when the rules miss, and its reading needs a yes', (
   });
 });
 
+describe('a late AI answer never lands on a turn that moved on (review C1, C2)', () => {
+  const later = (u: Understood) => { let go: () => void = () => {}; const ask = () => new Promise<Understood>((r) => { go = () => r(u); }); return { ask, go: () => go() }; };
+  it('a tap or another line during the wait wins; the AI answer is dropped', async () => {
+    const ai = later({ kind: 'command', text: 'पाँच पत्ते डोलो 650' });
+    const waiting = conv.handleAsync('वो नई वाली दवा', ai.ask);
+    conv.handle('दो पत्ते डोलो 650');
+    ai.go();
+    const r = await waiting;
+    expect(r.stale).toBe(true);
+    expect(conv.getPending()).toBeNull();
+    expect(bill()[0][1]).toBe(20); // two strips of ten, not the AI's five
+  });
+  it('closing the panel during the wait leaves no hidden question', async () => {
+    const ai = later({ kind: 'command', text: 'दो पत्ते डोलो 650' });
+    const waiting = conv.handleAsync('वो नई वाली दवा', ai.ask);
+    conv.cancelPending();
+    ai.go();
+    expect((await waiting).stale).toBe(true);
+    expect(conv.getPending()).toBeNull();
+    expect(conv.handle('डोलो 650 कितना बचा है').text).not.toContain('समझा');
+  });
+  it('a stale "unsure" does not count as a miss', async () => {
+    const ai = later({ kind: 'unsure' });
+    await conv.handleAsync('क्या', answer({ kind: 'unsure' }).ask);
+    const waiting = conv.handleAsync('क्या', ai.ask);
+    conv.cancelPending();
+    ai.go();
+    await waiting;
+    // Only one real miss happened before, so this one is the second: the Help buttons appear.
+    expect((await conv.handleAsync('क्या', answer({ kind: 'unsure' }).ask)).buttons).toHaveLength(2);
+  });
+  it('sends at most 300 medicine names, closest guesses first (review I2b)', async () => {
+    for (let i = 0; i < 320; i++) store.addMedicine({ name: `Zed ${i}`, nameHi: `ज़ेड ${i}`, salt: 'x', unit: 'strip', packSize: 10, mrp: 10, reorderLevel: 1, defaultSupplierId: null });
+    const { ask, calls } = answer({ kind: 'unsure' });
+    await conv.handleAsync('वो डोलोवाली नई', ask);
+    expect(calls[0].medicines.length).toBeLessThanOrEqual(300);
+  });
+});
+
 describe('understand() never hangs or trusts a bad answer', () => {
   const fetchOf = (body: unknown, status = 200) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
   const req: UnderstandReq = { text: 'x', lang: 'hi', medicines: [], customers: [] };

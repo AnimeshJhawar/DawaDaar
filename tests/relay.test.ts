@@ -50,6 +50,11 @@ describe('relay', () => {
     t = 61_000;
     expect((await post(h, body(good))).status).toBe(200);
   });
+  it('caps all visitors together at 60 lines a minute, so a forged address cannot drain the key (review I2)', async () => {
+    const h = createHandler({ fetchImpl: modelSays('{"kind":"not_shop"}').fetchImpl, env, now: () => 0 });
+    for (let i = 0; i < 60; i++) expect((await post(h, body(good), `9.9.9.${i}`)).status).toBe(200);
+    expect((await post(h, body(good), '8.8.8.8')).status).toBe(429);
+  });
   it('health says whether the AI is on, without the key', async () => {
     const r = await createHandler({ fetchImpl: modelSays('{}').fetchImpl, env })({ method: 'GET', path: '/health', ip: '1', body: '' });
     expect(JSON.parse(r.body)).toEqual({ ok: true, ai: true, model: 'test-model' });
