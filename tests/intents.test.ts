@@ -129,6 +129,10 @@ describe('ambiguity and many', () => {
   });
   it('a medicine wins over a greeting word', () => expect(say('hello two strips dolo').type).toBe('bill.add'));
   it('still gives up on real gibberish', () => expect(say('how').type).toBe('unclear'));
+  it('a future or "running short" statement is not stock arriving or a sale, even with a quantity', () => {
+    expect(say('एलेग्रा वाला माल दस पत्ता कम पड़ जाएगा, बोल देना लक्ष्मी को').type).toBe('unclear');
+    expect(say('कल दस पत्ते डोलो आएंगे').type).toBe('unclear');
+  });
   it('"दे दो" (give me) is a request, not a payment', () => {
     expect(say('भैया वो बुखार वाली की दो पत्ती दे दो').type).toBe('unclear');
     expect(say('शर्मा जी 200 दे गए')).toMatchObject({ type: 'udhaar.pay', amount: 200 });

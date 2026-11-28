@@ -1,5 +1,57 @@
 # Dawadar QC report
 
+## Round 2: 29 Nov 2026 (branch `feat/brain-brand`)
+
+**What was added:** brand and light/dark themes, a voice-first Home, the spoken day summary ("आज का हिसाब"), and the AI backup for lines the rules miss (off until a key is set on the relay).
+
+**Automated:** 303 Vitest tests pass (`npm test`), TypeScript strict and clean. They include:
+- **Red-team corpora:** 290 realistic counter lines written blind by a separate agent that never read the parser, each with the expected outcome (`tests/corpus/`).
+- **Safety fuzz:** 2,000 random counter-like lines. Money and stock never change without a "yes", nothing throws, and the bill only ever holds the shop's own medicines (`tests/fuzz.test.ts`).
+
+| Red-team set | Before fixes | After fixes | Lines that must not act but did |
+|---|---|---|---|
+| Round 1 (165 lines, used to fix the parser) | 112 (68%) | 163 (99%) | 11, now 0 |
+| Round 2 (125 lines, written later and measured before any change) | 106 (85%) | 124 (99%) | 2, now 0 |
+
+The honest generalisation number is the 85% first pass on round 2. The rest are now regression tests.
+
+**Bugs found and fixed this round** (each with a test that failed first):
+1. **A strength merged with the quantity.** "Telma 40 two strips" billed 42 strips; "टेल्मा 80 एक पत्ता" billed Telma 40 x 81.
+2. **"दो" after a verb.** In "डाल दो" it means "give", not 2: "शर्मा जी के खाते में डाल दो" wrote ₹2 of credit.
+3. **A customer's name read as a supplier.** "शर्मा" fuzzy-matched "Pharma", so "शर्मा जी को दो पत्ते डोलो दे दो" became an order.
+4. **Common words matched medicines.** Number words and verbs fuzzy-matched medicines: "पौने" was Pan 40 and "डाल" was Dolo.
+5. **Products the shop doesn't stock were sold as its own.** Telma 80, Pan D, Dolo 250 syrup, Glycomet GP 2 and Becosules Z were billed as the shop's medicine.
+6. **Statements and questions became sales.** "मत देना", advice questions, chit-chat and "कल ... आएगी" were billed; "खत्म तो नहीं हुई ना" was recorded as a stock-out.
+7. **A person's account became the day summary.** "शर्मा जी का हिसाब" read out the whole shop's summary instead of Sharma ji's balance.
+8. **A late AI answer could act on a turn that had moved on.** If the AI answered after a tap or after the panel closed, it could leave a hidden yes/no question behind (code review).
+9. **The assistant stalled after an interruption.** When a new spoken reply cut off the previous one, the assistant stayed in "speaking" for up to 15 s.
+10. **Many everyday phrasings were missing.** Missed-sale, order, udhaar, payment, packet, capsule, regional (दुगो, बे) and expiry/batch phrasings (year first, "टीएन 4410").
+
+**Left as they are, on purpose:**
+- "डोलो एक पत्ता और दो गोली" (a strip plus loose tablets of the same medicine) bills only the strip.
+- "विक्स निकाल दो" can mean "hand me a Vicks", so it bills Vicks rather than removing it.
+- "दोनों के दो दो पत्ते डोलो और सिनारेस्ट" (two of each) gives the second medicine one strip.
+
+**In the browser** (production build, scripted speech stand-in, phone and desktop):
+- The look-alike bill, the day summary from the Home button through to the order list, a missed line falling back in under half a second, and "रुको".
+- Dark and light themes, Hindi and English, and the Help and More screens.
+- The microphone was never open while Dawadar spoke.
+
+**Docker:**
+- `docker compose up` works with no keys, and `/api` answers at once with no AI.
+- A plain `docker run` returns 503 in milliseconds.
+- `--profile brain` starts the relay (AI off without a key).
+
+**Railway:**
+- The relay is live on the founder's free account. `/health` reports `ai: false` until `LLM_API_KEY` is set.
+
+**Not verified:**
+- Real microphone accuracy on a phone.
+- The AI step against a real model (no key yet).
+- iOS Safari.
+
+## Round 1
+
 Date: 28 Nov 2026. Branch `feat/voice-pos`. Live build: https://dawadar.netlify.app (same commit as the repo).
 
 ## How it was tested

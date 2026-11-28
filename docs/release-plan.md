@@ -33,12 +33,15 @@ There is no server and no API key. That was deliberate for the demo:
 - Consent, a privacy policy and data deletion, in line with India's DPDP Act 2023. Customer names and phone numbers are personal data.
 
 **4. Voice that holds up at a busy counter**
+- The rules are tested against 290 blind red-team lines (99%) and a safety fuzz. Keep growing that corpus from real counter recordings.
+- The AI backup (open-source model via the relay) only rewrites lines the rules miss, and always asks for a yes. Measure it on real speech before relying on it.
 - Test the browser's recognition against Sarvam Saaras or Bhashini on real counter audio, and pick by accuracy and cost per minute.
 - The speech code is already isolated in `src/voice/speech.ts`.
 
 **5. Getting the shop's data in**
 - Import the medicine list and opening stock from a CSV or the distributor's catalogue, so the owner does not type 500 medicines.
 - Barcode scanning for stock in.
+- Photograph the distributor's invoice to fill in stock in (medicine, batch, expiry, MRP), read back and confirmed by voice. Not in the hackathon build: it needs a vision model and adds a dependency; voice stays the core.
 
 **6. Counter hardware and payments**
 - Bluetooth thermal printer receipts.

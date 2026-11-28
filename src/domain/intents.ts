@@ -83,7 +83,7 @@ const W = {
   stockQ: N(['कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'बचा', 'bacha', 'बचे', 'बची', 'how much', 'how many', 'left', 'है क्या', 'hai kya', 'milega', 'मिलेगा', 'in stock']),
   arrived: N(['आए', 'आये', 'aaye', 'aaya', 'आया', 'आई', 'aayi', 'received', 'came', 'arrived', 'मिले', 'mile', 'माल', 'स्टॉक में डालो', 'स्टॉक में डाल', 'स्टॉक में जोड़', 'stock me dalo', 'stock mein dalo', 'add to stock']),
   // Not an arrival: a phone call, or something that will come later.
-  notArrived: N(['मांगने', 'माँगने', 'mangne', 'मिला नहीं', 'mila nahi', 'फोन', 'phone', 'call', 'कॉल', 'आएगी', 'आएगा', 'आएंगे', 'aayega', 'aayegi', 'कल', 'kal', 'tomorrow', 'will']),
+  notArrived: N(['कम पड़', 'कम पड', 'kam pad', 'जाएगा', 'जाएगी', 'जाएंगे', 'jayega', 'jayegi', 'मांगने', 'माँगने', 'mangne', 'मिला नहीं', 'mila nahi', 'फोन', 'phone', 'call', 'कॉल', 'आएगी', 'आएगा', 'आएंगे', 'aayega', 'aayegi', 'कल', 'kal', 'tomorrow', 'will']),
   batch: N(['बैच', 'batch']),
   mrp: N(['mrp', 'एमआरपी', 'एम आर पी']),
   from: N(['से', 'se', 'from']),
@@ -423,7 +423,8 @@ function withMedicine(line: Line, match: MedMatch, supplierSaid = false): Intent
   if (line.has(W.missed) || line.tokens[0] === 'no') return each((m) => ({ type: 'demand', medicine: m, sure }));
   const q = quantities(line, match);
   // Advice questions, rules ("... मत देना"), chit-chat and the future name a medicine but are not a sale.
-  if (line.has(N(['मत', 'mat', "don't", 'dont'])) || (line.has(NOT_SALE) && q.every((x) => x.qty === null))) return { type: 'unclear', guesses: meds.map((x) => x.medicine) };
+  // "मत", the future and "running short" hold even with a quantity ("कल दस पत्ते आएंगे").
+  if (line.has(N(['मत', 'mat', "don't", 'dont'])) || line.has(W.notArrived) || (line.has(NOT_SALE) && q.every((x) => x.qty === null))) return { type: 'unclear', guesses: meds.map((x) => x.medicine) };
   // "zero patte": nothing to bill.
   if (q.some((x) => x.qty !== null && x.qty <= 0) || line.has(N(['माइनस', 'minus']))) return { type: 'unclear', guesses: meds.map((x) => x.medicine) };
   return { type: 'bill.add', items: q.map((x) => ({ medicine: x.medicine, qty: x.qty ?? 1, unit: x.unit ?? defaultUnit(x.medicine), sure })) };

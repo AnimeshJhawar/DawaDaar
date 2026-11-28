@@ -15,7 +15,7 @@ Record on a phone in Chrome (or a laptop in Chrome with the phone layout) at htt
 | 0:45 to 1:15 | Tap **बोलिए** | "क्रोसिन 650 एक पत्ता" | "नहीं है, मिस नोट किया। ... वो दे दूं?" |
 | | | "हाँ", then "हाँ" to "ऑर्डर में डालूं?" | The missed sale is recorded, the substitute is billed, Crocin goes into the order book. |
 | 1:15 to 1:30 | Tap **बोलिए** | "पचास पत्ते डोलो" | "डोलो 650, 50 पत्ते? सही है?" Say "नहीं". (The safety check for पांच vs पचास.) |
-| 1:30 to 1:55 | Tap **बोलिए** | Say it the messy way: "लक्ष्मी ट्रेडर्स को बोलना है एलेग्रा दस पत्ते भेजो" | The rules miss it, so the AI rewrites it: "समझा: ... सही है?" Say "हाँ": it goes into the order book. |
+| 1:30 to 1:55 | Tap **बोलिए** | Say it the messy way: "एलेग्रा वाला माल दस पत्ता कम पड़ जाएगा, बोल देना लक्ष्मी को" | The rules miss it, so the AI rewrites it: "समझा: ... सही है?" Say "हाँ": it goes into the order book. |
 | | | "आज बारिश होगी क्या" | "यह दुकान का काम नहीं लगता..." (it turns down what is not shop work) |
 | 1:55 to 2:30 | Home: tap **आज का हिसाब सुनिए** | | Reads the day: sales, medicines asked for but not in stock, what is expiring, udhaar due. Asks "ऑर्डर लिस्ट भेज दूँ?" Say "हाँ" and show the WhatsApp message. |
 | 2:30 to 2:45 | Switch to English, tap the moon/sun (More on a phone) | "two strips dolo" | Same flow in English; the logo name changes to Dawadar, the theme changes. |
