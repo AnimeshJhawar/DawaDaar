@@ -370,5 +370,13 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
   if (match.status === 'ambiguous') {
     return { type: 'ambiguous', candidates: match.candidates, then: withMedicine(line, one(match.candidates[0], 1, [...match.used])) };
   }
-  return withMedicine(line, match);
+  let intent = withMedicine(line, match);
+  if (match.status === 'many') {
+    // Ask about each look-alike group in turn; the first candidate is the placeholder the answer replaces.
+    for (let g = match.choices.length - 1; g >= 0; g--) {
+      const c = match.choices[g];
+      if (c) intent = { type: 'ambiguous', candidates: c, then: intent };
+    }
+  }
+  return intent;
 }

@@ -16,7 +16,11 @@ const S = {
   lowStock: ['कम स्टॉक', 'Low stock'], nearExpiry: ['जल्दी एक्सपायरी', 'Expiring soon'], openOrders: ['खुले ऑर्डर', 'Open orders'],
   requests: ['ग्राहक के सवाल', 'Customer requests'], newBill: ['नया बिल', 'New bill'], stockIn: ['माल आया', 'Stock in'],
   orderBook: ['ऑर्डर बुक', 'Order book'], recent: ['हाल की गतिविधि', 'Recent activity'], undo: ['वापस लें', 'Undo'], undone: ['वापस लिया', 'Undone'],
-  seeAll: ['सब देखें', 'See all'], nothingYet: ['अभी कुछ नहीं', 'Nothing yet'], loading: ['खुल रहा है...', 'Loading...'],
+  seeAll: ['सब देखें', 'See all'],
+  openBill: ['चालू बिल', 'Current bill'], emptyBill: ['बिल खाली है। बोलिए या नीचे से दवा चुनिए।', 'The bill is empty. Speak, or pick a medicine below.'],
+  total: ['कुल', 'Total'], cash: ['नकद', 'Cash'], upi: ['UPI', 'UPI'], cancelBill: ['बिल रद्द', 'Cancel bill'],
+  addMedicine: ['दवा जोड़ें', 'Add medicine'], searchMedicine: ['दवा खोजें', 'Search medicine'], inStock: ['स्टॉक', 'in stock'], outOfStock: ['स्टॉक खत्म', 'out of stock'],
+  todayBills: ['आज के बिल', "Today's bills"], remove: ['हटाएं', 'Remove'], more_: ['और', 'More'], less: ['कम', 'Less'], nothingYet: ['अभी कुछ नहीं', 'Nothing yet'], loading: ['खुल रहा है...', 'Loading...'],
 } satisfies Record<string, [string, string]>;
 
 export type Key = keyof typeof S;

@@ -77,7 +77,8 @@ export type MedMatch =
   | { status: 'none'; guesses: Medicine[] }
   | { status: 'one'; medicine: Medicine; score: number; at: number[]; used: Set<number> }
   | { status: 'ambiguous'; candidates: Medicine[]; at: number[]; used: Set<number> }
-  | { status: 'many'; medicines: Medicine[]; positions: number[][]; used: Set<number> };
+  /** choices[i] lists look-alikes when group i matched more than one medicine and no variant word told them apart. */
+  | { status: 'many'; medicines: Medicine[]; positions: number[][]; used: Set<number>; choices: (Medicine[] | null)[] };
 
 const isVariantToken = (v: string, t: string) => normalize(v) === t || (/[a-z]/.test(v) && toLatin(t) === v);
 
@@ -119,8 +120,12 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
     const used = new Set<number>();
     const medicines: Medicine[] = [];
     const positions: number[][] = [];
+    const choices: (Medicine[] | null)[] = [];
     for (const g of groups) {
-      const pick = g.items.find((s) => variantAt(s.m) >= 0) ?? g.items[0];
+      const withVariant = g.items.filter((s) => variantAt(s.m) >= 0);
+      const pick = withVariant.length === 1 ? withVariant[0] : g.items[0];
+      const alike = g.items.filter((s) => pick.score - s.score < TIE);
+      choices.push(withVariant.length !== 1 && alike.length > 1 ? alike.map((s) => s.m) : null);
       medicines.push(pick.m);
       const pos = [...pick.at];
       const v = variantAt(pick.m);
@@ -128,7 +133,7 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
       positions.push(pos);
       pos.forEach((i) => used.add(i));
     }
-    return { status: 'many', medicines, positions, used };
+    return { status: 'many', medicines, positions, used, choices };
   }
 
   const close = scored.filter((s) => s.score >= ACCEPT && top.score - s.score < TIE && overlaps(s.at, top.at));

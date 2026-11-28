@@ -42,5 +42,6 @@ export function say(text: string) {
 }
 /** Runs a tapped answer or action through the same conversation. */
 export function tap(intent: Intent) {
+  set({ heard: '' });
   applyReply(press(intent));
 }

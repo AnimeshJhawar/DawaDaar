@@ -153,3 +153,15 @@ describe('answers to a pending question', () => {
     expect(say('यूपीआई', { kind: 'payment' })).toMatchObject({ type: 'bill.pay', payment: 'upi' });
   });
 });
+
+describe('look-alikes inside a multi-item bill', () => {
+  const crocin650 = { ...med('crocin'), id: 'crocin650', name: 'Crocin 650', nameHi: 'क्रोसिन 650', variant: ['650'] };
+  it('asks which look-alike before billing', () => {
+    const r = interpret('दो पत्ते डोलो, एक क्रोसिन', { ...ctx(), meds: [...MEDS, crocin650] });
+    expect(r.type).toBe('ambiguous');
+    if (r.type === 'ambiguous') {
+      expect(r.candidates.map((m) => m.id).sort()).toEqual(['crocin', 'crocin650']);
+      expect(items(r.then)).toEqual([['dolo650', 2, 'strip'], [r.candidates[0].id, 1, 'strip']]);
+    }
+  });
+});

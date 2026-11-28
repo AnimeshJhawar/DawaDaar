@@ -4,6 +4,7 @@ import type { Screen } from '../domain/types';
 import { t, type Key } from '../i18n/strings';
 import { getState, init, setLang, useAppState } from '../store/store';
 import { startRequests } from '../voice/conversation';
+import Bill from './screens/Bill';
 import Home from './screens/Home';
 import { applyReply, getUI, say, setScreen, tap, useUI } from './ui';
 import VoiceBar from './VoiceBar';
@@ -18,7 +19,7 @@ const NAV: { screen: Screen; key: Key; icon: ComponentType<{ size?: number }>; m
   { screen: 'more', key: 'more', icon: Ellipsis, mobile: true },
 ];
 
-const SCREENS: Partial<Record<Screen, ComponentType>> = { home: Home };
+const SCREENS: Partial<Record<Screen, ComponentType>> = { home: Home, bill: Bill };
 
 function Soon() {
   return <p className="text-muted">...</p>;

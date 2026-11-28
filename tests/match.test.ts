@@ -60,3 +60,22 @@ describe('matchName', () => {
     expect(matchName('gupta ji', people)).toBeNull();
   });
 });
+
+describe('look-alikes inside a multi-medicine line', () => {
+  const crocin650 = { ...MEDS.find((m) => m.id === 'crocin')!, id: 'crocin650', name: 'Crocin 650', nameHi: 'क्रोसिन 650', variant: ['650'] };
+  const LIST = [...MEDS, crocin650];
+  it('flags the group that matched two look-alikes instead of picking one', () => {
+    const r = findMedicine(normalize('दो पत्ते डोलो एक क्रोसिन').split(' '), LIST);
+    expect(r.status).toBe('many');
+    if (r.status === 'many') {
+      expect(r.medicines[0].id).toBe('dolo650');
+      expect(r.choices[0]).toBeNull();
+      expect(r.choices[1]?.map((m) => m.id).sort()).toEqual(['crocin', 'crocin650']);
+    }
+  });
+  it('picks the look-alike whose variant word was said', () => {
+    const r = findMedicine(normalize('दो पत्ते डोलो एक क्रोसिन 650').split(' '), LIST);
+    expect(r.status).toBe('many');
+    if (r.status === 'many') { expect(r.medicines.map((m) => m.id)).toEqual(['dolo650', 'crocin650']); expect(r.choices[1]).toBeNull(); }
+  });
+});
