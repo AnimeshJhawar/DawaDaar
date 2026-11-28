@@ -49,3 +49,24 @@ describe('speakAsync when the browser never says it finished', () => {
     vi.useRealTimers();
   });
 });
+
+describe('speakAsync waits for long speech past its estimate', () => {
+  it('keeps waiting while the browser is still speaking, then resolves', async () => {
+    vi.useFakeTimers();
+    const synth = { speaking: true, pending: false, getVoices: () => [{ lang: 'hi-IN' }], cancel: () => {}, speak: () => {} };
+    const g = globalThis as Record<string, unknown>;
+    g.window = { speechSynthesis: synth };
+    g.SpeechSynthesisUtterance = class { constructor(public text: string) {} };
+    vi.resetModules();
+    const { speakAsync } = await import('../src/voice/speech');
+    let done = false;
+    void speakAsync('कुल रुपये एक हज़ार दो सौ पचास', 'hi').then(() => { done = true; });
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(done).toBe(false);
+    synth.speaking = false;
+    await vi.advanceTimersByTimeAsync(300);
+    expect(done).toBe(true);
+    delete g.window; delete g.SpeechSynthesisUtterance;
+    vi.useRealTimers();
+  });
+});

@@ -5,6 +5,7 @@ import { addRequest, useAppState } from '../../store/store';
 import { startRequests } from '../../voice/conversation';
 import { listen } from '../../voice/speech';
 import { applyReply } from '../ui';
+import { assistant } from '../voiceSession';
 
 const MAX_MS = 20_000;
 
@@ -23,6 +24,8 @@ export default function Customer() {
 
   async function start() {
     if (recording) return;
+    // One microphone: the customer's voice note takes it from the shop's assistant.
+    assistant.close();
     setRecording(true); setInterim(''); setSentNote(false);
     const chunks: Blob[] = [];
     let media: MediaRecorder | null = null;

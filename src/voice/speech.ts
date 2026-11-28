@@ -97,16 +97,27 @@ export function stopSpeaking() {
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 
-/** Speaks and resolves when done. Resolves at once with no voice, and always by a timeout, since some browsers never fire onend. */
+/** Held so Chrome cannot garbage-collect the utterance mid-sentence (it then never fires onend). */
+let current: SpeechSynthesisUtterance | null = null;
+
+/**
+ * Speaks and resolves when done. Resolves at once with no voice. If onend never fires, it waits past an
+ * estimate while the browser still reports speaking (numbers are spoken much longer than they are written),
+ * up to a hard ceiling, so the mic never opens over its own voice.
+ */
 export function speakAsync(text: string, lang: Lang): Promise<void> {
   const voice = voiceFor(lang);
   if (!voice || !text.trim()) return Promise.resolve();
   return new Promise((resolve) => {
     let settled = false;
-    const finish = () => { if (!settled) { settled = true; clearTimeout(timer); resolve(); } };
-    const timer = setTimeout(finish, Math.min(15000, 2000 + 90 * text.length));
+    let poll: ReturnType<typeof setInterval> | null = null;
+    const finish = () => { if (!settled) { settled = true; clearTimeout(timer); clearTimeout(ceiling); if (poll) clearInterval(poll); if (current) current.onend = null; current = null; resolve(); } };
+    const busy = () => window.speechSynthesis.speaking || window.speechSynthesis.pending;
+    const timer = setTimeout(() => { if (!busy()) return finish(); poll = setInterval(() => { if (!busy()) finish(); }, 250); }, Math.min(15000, 2000 + 90 * text.length));
+    const ceiling = setTimeout(finish, 60000);
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text.replace(/₹/g, lang === 'hi' ? 'रुपये ' : 'rupees '));
+    current = u;
     u.voice = voice;
     u.lang = voice.lang;
     u.rate = 0.95;
@@ -123,6 +134,7 @@ export function beep() {
     const Ctx = typeof window === 'undefined' ? undefined : (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
     if (!Ctx) return;
     audio ??= new Ctx();
+    if (audio.state === 'suspended') void audio.resume();
     const osc = audio.createOscillator();
     const gain = audio.createGain();
     osc.frequency.value = 880;

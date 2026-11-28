@@ -29,7 +29,7 @@ export type SessionDeps = {
 export const MAX_TURNS = 12;
 const CLOSE_AFTER_MS = 2500;
 
-const STOP = new Set(['रुको', 'रुकिए', 'बस', 'बस करो', 'बंद', 'बंद करो', 'कुछ नहीं', 'ruko', 'bas', 'bas karo', 'band', 'band karo', 'kuch nahi', 'stop', 'close', 'that s all', 'thats all', 'nothing', 'cancel'].map(normalize));
+const STOP = new Set(['रुको', 'रुकिए', 'बस', 'बस करो', 'बंद', 'बंद करो', 'कुछ नहीं', 'ruko', 'bas', 'bas karo', 'band', 'band karo', 'kuch nahi', 'stop', 'close', 'that s all', 'thats all', 'nothing'].map(normalize));
 
 /** A short line that only means "stop listening". */
 export function isStop(text: string): boolean {
@@ -48,6 +48,8 @@ export function createSession(d: SessionDeps) {
   let mic: { stop(): void } | null = null;
   let turns = 0;
   let silences = 0;
+  /** Set when the orb is tapped while Dawadar is talking: cut the speech short and listen. */
+  let listenNext = false;
   const L = (hi: string, en: string) => (d.lang() === 'hi' ? hi : en);
 
   const set = (s: SessionStatus) => { status = s; d.onStatus(s); };
@@ -73,8 +75,11 @@ export function createSession(d: SessionDeps) {
     await say(g, r.text);
     if (!alive(g)) return;
     if (mode === 'typing') { set('typing'); return; }
+    const more = d.expectsMore(r);
+    // Never leave a half-asked question behind: at the cap, close (which drops it) instead of finishing.
+    if (more && turns >= MAX_TURNS) return close();
     // The next listen runs on its own; the caller (a tap, a typed line) is done once its reply is spoken.
-    if (d.expectsMore(r) && turns < MAX_TURNS) { void listenLoop(g); return; }
+    if (more || listenNext) { listenNext = false; void listenLoop(g); return; }
     return finish(g, r);
   }
 
@@ -95,7 +100,7 @@ export function createSession(d: SessionDeps) {
     if (!alive(g)) return; // a tap, a typed line or close() took over this turn
     if (r.error === 'not-allowed' || r.error === 'service-not-allowed' || r.error === 'audio-capture') return toTyping(g, 'micDenied');
     if (r.error === 'network') return toTyping(g, 'noNet');
-    if (r.error === 'unsupported') return toTyping(g, 'noMic');
+    if (r.error === 'unsupported' || r.error === 'language-not-supported' || r.error === 'start-failed') return toTyping(g, 'noMic');
     const text = r.text.trim();
     if (!text) {
       silences++;
@@ -121,6 +126,7 @@ export function createSession(d: SessionDeps) {
     set('speaking');
     void (async () => {
       await say(g, d.greeting());
+      listenNext = false;
       if (!alive(g)) return;
       if (mode === 'typing') set('typing'); else await listenLoop(g);
     })();
@@ -165,13 +171,12 @@ export function createSession(d: SessionDeps) {
   function talk() {
     if (status === 'closed') return;
     if (status === 'listening') { mic?.stop(); return; }
-    if (status === 'speaking') { d.stopSpeaking(); return; }
+    if (status === 'speaking') { if (mode === 'voice') listenNext = true; d.stopSpeaking(); return; }
     if (!d.canListen()) return;
     gen++;
     const g = gen;
     mode = 'voice';
     silences = 0;
-    turns = 0;
     d.onNotice(null);
     void listenLoop(g);
   }

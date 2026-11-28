@@ -16,10 +16,23 @@ export default function Assistant() {
   const [showType, setShowType] = useState(false);
   const [hint, setHint] = useState(() => { try { return !localStorage.getItem(HINT_KEY); } catch { return true; } });
   const scroller = useRef<HTMLDivElement>(null);
+  const orb = useRef<HTMLButtonElement>(null);
+  const talkBtn = useRef<HTMLButtonElement>(null);
   const open = ui.status !== 'closed';
+  const wasOpen = useRef(false);
 
   useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight }); }, [ui.turns, ui.interim]);
   useEffect(() => { if (ui.status === 'typing') setShowType(true); if (ui.status === 'closed') setShowType(false); }, [ui.status]);
+  // Keyboard and screen-reader users: focus moves into the panel, Escape closes it, and focus returns to "Talk".
+  useEffect(() => {
+    if (open && !wasOpen.current) orb.current?.focus();
+    if (!open && wasOpen.current) talkBtn.current?.focus();
+    wasOpen.current = open;
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') assistant.close(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
 
   function start() {
     if (hint) { setHint(false); try { localStorage.setItem(HINT_KEY, '1'); } catch { /* private mode */ } }
@@ -35,8 +48,8 @@ export default function Assistant() {
   if (!open) {
     return (
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 flex flex-col items-center gap-2 lg:inset-x-auto lg:bottom-8 lg:right-8 lg:items-end">
-        {hint && <p className="pointer-events-auto max-w-[17rem] rounded-2xl bg-ink px-4 py-2 text-center text-sm font-semibold text-bg shadow-lg">{t('talkHint', lang)}</p>}
-        <button onClick={start} aria-label={t('talk', lang)} className="pointer-events-auto flex h-16 items-center gap-2 rounded-full bg-saffron pl-5 pr-6 text-lg font-bold text-saffron-ink shadow-xl ring-4 ring-saffron/30 active:scale-95">
+        {hint && <button onClick={start} className="pointer-events-auto max-w-[17rem] rounded-2xl bg-ink px-4 py-2 text-center text-sm font-semibold text-bg shadow-lg">{t('talkHint', lang)}</button>}
+        <button ref={talkBtn} onClick={start} aria-label={t('talk', lang)} className="pointer-events-auto flex h-16 items-center gap-2 rounded-full bg-saffron pl-5 pr-6 text-lg font-bold text-saffron-ink shadow-xl ring-4 ring-saffron/30 active:scale-95">
           <Mic size={28} /> {t('talk', lang)}
         </button>
       </div>
@@ -90,7 +103,7 @@ export default function Assistant() {
         <button onClick={() => { setShowType((v) => !v); if (!showType) assistant.typing(); }} aria-label={t('write', lang)} className="flex h-12 flex-col items-center justify-center text-xs text-muted">
           <Keyboard size={22} /> {t('write', lang)}
         </button>
-        <button onClick={() => assistant.talk()} aria-label={orbLabel} className={`relative grid h-20 w-20 place-items-center rounded-full shadow-lg transition ${listening ? 'bg-danger text-white' : 'bg-saffron text-saffron-ink'}`}>
+        <button ref={orb} onClick={() => assistant.talk()} aria-label={orbLabel} className={`relative grid h-20 w-20 place-items-center rounded-full shadow-lg transition ${listening ? 'bg-danger text-white' : 'bg-saffron text-saffron-ink'}`}>
           {listening && <span className="absolute inset-0 animate-ping rounded-full bg-danger/40" />}
           <Mic size={34} className="relative" />
         </button>

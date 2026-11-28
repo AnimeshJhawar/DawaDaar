@@ -33,22 +33,23 @@ export const openForm = (form: NonNullable<Reply['openForm']>) => set({ form, sc
 export const setTapList = (tapList: boolean) => set({ tapList });
 export const setStatus = (status: SessionStatus) => set({ status, ...(status === 'closed' ? { interim: '' } : {}) });
 export const setInterim = (interim: string) => set({ interim });
-export const resetTurns = () => set({ turns: [], interim: '' });
+export const resetTurns = () => set({ turns: [], interim: '', reply: null, notice: null });
 export const addTurn = (turn: Turn) => set({ turns: [...ui.turns.slice(-20), turn], ...(turn.who === 'me' ? { interim: '' } : {}) });
 
 /** Shows a reply on screen (navigation, forms, the tap list) without speaking it. */
 export function showReply(r: Reply) {
   set({ reply: r, ...(r.nav ? { screen: r.nav } : {}), ...(r.openForm ? { form: r.openForm } : {}), ...(r.tapList ? { tapList: true } : {}) });
 }
+/** The open voice assistant, when there is one: taps, typed lines and any other reply become its turns, so it never talks over itself or hears itself. */
+type Bridge = { isOpen(): boolean; input(run: () => Reply): void };
+let bridge: Bridge | null = null;
+
 /** Shows and speaks a reply. Share links wait for a tap (browsers block pop-ups otherwise). */
 export function applyReply(r: Reply) {
+  if (bridge?.isOpen()) { bridge.input(() => { showReply(r); return r; }); return; }
   showReply(r);
   speak(r.text, getState().lang);
 }
-
-/** The open voice assistant, when there is one: taps and typed lines then become its turns, so it never talks over itself. */
-type Bridge = { isOpen(): boolean; input(run: () => Reply): void };
-let bridge: Bridge | null = null;
 export function connectAssistant(b: Bridge) { bridge = b; }
 
 /** Runs one spoken or typed line. */
