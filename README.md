@@ -102,7 +102,7 @@ npm ci
 npm test
 ```
 
-213 tests (Vitest) over the domain, store and conversation: spoken-style lines in Devanagari, Latin and Hinglish, glued and hyphenated speech, look-alikes, number words, FEFO allocation, loose tablets, partial stock, undo (including refusing to undo a stock-in that has already been sold), the pending-question rules, and the voice session's turn-taking (never listening while speaking, silence, stop words, taps mid-turn, mic denied).
+243 tests (Vitest) over the domain, store and conversation: spoken-style lines in Devanagari, Latin and Hinglish, glued and hyphenated speech, look-alikes, number words, FEFO allocation, loose tablets, partial stock, undo (including refusing to undo a stock-in that has already been sold), the pending-question rules, and the voice session's turn-taking (never listening while speaking, silence, stop words, taps mid-turn, mic denied).
 
 ## Limits
 

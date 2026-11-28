@@ -114,3 +114,17 @@ describe('order list with nothing open', () => {
     expect(conv.getPending()).toBeNull();
   });
 });
+
+describe('an empty shop explains itself', () => {
+  it('says no medicines are added yet and opens the add-medicine form, instead of blaming the voice', () => {
+    store.startEmpty();
+    const r = conv.handle('दो पत्ते डोलो');
+    expect(r.text).toContain('कोई दवा नहीं');
+    expect(r.openForm?.kind).toBe('medicine');
+  });
+  it('after two misses in a stocked shop, it says the medicine may not be on the list', () => {
+    conv.handle('ब्लाब्ला');
+    const r = conv.handle('ब्लाब्ला');
+    expect(r.text).toContain('लिस्ट में');
+  });
+});

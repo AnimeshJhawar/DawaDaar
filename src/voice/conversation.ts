@@ -216,11 +216,15 @@ function route(i: Intent): Reply {
     }
     case 'many': queue = [...i.intents.slice(1), ...queue]; return route(i.intents[0]);
     case 'unclear': {
+      if (!store.getState().meds.length) {
+        return reply('दुकान में अभी कोई दवा नहीं जोड़ी गई है। पहले दवा जोड़िए, फिर बोलकर बिल बनाइए।', 'No medicines have been added to the shop yet. Add a medicine first, then bill by voice.',
+          { nav: 'stock', openForm: { kind: 'medicine', prefill: {} } });
+      }
       fails++;
       if (fails >= 2) {
         fails = 0;
         if (i.guesses.length) return reply('इनमें से कोई?', 'One of these?', { buttons: i.guesses.map((m) => ({ label: name(m), intent: { type: 'bill.add', items: [{ medicine: m, qty: 1, unit: m.unit === 'strip' ? 'strip' : 'piece', sure: true }] } as Intent })) });
-        return reply('समझ नहीं आया, नीचे से टैप करके चुनिए।', "I didn't get that. Please pick from the list below.", { tapList: true });
+        return reply('समझ नहीं आया। नीचे से टैप करके चुनिए; दवा लिस्ट में न हो तो स्टॉक में "नई दवा" से जोड़िए।', "I didn't get that. Pick from the list below; if the medicine is not on the list, add it under Stock, New medicine.", { tapList: true });
       }
       return reply('आवाज़ साफ़ नहीं आई, दोबारा बोलिए।', "I didn't catch that, please say it again.", { again: true });
     }
