@@ -1,0 +1,374 @@
+import { findMedicine, normalize, SURE, type MedMatch } from './match';
+import { readNumber } from './numbers';
+import type { Medicine, SaleUnit, Screen } from './types';
+
+export type Pending =
+  | { kind: 'yesno' }
+  | { kind: 'choose'; candidates: Medicine[] }
+  | { kind: 'qty'; medicine: Medicine }
+  | { kind: 'kind'; medicine: Medicine }
+  | { kind: 'reply' }
+  | { kind: 'name' }
+  | { kind: 'payment' };
+
+export interface ParseCtx {
+  pending: Pending | null;
+  meds: Medicine[];
+  customers: { id: string; name: string }[];
+  suppliers: { id: string; name: string }[];
+}
+
+export type Payment = 'cash' | 'upi' | 'udhaar';
+export type BillItem = { medicine: Medicine; qty: number; unit: SaleUnit; sure: boolean };
+
+export type Intent =
+  | { type: 'bill.add'; items: BillItem[] }
+  | { type: 'bill.remove'; medicine: Medicine }
+  | { type: 'bill.total' }
+  | { type: 'bill.pay'; payment: Payment; customerName: string | null }
+  | { type: 'bill.cancel' }
+  | { type: 'demand'; medicine: Medicine; sure: boolean }
+  | { type: 'stockout'; medicine: Medicine; sure: boolean }
+  | { type: 'stockin'; medicine: Medicine | null; spokenName: string | null; qty: number | null; unit: SaleUnit | null; supplierName: string | null; batchNo: string | null; expiry: string | null; mrp: number | null }
+  | { type: 'order.add'; medicine: Medicine; qty: number | null }
+  | { type: 'order.list' }
+  | { type: 'ask.stock'; medicine: Medicine }
+  | { type: 'ask.sales' }
+  | { type: 'ask.expiry' }
+  | { type: 'ask.substitute'; medicine: Medicine }
+  | { type: 'ask.udhaar'; customerName: string }
+  | { type: 'udhaar.give' | 'udhaar.pay'; customerName: string; amount: number }
+  | { type: 'nav'; screen: Screen }
+  | { type: 'ambiguous'; candidates: Medicine[]; then: Intent }
+  | { type: 'many'; intents: Intent[] }
+  | { type: 'ask.kind'; medicine: Medicine }
+  | { type: 'yes' }
+  | { type: 'no' }
+  | { type: 'chose'; medicine: Medicine }
+  | { type: 'qty'; qty: number; unit: SaleUnit }
+  | { type: 'reply'; inStock: boolean }
+  | { type: 'name'; name: string }
+  | { type: 'unclear'; guesses: Medicine[] };
+
+const N = (list: string[]) => list.map(normalize);
+const W = {
+  yes: N(['haan', 'han', 'haa', 'ha', 'हाँ', 'हां', 'हा', 'sahi', 'सही', 'theek', 'ठीक', 'yes', 'ok', 'okay', 'ओके', 'bilkul', 'बिल्कुल', 'kar do', 'कर दो', 'yeah', 'sure', 'correct', 'right', 'done', 'हो गया', 'ho gaya', 'bhej di', 'भेज दी', 'bhej diya', 'भेज दिया', 'sent']),
+  no: N(['nahi', 'nahin', 'nai', 'नहीं', 'नही', 'galat', 'गलत', 'no', 'mat', 'मत', 'rehne do', 'रहने दो', 'not', 'wrong', 'ना']),
+  cancel: N(['रद्द', 'radd', 'cancel', 'कैंसल', 'छोड़ो', 'chhodo', 'रहने दो', 'rehne do']),
+  send: N(['bhej', 'भेज', 'send']),
+  filler: N(['है', 'hai', 'जी', 'ji', 'please', 'भैया', 'bhaiya', 'bhai', 'भाई', 'तो', 'to', 'yaar', 'यार', 'sir', 'madam', 'is', 'it', 'that', 'वाला', 'वाली', 'wala', 'wali']),
+  unitStrip: N(['strip', 'strips', 'पत्ता', 'पत्ते', 'पत्ती', 'patta', 'patte', 'स्ट्रिप', 'स्ट्रिप्स', 'पत्तों']),
+  unitTablet: N(['गोली', 'गोलियां', 'गोलियाँ', 'goli', 'goliyan', 'tablet', 'tablets', 'tab', 'tabs', 'टेबलेट', 'टैबलेट']),
+  unitPiece: N(['bottle', 'bottles', 'बोतल', 'botal', 'shishi', 'शीशी', 'piece', 'pieces', 'पीस', 'tube', 'tubes', 'ट्यूब', 'डिब्बा', 'dibba', 'box']),
+  numFiller: N(['of', 'का', 'की', 'के', 'wali', 'वाली', 'wala', 'वाला']),
+  navTrigger: N(['दिखाओ', 'dikhao', 'खोलो', 'kholo', 'show', 'open', 'चलो', 'chalo', 'go']),
+  cashW: N(['नकद', 'naqad', 'nakad', 'कैश', 'cash', 'kesh']),
+  upiW: N(['upi', 'यूपीआई', 'यू पी आई', 'online', 'ऑनलाइन', 'gpay', 'google pay', 'phonepe', 'फोनपे', 'paytm', 'पेटीएम']),
+  account: N(['खाते', 'खाता', 'khate', 'khata', 'account', 'उधार', 'udhaar', 'udhar', 'credit']),
+  owe: N(['उधार', 'udhaar', 'udhar', 'owe', 'owes', 'credit', 'लिखो', 'likho', 'बकाया']),
+  paid: N(['दिए', 'दिये', 'diye', 'जमा', 'jama', 'paid', 'pays', 'pay', 'चुकाए', 'लौटाए', 'lautaye', 'gave', 'दे', 'दिया']),
+  howMuch: N(['कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'kitni', 'how much', 'how many', 'बाकी', 'baki', 'baaki', 'balance']),
+  total: N(['कुल', 'kul', 'total', 'टोटल', 'कितना हुआ', 'kitna hua']),
+  bill: N(['बिल', 'bill']),
+  sales: N(['सेल', 'sale', 'sales', 'बिक्री', 'bikri', 'कमाई', 'kamai', 'बिका', 'bika']),
+  expiry: N(['एक्सपायर', 'एक्सपायरी', 'expire', 'expiring', 'expiry', 'exp']),
+  question: N(['क्या', 'kya', 'what', 'which', 'कौन', 'kaun', 'होने', 'hone', 'soon', 'वाला', 'wala', 'वाली', 'wali']),
+  list: N(['लिस्ट', 'list', 'सूची', 'suchi']),
+  remove: N(['हटाओ', 'hatao', 'हटा', 'hata', 'remove', 'delete', 'निकालो', 'nikalo']),
+  subst: N(['कोई और', 'koi aur', 'substitute', 'alternative', 'दूसरी', 'doosri', 'dusri', 'बदले में', 'badle me', 'generic']),
+  stockQ: N(['कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'बचा', 'bacha', 'बचे', 'बची', 'how much', 'how many', 'left', 'है क्या', 'hai kya', 'milega', 'मिलेगा', 'in stock']),
+  arrived: N(['आए', 'आये', 'aaye', 'aaya', 'आया', 'आई', 'aayi', 'received', 'came', 'arrived', 'मिले', 'mile', 'माल']),
+  batch: N(['बैच', 'batch']),
+  mrp: N(['mrp', 'एमआरपी', 'एम आर पी']),
+  from: N(['से', 'se', 'from']),
+  out: N(['खत्म', 'khatam', 'khatm', 'खतम', 'finished', 'ran out', 'out of stock', 'khatam ho gaya']),
+  missed: N(['नहीं है', 'nahi hai', 'नहीं था', 'nahi tha', 'not available', 'unavailable', 'नहीं मिला', 'nahi mila', 'मांगा', 'maanga', 'manga', 'asked', 'नहीं', 'nahi', 'nahin', 'मिस', 'miss', 'missed']),
+  orderW: N(['order', 'ऑर्डर', 'reorder']),
+  orderPrefix: N(['मंगवा', 'मंगा', 'mangwa', 'mangva', 'mangaa', 'लाना', 'lana']),
+  sell: N(['बेचना', 'बेचो', 'sell', 'बिल']),
+  first: N(['pehla', 'pehli', 'pehle', 'पहला', 'पहली', 'पहले', 'first', '1']),
+  second: N(['dusra', 'doosra', 'dusri', 'दूसरा', 'दूसरी', 'second', '2']),
+  nameEnd: N(['का', 'की', 'के', 'ने', 'ka', 'ki', 'ke', 'ne']),
+  enNameEnd: N(['owes', 'owe', 'paid', 'pays', 'gave', 'has']),
+};
+const SCREENS: [Screen, string[]][] = [
+  ['home', N(['होम', 'home'])], ['bill', N(['बिल', 'bill', 'billing'])], ['stock', N(['स्टॉक', 'stock', 'inventory', 'माल'])],
+  ['orders', N(['ऑर्डर', 'order', 'orders'])], ['udhaar', N(['उधार', 'udhaar', 'udhar', 'खाता', 'khata', 'credit'])],
+  ['insights', N(['रिपोर्ट', 'report', 'insights', 'trends'])], ['more', N(['more', 'सेटिंग', 'settings'])],
+];
+const MONTHS: Record<string, number> = {};
+[['जनवरी', 'jan', 'january'], ['फरवरी', 'feb', 'february'], ['मार्च', 'mar', 'march'], ['अप्रैल', 'apr', 'april'], ['मई', 'may'], ['जून', 'jun', 'june'],
+  ['जुलाई', 'jul', 'july'], ['अगस्त', 'aug', 'august'], ['सितंबर', 'सितम्बर', 'sep', 'sept', 'september'], ['अक्टूबर', 'अक्तूबर', 'oct', 'october'],
+  ['नवंबर', 'नवम्बर', 'nov', 'november'], ['दिसंबर', 'दिसम्बर', 'dec', 'december']].forEach((names, i) => names.forEach((n) => { MONTHS[normalize(n)] = i + 1; }));
+
+class Line {
+  readonly tokens: string[];
+  private readonly text: string;
+  constructor(raw: string) {
+    this.tokens = normalize(raw).split(' ').filter(Boolean);
+    this.text = ` ${this.tokens.join(' ')} `;
+  }
+  has(list: string[]) { return list.some((w) => this.text.includes(` ${w} `)); }
+  hasPrefix(list: string[]) { return this.tokens.some((t) => list.some((p) => t.startsWith(p))); }
+  indexOf(list: string[], from = 0) { return this.tokens.findIndex((t, i) => i >= from && list.includes(t)); }
+  get size() { return this.tokens.length; }
+}
+
+const unitOf = (t: string | undefined): SaleUnit | null => {
+  if (!t) return null;
+  if (W.unitStrip.includes(t)) return 'strip';
+  if (W.unitTablet.includes(t)) return 'tablet';
+  if (W.unitPiece.includes(t)) return 'piece';
+  return null;
+};
+const defaultUnit = (m: Medicine): SaleUnit => (m.unit === 'strip' ? 'strip' : 'piece');
+const one = (m: Medicine, score = 1, at: number[] = []): MedMatch => ({ status: 'one', medicine: m, score, at, used: new Set(at) });
+
+/** First number in the line (outside skipped positions), with the unit word after it if any. */
+function firstNumber(line: Line, skip: Set<number> = new Set()): { value: number; unit: SaleUnit | null; at: number; end: number } | null {
+  for (let i = 0; i < line.size; i++) {
+    if (skip.has(i)) continue;
+    const r = readNumber(line.tokens, i);
+    if (r) {
+      const unit = unitOf(line.tokens[i + r.len]);
+      return { value: r.value, unit, at: i, end: i + r.len + (unit ? 1 : 0) };
+    }
+  }
+  return null;
+}
+
+function namesAndPositions(m: MedMatch): { medicine: Medicine; pos: number[] }[] {
+  if (m.status === 'one') return [{ medicine: m.medicine, pos: [...m.used] }];
+  if (m.status === 'many') return m.medicines.map((medicine, i) => ({ medicine, pos: m.positions[i] }));
+  return [];
+}
+
+/** Quantity for each named medicine: a number directly before its name (or before a unit before it), or right after it with a unit. */
+function quantities(line: Line, m: MedMatch): { medicine: Medicine; qty: number | null; unit: SaleUnit | null }[] {
+  const named = namesAndPositions(m).map((x) => ({ ...x, start: Math.min(...x.pos), end: Math.max(...x.pos), qty: null as number | null, unit: null as SaleUnit | null }));
+  const used = m.status === 'none' ? new Set<number>() : m.used;
+  for (let i = 0; i < line.size; i++) {
+    if (used.has(i)) continue;
+    const r = readNumber(line.tokens, i);
+    if (!r) continue;
+    let j = i + r.len;
+    const unit = unitOf(line.tokens[j]);
+    if (unit) j++;
+    let k = j;
+    while (k < line.size && W.numFiller.includes(line.tokens[k])) k++;
+    const after = named.find((n) => n.start === k && n.qty === null);
+    const before = unit ? [...named].reverse().find((n) => n.end < i && n.qty === null) : undefined;
+    const target = after ?? before;
+    if (target) { target.qty = r.value; target.unit = unit; i = j - 1; }
+  }
+  return named.map(({ medicine, qty, unit }) => ({ medicine, qty, unit }));
+}
+
+function personBefore(line: Line, ends: string[]): string | null {
+  const i = line.indexOf(ends);
+  return i > 0 ? line.tokens.slice(0, i).join(' ') : null;
+}
+
+function customerName(line: Line): string | null {
+  const t = line.tokens;
+  const does = t.indexOf('does');
+  const owe = line.indexOf(N(['owe', 'owes']));
+  if (does >= 0 && owe > does + 1) return t.slice(does + 1, owe).join(' ');
+  const on = t.indexOf('on');
+  const acc = t.indexOf('account');
+  if (on >= 0 && acc > on + 1) return t.slice(on + 1, acc).filter((x) => x !== 's').join(' ');
+  const hi = personBefore(line, W.nameEnd);
+  if (hi) return hi;
+  const en = personBefore(line, W.enNameEnd);
+  if (en) return en;
+  const u = line.indexOf(N(['udhaar', 'udhar', 'उधार']));
+  if (u >= 0 && u < t.length - 1) return t.slice(u + 1).join(' ');
+  return null;
+}
+
+function parseExpiry(tokens: string[]): string | null {
+  let month: number | null = null;
+  let year: number | null = null;
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (month === null && MONTHS[t]) { month = MONTHS[t]; continue; }
+    const r = readNumber(tokens, i);
+    if (!r) continue;
+    if (month === null && r.value >= 1 && r.value <= 12 && r.len === 1) { month = r.value; continue; }
+    year = r.value;
+    break;
+  }
+  if (month === null || year === null) return null;
+  if (year < 100) year += 2000;
+  return `${year}-${String(month).padStart(2, '0')}`;
+}
+
+function stockIn(line: Line, meds: Medicine[]): Intent {
+  const t = line.tokens;
+  const markers = [line.indexOf(W.batch), line.indexOf(W.expiry), line.indexOf(W.mrp)].filter((i) => i >= 0).sort((a, b) => a - b);
+  const segEnd = (start: number) => markers.find((x) => x > start) ?? t.length;
+  const mask = new Set<number>();
+  const segment = (list: string[]) => {
+    const i = line.indexOf(list);
+    if (i < 0) return null;
+    const end = segEnd(i);
+    for (let k = i; k < end; k++) mask.add(k);
+    return t.slice(i + 1, end);
+  };
+  const batchTokens = segment(W.batch);
+  const expiryTokens = segment(W.expiry);
+  const mrpTokens = segment(W.mrp);
+  let supplierName: string | null = null;
+  const fromEn = t.indexOf('from');
+  const fromHi = line.indexOf(N(['से', 'se']));
+  if (fromEn >= 0) {
+    const stops = new Set([...markers, ...t.map((x, i) => (W.arrived.includes(x) ? i : -1)).filter((i) => i > fromEn)]);
+    let end = fromEn + 1;
+    while (end < t.length && !stops.has(end)) end++;
+    supplierName = t.slice(fromEn + 1, end).join(' ') || null;
+    for (let k = fromEn; k < end; k++) mask.add(k);
+  } else if (fromHi > 0) {
+    supplierName = t.slice(0, fromHi).join(' ');
+    for (let k = 0; k <= fromHi; k++) mask.add(k);
+  }
+  const visible = t.map((x, i) => (mask.has(i) ? '·' : x));
+  const match = findMedicine(visible, meds);
+  const medicine = match.status === 'one' ? match.medicine : null;
+  const skip = new Set([...mask, ...(match.status === 'one' ? match.used : [])]);
+  const qty = firstNumber(line, skip);
+  const nameWords = visible.filter((x, i) => x !== '·' && !(qty && i >= qty.at && i < qty.end) && !W.arrived.includes(x) && !W.numFiller.includes(x) && !W.filler.includes(x) && !unitOf(x) && !readNumber([x], 0));
+  return {
+    type: 'stockin',
+    medicine,
+    spokenName: medicine ? null : nameWords.join(' ') || null,
+    qty: qty?.value ?? null,
+    unit: qty?.unit ?? null,
+    supplierName,
+    batchNo: batchTokens && batchTokens.length ? batchTokens.join('').toUpperCase() : null,
+    expiry: expiryTokens ? parseExpiry(expiryTokens) : null,
+    mrp: mrpTokens ? readNumber(mrpTokens, 0)?.value ?? null : null,
+  };
+}
+
+function yesNo(line: Line, ctx: ParseCtx): Intent | null {
+  if (line.size > 5) return null;
+  if (findMedicine(line.tokens, ctx.meds).status !== 'none') return null;
+  if (line.has(W.no)) return { type: 'no' };
+  if (line.has(W.yes) || line.has(W.send)) return { type: 'yes' };
+  return null;
+}
+
+function payment(line: Line): Intent | null {
+  if (line.has(W.cashW)) return { type: 'bill.pay', payment: 'cash', customerName: null };
+  if (line.has(W.upiW)) return { type: 'bill.pay', payment: 'upi', customerName: null };
+  if (line.has(W.account)) return { type: 'bill.pay', payment: 'udhaar', customerName: customerName(line) };
+  return null;
+}
+
+function answer(line: Line, p: Pending, ctx: ParseCtx): Intent {
+  const unclear: Intent = { type: 'unclear', guesses: [] };
+  if (p.kind !== 'yesno' && line.has(W.cancel)) return { type: 'no' };
+  switch (p.kind) {
+    case 'yesno':
+      return yesNo(line, ctx) ?? unclear;
+    case 'choose': {
+      const byVariant = p.candidates.filter((m) => m.variant.some((v) => line.tokens.includes(normalize(v))));
+      if (byVariant.length === 1) return { type: 'chose', medicine: byVariant[0] };
+      if (line.has(W.first)) return { type: 'chose', medicine: p.candidates[0] };
+      if (line.has(W.second) && p.candidates[1]) return { type: 'chose', medicine: p.candidates[1] };
+      const r = findMedicine(line.tokens, p.candidates);
+      return r.status === 'one' ? { type: 'chose', medicine: r.medicine } : unclear;
+    }
+    case 'qty': {
+      const n = firstNumber(line);
+      return n ? { type: 'qty', qty: n.value, unit: n.unit ?? defaultUnit(p.medicine) } : unclear;
+    }
+    case 'kind': {
+      const m = p.medicine;
+      if (line.has(W.out)) return { type: 'stockout', medicine: m, sure: true };
+      if (line.hasPrefix(W.orderPrefix) || line.has(W.orderW)) return { type: 'order.add', medicine: m, qty: firstNumber(line)?.value ?? null };
+      if (line.has(W.missed)) return { type: 'demand', medicine: m, sure: true };
+      if (line.has(W.sell)) return { type: 'bill.add', items: [{ medicine: m, qty: 1, unit: defaultUnit(m), sure: true }] };
+      return unclear;
+    }
+    case 'reply':
+      if (line.has(W.no) || line.has(N(['not available', 'unavailable']))) return { type: 'reply', inStock: false };
+      if (line.has(W.yes) || line.has(N(['है', 'hai', 'available', 'मिलेगा', 'milega']))) return { type: 'reply', inStock: true };
+      return unclear;
+    case 'name': {
+      const name = line.tokens.length ? normalize(line.tokens.join(' ')) : '';
+      return name ? { type: 'name', name } : unclear;
+    }
+    case 'payment':
+      return payment(line) ?? unclear;
+  }
+}
+
+/** Builds the intent for a line once the medicine match is known. */
+function withMedicine(line: Line, match: MedMatch): Intent {
+  const meds = namesAndPositions(match);
+  const sure = match.status === 'one' ? match.score >= SURE : true;
+  const each = (make: (m: Medicine) => Intent): Intent => (meds.length > 1 ? { type: 'many', intents: meds.map((x) => make(x.medicine)) } : make(meds[0].medicine));
+  const out = line.has(W.out);
+  const order = line.hasPrefix(W.orderPrefix) || line.has(W.orderW);
+
+  if (line.has(W.remove)) return each((m) => ({ type: 'bill.remove', medicine: m }));
+  if (line.has(W.subst)) return each((m) => ({ type: 'ask.substitute', medicine: m }));
+  if (out && order) {
+    const q = quantities(line, match);
+    return { type: 'many', intents: meds.flatMap((x, i) => [{ type: 'stockout', medicine: x.medicine, sure } as Intent, { type: 'order.add', medicine: x.medicine, qty: q[i].qty } as Intent]) };
+  }
+  if (order) {
+    const q = quantities(line, match);
+    return meds.length > 1 ? { type: 'many', intents: q.map((x) => ({ type: 'order.add', medicine: x.medicine, qty: x.qty })) } : { type: 'order.add', medicine: meds[0].medicine, qty: q[0].qty ?? firstNumber(line, match.status === 'none' ? new Set() : match.used)?.value ?? null };
+  }
+  if (out) return each((m) => ({ type: 'stockout', medicine: m, sure }));
+  if (line.has(W.stockQ)) return each((m) => ({ type: 'ask.stock', medicine: m }));
+  if (line.has(W.missed) || line.tokens[0] === 'no') return each((m) => ({ type: 'demand', medicine: m, sure }));
+  const q = quantities(line, match);
+  return { type: 'bill.add', items: q.map((x) => ({ medicine: x.medicine, qty: x.qty ?? 1, unit: x.unit ?? defaultUnit(x.medicine), sure })) };
+}
+
+export function interpret(text: string, ctx: ParseCtx): Intent {
+  const line = new Line(text);
+  if (!line.size) return { type: 'unclear', guesses: [] };
+  if (ctx.pending) return answer(line, ctx.pending, ctx);
+
+  // Navigation and whole-shop commands.
+  if (line.has(N(['नया बिल', 'naya bill', 'new bill']))) return { type: 'nav', screen: 'bill' };
+  if (line.has(W.bill) && line.has(W.cancel)) return { type: 'bill.cancel' };
+  if (line.has(W.navTrigger)) {
+    const screen = SCREENS.find(([, words]) => line.has(words));
+    if (screen) return { type: 'nav', screen: screen[0] };
+  }
+  const match = findMedicine(line.tokens, ctx.meds);
+  if (match.status === 'none') {
+    if (line.has(W.list) || line.has(W.send)) return { type: 'order.list' };
+    if (line.has(W.total)) return { type: 'bill.total' };
+    if (line.has(W.sales)) return { type: 'ask.sales' };
+    if (line.has(W.expiry) && line.has(W.question)) return { type: 'ask.expiry' };
+    // Money owed or paid by a person.
+    const amount = firstNumber(line);
+    if (amount && line.has(W.paid)) {
+      const name = customerName(line);
+      if (name) return { type: 'udhaar.pay', customerName: name, amount: amount.value };
+    }
+    if (amount && line.has(W.owe)) {
+      const name = customerName(line);
+      if (name) return { type: 'udhaar.give', customerName: name, amount: amount.value };
+    }
+    if (!amount && line.has(W.howMuch) && (line.has(W.owe) || line.has(W.howMuch))) {
+      const name = customerName(line);
+      if (name) return { type: 'ask.udhaar', customerName: name };
+    }
+    const pay = payment(line);
+    if (pay) return pay;
+    if (line.has(W.arrived) || line.has(W.batch)) return stockIn(line, ctx.meds);
+    return { type: 'unclear', guesses: match.guesses };
+  }
+  if (line.has(W.arrived) || line.has(W.batch) || (line.has(W.expiry) && firstNumber(line, match.used))) return stockIn(line, ctx.meds);
+  if (match.status === 'ambiguous') {
+    return { type: 'ambiguous', candidates: match.candidates, then: withMedicine(line, one(match.candidates[0], 1, [...match.used])) };
+  }
+  return withMedicine(line, match);
+}

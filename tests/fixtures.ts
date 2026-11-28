@@ -12,6 +12,6 @@ export const MEDS: Medicine[] = [
   m('telma40', 'Telma 40', 'टेल्मा 40', 'telmisartan', ['telma', 'टेल्मा'], ['40']),
   m('pantocid', 'Pantocid 40', 'पैंटोसिड 40', 'pantoprazole', ['pantocid', 'पैंटोसिड'], ['40']),
   m('combiflam', 'Combiflam', 'कॉम्बिफ्लेम', 'ibuprofen paracetamol', ['combiflam', 'कॉम्बिफ्लेम'], [], 20),
-  m('benadryl', 'Benadryl Syrup', 'बेनाड्रिल सिरप', 'diphenhydramine', ['benadryl', 'बेनाड्रिल'], [], 1, 120),
+  { ...m('benadryl', 'Benadryl Syrup', 'बेनाड्रिल सिरप', 'diphenhydramine', ['benadryl', 'बेनाड्रिल'], [], 1, 120), unit: 'bottle' },
 ];
 export const med = (id: string) => MEDS.find((x) => x.id === id)!;
