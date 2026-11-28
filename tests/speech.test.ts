@@ -70,3 +70,26 @@ describe('speakAsync waits for long speech past its estimate', () => {
     vi.useRealTimers();
   });
 });
+
+describe('speakAsync when a new reply interrupts the last one', () => {
+  it('the interrupted line finishing late does not unhook the new line', async () => {
+    vi.useFakeTimers();
+    const spoken: { onend: (() => void) | null; onerror: (() => void) | null }[] = [];
+    const g = globalThis as Record<string, unknown>;
+    g.window = { speechSynthesis: { speaking: false, pending: false, getVoices: () => [{ lang: 'hi-IN' }], cancel: () => {}, speak: (u: never) => spoken.push(u) } };
+    g.SpeechSynthesisUtterance = class { onend = null; onerror = null; constructor(public text: string) {} };
+    vi.resetModules();
+    const { speakAsync } = await import('../src/voice/speech');
+    let second = false;
+    void speakAsync('जी, बोलिए।', 'hi');
+    void speakAsync('आज रुपये तीन हज़ार की सेल, बारह बिल। ऑर्डर लिस्ट भेज दूँ?', 'hi').then(() => { second = true; });
+    // Chrome reports the cancelled first line a moment later, after the second has started.
+    spoken[0].onerror?.();
+    await vi.advanceTimersByTimeAsync(10);
+    spoken[1].onend?.();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(second).toBe(true);
+    delete g.window; delete g.SpeechSynthesisUtterance;
+    vi.useRealTimers();
+  });
+});

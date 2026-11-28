@@ -111,12 +111,14 @@ export function speakAsync(text: string, lang: Lang): Promise<void> {
   return new Promise((resolve) => {
     let settled = false;
     let poll: ReturnType<typeof setInterval> | null = null;
-    const finish = () => { if (!settled) { settled = true; clearTimeout(timer); clearTimeout(ceiling); if (poll) clearInterval(poll); if (current) current.onend = null; current = null; resolve(); } };
+    let u: SpeechSynthesisUtterance | null = null;
+    // Clears only this line's own handler: an interrupted line that reports its end late must not unhook the next one.
+    const finish = () => { if (!settled) { settled = true; clearTimeout(timer); clearTimeout(ceiling); if (poll) clearInterval(poll); if (u) u.onend = null; if (current === u) current = null; resolve(); } };
     const busy = () => window.speechSynthesis.speaking || window.speechSynthesis.pending;
     const timer = setTimeout(() => { if (!busy()) return finish(); poll = setInterval(() => { if (!busy()) finish(); }, 250); }, Math.min(15000, 2000 + 90 * text.length));
     const ceiling = setTimeout(finish, 60000);
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/₹/g, lang === 'hi' ? 'रुपये ' : 'rupees '));
+    u = new SpeechSynthesisUtterance(text.replace(/₹/g, lang === 'hi' ? 'रुपये ' : 'rupees '));
     current = u;
     u.voice = voice;
     u.lang = voice.lang;
