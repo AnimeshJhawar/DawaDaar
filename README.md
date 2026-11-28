@@ -8,7 +8,7 @@ Built for the India Runs on Voice hackathon (Scaler x Wispr Flow), Healthcare ac
 
 ## Try it live
 
-**https://animeshjhawar.github.io/dawadar/** (open in Google Chrome and allow the microphone).
+**https://dawadar.netlify.app** (open in Google Chrome and allow the microphone).
 
 ## Run it locally
 
