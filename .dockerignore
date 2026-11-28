@@ -1,4 +1,4 @@
 .git
+.superpowers
 node_modules
-test.js
-README.md
+dist
