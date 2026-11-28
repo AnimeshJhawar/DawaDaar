@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { loadState, saveState } from '../data/db';
 import { demoState, emptyState } from '../data/seed';
-import { allocateFEFO, lineAmount, stockOf } from '../domain/inventory';
+import { allocateFEFO, expiryProblem, lineAmount, stockOf } from '../domain/inventory';
 import { findMedicine, normalize } from '../domain/match';
 import { medicineWords } from '../domain/words';
 import type { Activity, AppState, Batch, Bill, Customer, Demand, Lang, LedgerEntry, Medicine, OrderLine, RefillRequest, SaleUnit, Supplier, UndoOp } from '../domain/types';
@@ -182,6 +182,7 @@ export function recordStockout(medId: string, zeroStock: boolean) {
 }
 
 export function stockIn(input: { medicineId: string; qtyBase: number; batchNo: string | null; expiry: string; mrp: number; supplierId: string | null }): Batch {
+  if (expiryProblem(input.expiry) === 'expired') throw new Error('Stock that has already expired cannot be added.');
   return update((s) => {
     const m = medOf(s, input.medicineId);
     const batch: Batch = { id: id(), medicineId: m.id, batchNo: input.batchNo, expiry: input.expiry, qty: input.qtyBase, mrp: input.mrp, supplierId: input.supplierId, receivedAt: now() };

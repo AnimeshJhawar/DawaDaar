@@ -5,6 +5,13 @@ const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).pad
 /** A batch is unsellable once its expiry month is before the current month. */
 export const isExpired = (b: Batch, today: Date = new Date()) => b.expiry < monthKey(today);
 
+/** For stock arriving: 'expired' when the expiry month is this month or earlier, 'soon' when under 3 months away. */
+export function expiryProblem(expiry: string, today: Date = new Date()): 'expired' | 'soon' | null {
+  if (expiry <= monthKey(today)) return 'expired';
+  const soon = new Date(today.getFullYear(), today.getMonth() + 3, 1);
+  return expiry < monthKey(soon) ? 'soon' : null;
+}
+
 export function toBase(med: Medicine, qty: number, unit: SaleUnit): number {
   return unit === 'strip' ? qty * med.packSize : qty;
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { stockOf, toBase } from '../../domain/inventory';
+import { expiryProblem, stockOf, toBase } from '../../domain/inventory';
 import type { SaleUnit } from '../../domain/types';
 import { t } from '../../i18n/strings';
 import { addSupplier, getState, stockIn, useAppState } from '../../store/store';
@@ -32,7 +32,7 @@ export default function StockInForm({ prefill }: { prefill: Record<string, strin
   }
   function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!med || qty <= 0 || mrp <= 0 || !/^\d{4}-\d{2}$/.test(expiry)) return;
+    if (!med || qty <= 0 || mrp <= 0 || !/^\d{4}-\d{2}$/.test(expiry) || expiryProblem(expiry) === 'expired') return;
     let sup = supplierId || null;
     if (supplierId === '__new' && newSupplier.trim()) sup = addSupplier(newSupplier.trim()).id;
     if (supplierId === '__new' && !newSupplier.trim()) sup = null;
@@ -60,7 +60,11 @@ export default function StockInForm({ prefill }: { prefill: Record<string, strin
           </Field>
         </div>
         <Field label={t('batch', lang)}><input value={batchNo} onChange={(e) => setBatchNo(e.target.value)} className={inputCls} placeholder="AB12" /></Field>
-        <Field label={t('expiry', lang)}><input type="month" required value={expiry} onChange={(e) => setExpiry(e.target.value)} className={inputCls} /></Field>
+        <Field label={t('expiry', lang)}>
+          <input type="month" required value={expiry} onChange={(e) => setExpiry(e.target.value)} className={inputCls} />
+          {expiryProblem(expiry) === 'expired' && <span role="alert" className="mt-1 block text-sm font-semibold text-danger">{lang === 'hi' ? 'यह माल एक्सपायर हो चुका है, इसे स्टॉक में नहीं जोड़ सकते।' : 'This stock has expired and cannot be added.'}</span>}
+          {expiryProblem(expiry) === 'soon' && <span className="mt-1 block text-sm font-semibold text-saffron">{lang === 'hi' ? 'ध्यान दें: एक्सपायरी में 3 महीने से कम बचे हैं।' : 'Note: less than 3 months to expiry.'}</span>}
+        </Field>
         <Field label={`${t('mrp', lang)} (₹)`}><input type="number" min={0} step="0.01" value={mrp || ''} onChange={(e) => setMrp(Number(e.target.value))} className={inputCls} /></Field>
         <Field label={t('supplier', lang)}>
           <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className={inputCls}>
@@ -72,7 +76,7 @@ export default function StockInForm({ prefill }: { prefill: Record<string, strin
         {supplierId === '__new' && <Field label={t('supplier', lang)}><input value={newSupplier} onChange={(e) => setNewSupplier(e.target.value)} className={inputCls} /></Field>}
       </div>
       <div className="flex gap-2">
-        <button className="flex-1 rounded-xl bg-green py-3 font-semibold text-green-ink">{t('save', lang)}</button>
+        <button disabled={expiryProblem(expiry) === 'expired' || qty <= 0 || mrp <= 0} className="flex-1 rounded-xl bg-green py-3 font-semibold text-green-ink disabled:opacity-50">{t('save', lang)}</button>
         <button type="button" onClick={closeForm} className="rounded-xl border border-line px-4">{t('cancel', lang)}</button>
       </div>
     </form>
