@@ -1,14 +1,16 @@
-import { CircleHelp, Store, Users } from 'lucide-react';
+import { CircleHelp, Moon, Store, Sun, Users } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '../../i18n/strings';
 import { resetDemo, setLang, startEmpty, undo, useAppState } from '../../store/store';
 import { cancelPending } from '../../voice/conversation';
 import { startOfDay, undoReasonReply } from '../format';
 import { applyReply, closeForm, setScreen } from '../ui';
+import { toggleTheme, useTheme } from '../theme';
 
 export default function More() {
   const s = useAppState((x) => x);
   const lang = s.lang;
+  const theme = useTheme();
   const [confirming, setConfirming] = useState<'reset' | 'empty' | null>(null);
   const today = s.activity.filter((a) => a.at >= startOfDay()).reverse();
 
@@ -56,6 +58,13 @@ export default function More() {
         <div className="flex gap-2">
           <button onClick={() => setLang('hi')} aria-pressed={lang === 'hi'} className={`flex-1 rounded-xl border-2 border-green py-2 font-semibold ${lang === 'hi' ? 'bg-green text-green-ink' : 'text-green'}`}>हिंदी</button>
           <button onClick={() => setLang('en')} aria-pressed={lang === 'en'} className={`flex-1 rounded-xl border-2 border-green py-2 font-semibold ${lang === 'en' ? 'bg-green text-green-ink' : 'text-green'}`}>English</button>
+        </div>
+        <div className="flex gap-2">
+          {(['light', 'dark'] as const).map((th) => (
+            <button key={th} onClick={() => { if (theme !== th) toggleTheme(); }} aria-pressed={theme === th} className={`flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-green py-2 font-semibold ${theme === th ? 'bg-green text-green-ink' : 'text-green'}`}>
+              {th === 'light' ? <Sun size={18} /> : <Moon size={18} />}{th === 'light' ? (lang === 'hi' ? 'लाइट' : 'Light') : (lang === 'hi' ? 'डार्क' : 'Dark')}
+            </button>
+          ))}
         </div>
         {confirming ? (
           <div className="space-y-2 rounded-xl bg-saffron/15 p-3">

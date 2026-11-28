@@ -95,7 +95,11 @@ export function demoState(today: Date = new Date()): AppState {
   for (let day = 6; day >= 0; day--) {
     const count = 7 + Math.floor(r() * 7);
     for (let b = 0; b < count; b++) {
-      const at = new Date(today.getFullYear(), today.getMonth(), today.getDate() - day, 9 + Math.floor(r() * 12), Math.floor(r() * 60)).getTime();
+      // Today's bills fall between midnight and now, so a visitor at any hour has a day to look at.
+      const dayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+      const at = day === 0
+        ? dayStart + Math.floor(r() * (today.getTime() - dayStart))
+        : new Date(today.getFullYear(), today.getMonth(), today.getDate() - day, 9 + Math.floor(r() * 12), Math.floor(r() * 60)).getTime();
       if (at > today.getTime()) continue;
       const lines = Array.from({ length: 1 + Math.floor(r() * 3) }, () => {
         const m = sellable[Math.floor(r() * sellable.length)];

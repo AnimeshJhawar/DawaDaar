@@ -72,7 +72,7 @@ export default function App() {
           <h1 className="hidden text-2xl font-bold lg:block">{current ? t(current.key, lang) : t(ui.screen as Key, lang)}</h1>
           <div className="flex shrink-0 items-center gap-2">
             <button onClick={() => setScreen('help')} aria-label={t('help', lang)} className="grid h-11 w-11 place-items-center rounded-xl border border-green text-green lg:hidden"><CircleHelp size={22} /></button>
-            <ThemeSwitch lang={lang} />
+            <div className="hidden lg:block"><ThemeSwitch lang={lang} /></div>
             <LangSwitch />
           </div>
         </header>
@@ -100,7 +100,7 @@ function Brand({ lang, shop }: { lang: 'hi' | 'en'; shop?: string }) {
     <div className="flex min-w-0 items-center gap-2.5">
       <img src={theme === 'dark' ? '/brand/mark-dark.png' : '/brand/mark-light.png'} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-xl border border-line" />
       <div className="min-w-0">
-        <p className="text-2xl font-bold leading-none text-green">{lang === 'hi' ? 'दवादार' : 'Dawadar'}</p>
+        <p className="truncate text-xl font-bold leading-tight text-green lg:text-2xl">{lang === 'hi' ? 'दवादार' : 'Dawadar'}</p>
         {shop && <p className="truncate text-xs text-muted">{shop}</p>}
       </div>
     </div>

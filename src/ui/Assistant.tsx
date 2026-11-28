@@ -48,7 +48,7 @@ export default function Assistant() {
   if (!open) {
     return (
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 flex flex-col items-center gap-2 lg:inset-x-auto lg:bottom-8 lg:right-8 lg:items-end">
-        {hint && <button onClick={start} className="pointer-events-auto max-w-[17rem] rounded-2xl bg-ink px-4 py-2 text-center text-sm font-semibold text-bg shadow-lg">{t('talkHint', lang)}</button>}
+        {hint && ui.screen !== 'home' && <button onClick={start} className="pointer-events-auto max-w-[17rem] rounded-2xl bg-ink px-4 py-2 text-center text-sm font-semibold text-bg shadow-lg">{t('talkHint', lang)}</button>}
         <button ref={talkBtn} onClick={start} aria-label={t('talk', lang)} className="pointer-events-auto flex h-16 items-center gap-2 rounded-full bg-saffron pl-5 pr-6 text-lg font-bold text-saffron-ink shadow-xl ring-4 ring-saffron/30 active:scale-95">
           <Mic size={28} /> {t('talk', lang)}
         </button>

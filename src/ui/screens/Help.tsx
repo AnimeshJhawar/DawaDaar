@@ -1,6 +1,7 @@
 import { CheckCircle2, Mic, Play, RotateCcw, ShieldCheck, Undo2, WifiOff } from 'lucide-react';
 import { useAppState } from '../../store/store';
 import { tryLine } from '../voiceSession';
+import WhyStrip from '../WhyStrip';
 import { setScreen } from '../ui';
 
 type Example = { hi: string; en: string; noteHi: string; noteEn: string };
@@ -45,6 +46,7 @@ export default function Help() {
 
   return (
     <div className="space-y-6">
+      <WhyStrip />
       <section className="rounded-2xl bg-green p-5 text-green-ink">
         <h2 className="text-2xl font-bold">{L('दवादार कैसे चलाएं', 'How to use Dawadar')}</h2>
         <ol className="mt-3 space-y-2 text-lg">

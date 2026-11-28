@@ -62,3 +62,15 @@ describe('spoken day summary', () => {
     expect(conv.getPending()).toBeNull();
   });
 });
+
+describe('the demo shop has a day to talk about', () => {
+  it('has bills today even when opened early in the morning', async () => {
+    const { demoState } = await import('../src/data/seed');
+    const early = new Date(2026, 10, 29, 4, 30);
+    const s = demoState(early);
+    const start = new Date(2026, 10, 29).getTime();
+    const today = s.bills.filter((b) => b.at >= start);
+    expect(today.length).toBeGreaterThan(0);
+    expect(today.every((b) => b.at <= early.getTime())).toBe(true);
+  });
+});

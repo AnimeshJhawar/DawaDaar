@@ -1,10 +1,11 @@
-import { ClipboardList, Mic, PackagePlus, Receipt, X } from 'lucide-react';
+import { ClipboardList, Mic, PackagePlus, Receipt, Volume2, X } from 'lucide-react';
 import { useState } from 'react';
 import { lowStock, nearExpiry } from '../../domain/inventory';
 import { t } from '../../i18n/strings';
 import { undo, useAppState } from '../../store/store';
 import { applyReply, openForm, setScreen } from '../ui';
-import { tryLine } from '../voiceSession';
+import { openAssistant, tryLine } from '../voiceSession';
+import WhyStrip from '../WhyStrip';
 
 const BANNER_KEY = 'dawadar-demo-banner-closed';
 import { money, startOfDay, undoReasonReply } from '../format';
@@ -28,17 +29,28 @@ export default function Home() {
   const hi = lang === 'hi';
   return (
     <div className="space-y-5">
-      {banner && (
-        <section className="relative rounded-2xl border-2 border-saffron bg-card p-4 pr-12">
-          <button onClick={hideBanner} aria-label={t('close', lang)} className="absolute right-2 top-2 grid h-10 w-10 place-items-center rounded-full text-muted"><X size={20} /></button>
-          <h2 className="text-lg font-bold">{hi ? 'यह डेमो दुकान है: बेझिझक आज़माइए' : 'This is a demo shop: go ahead and try it'}</h2>
-          <p className="mt-1 text-muted">{hi ? 'नीचे "बोलिए" दबाइए और बोलिए, जैसे "दो पत्ते डोलो"। बदलाव सिर्फ़ आपके ब्राउज़र में रहते हैं।' : 'Tap "Talk" below and say something like "two strips dolo". Changes stay in your browser only.'}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button onClick={() => tryLine(hi ? 'दो पत्ते डोलो' : 'two strips dolo')} className="flex items-center gap-2 rounded-xl bg-saffron px-4 py-2 font-semibold text-saffron-ink"><Mic size={18} />{hi ? 'उदाहरण चलाइए: "दो पत्ते डोलो"' : 'Run an example: "two strips dolo"'}</button>
-            <button onClick={() => setScreen('help')} className="rounded-xl border-2 border-green px-4 py-2 font-semibold text-green">{hi ? 'पूरी गाइड देखें' : 'See the full guide'}</button>
-          </div>
-        </section>
-      )}
+      <section className="rounded-3xl bg-green p-5 text-green-ink">
+        <p className="text-lg font-semibold opacity-90">{hi ? 'बोलकर चलने वाला दवा काउंटर' : 'The pharmacy counter you just talk to'}</p>
+        <button onClick={openAssistant} className="mt-3 flex h-20 w-full items-center justify-center gap-3 rounded-2xl bg-saffron text-2xl font-bold text-saffron-ink shadow-lg">
+          <Mic size={32} />{hi ? 'बोलिए' : 'Tap and talk'}
+        </button>
+        <button onClick={() => tryLine(hi ? 'आज का हिसाब' : "today's summary")} className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-green-ink/70 text-lg font-semibold">
+          <Volume2 size={22} />{hi ? 'आज का हिसाब सुनिए' : "Hear today's summary"}
+        </button>
+        <p className="mt-4 text-sm opacity-90">{hi ? 'ऐसे बोलिए (दबाकर सुनिए):' : 'Say it like this (tap to try):'}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {(hi ? ['दो पत्ते डोलो, एक क्रोसिन', 'ज़िंकोविट नहीं है', 'शर्मा जी का दो सौ उधार'] : ['two strips dolo and one crocin', 'no zincovit', 'sharma owes two hundred']).map((x) => (
+            <button key={x} onClick={() => tryLine(x)} className="rounded-full bg-green-ink/15 px-3 py-1.5 font-semibold">"{x}"</button>
+          ))}
+        </div>
+        {banner && (
+          <p className="mt-4 flex items-start justify-between gap-2 text-sm opacity-90">
+            <span>{hi ? 'यह डेमो दुकान है: बेझिझक आज़माइए। बदलाव सिर्फ़ आपके ब्राउज़र में रहते हैं।' : 'This is a demo shop: go ahead and try it. Changes stay in your browser only.'} <button onClick={() => setScreen('help')} className="underline">{hi ? 'पूरी गाइड' : 'Full guide'}</button></span>
+            <button onClick={hideBanner} aria-label={t('close', lang)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full"><X size={18} /></button>
+          </p>
+        )}
+      </section>
+      <WhyStrip />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         {cards.map(([label, value, go]) => (
           <button key={label} onClick={go} className="rounded-2xl border border-line bg-card p-4 text-left">
