@@ -1,4 +1,4 @@
-import { ChartColumn, CircleHelp, ClipboardList, Ellipsis, House, Package, Receipt, Wallet } from 'lucide-react';
+import { ChartColumn, CircleHelp, ClipboardList, Ellipsis, House, Moon, Package, Receipt, Store, Sun, Wallet } from 'lucide-react';
 import { Component, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import type { Screen } from '../domain/types';
 import { t, type Key } from '../i18n/strings';
@@ -16,6 +16,7 @@ import Udhaar from './screens/Udhaar';
 import { applyReply, getUI, say, setScreen, tap, useUI } from './ui';
 import Assistant from './Assistant';
 import { openAssistant } from './voiceSession';
+import { toggleTheme, useTheme } from './theme';
 
 const NAV: { screen: Screen; key: Key; icon: ComponentType<{ size?: number }>; mobile: boolean }[] = [
   { screen: 'home', key: 'home', icon: House, mobile: true },
@@ -53,23 +54,25 @@ export default function App() {
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[220px_minmax(0,1fr)]">
-      <aside className="hidden border-r border-line bg-card p-4 lg:block">
-        <Brand name={shopName} lang={lang} />
-        <nav className="mt-6 space-y-1">
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-card p-4 lg:flex">
+        <Brand lang={lang} />
+        <nav className="mt-6 flex-1 space-y-1">
           {NAV.map((n) => (
             <button key={n.screen} onClick={() => setScreen(n.screen)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left font-semibold ${ui.screen === n.screen ? 'bg-green text-green-ink' : 'text-ink hover:bg-bg'}`}>
               <n.icon size={20} /> {t(n.key, lang)}
             </button>
           ))}
         </nav>
+        <p className="flex items-center gap-2 border-t border-line pt-3 text-sm font-semibold text-muted"><Store size={18} className="shrink-0" /> <span className="min-w-0 truncate">{shopName}</span></p>
       </aside>
 
       <main className="min-w-0 pb-[calc(10rem+env(safe-area-inset-bottom))] lg:pb-28">
         <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur">
-          <div className="min-w-0 lg:hidden"><Brand name={shopName} lang={lang} /></div>
+          <div className="min-w-0 lg:hidden"><Brand lang={lang} shop={shopName} /></div>
           <h1 className="hidden text-2xl font-bold lg:block">{current ? t(current.key, lang) : t(ui.screen as Key, lang)}</h1>
           <div className="flex shrink-0 items-center gap-2">
             <button onClick={() => setScreen('help')} aria-label={t('help', lang)} className="grid h-11 w-11 place-items-center rounded-xl border border-green text-green lg:hidden"><CircleHelp size={22} /></button>
+            <ThemeSwitch lang={lang} />
             <LangSwitch />
           </div>
         </header>
@@ -90,12 +93,26 @@ export default function App() {
   );
 }
 
-function Brand({ name, lang }: { name: string; lang: 'hi' | 'en' }) {
+/** The mark from the founder's logo, with the name in the language the shop is using. */
+function Brand({ lang, shop }: { lang: 'hi' | 'en'; shop?: string }) {
+  const theme = useTheme();
   return (
-    <div>
-      <p className="text-xl font-bold leading-none text-green">Dawadar <span className="text-base font-semibold text-muted">दवादार</span></p>
-      <p className="text-xs text-muted">{name} · {t('appTagline', lang)}</p>
+    <div className="flex min-w-0 items-center gap-2.5">
+      <img src={theme === 'dark' ? '/brand/mark-dark.png' : '/brand/mark-light.png'} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-xl border border-line" />
+      <div className="min-w-0">
+        <p className="text-2xl font-bold leading-none text-green">{lang === 'hi' ? 'दवादार' : 'Dawadar'}</p>
+        {shop && <p className="truncate text-xs text-muted">{shop}</p>}
+      </div>
     </div>
+  );
+}
+
+function ThemeSwitch({ lang }: { lang: 'hi' | 'en' }) {
+  const theme = useTheme();
+  return (
+    <button onClick={toggleTheme} aria-label={lang === 'hi' ? 'थीम बदलें' : 'Change theme'} title={lang === 'hi' ? 'थीम बदलें' : 'Change theme'} className="grid h-11 w-11 place-items-center rounded-xl border border-green text-green">
+      {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
+    </button>
   );
 }
 

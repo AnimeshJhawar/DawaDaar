@@ -13,8 +13,9 @@
   --danger: #b3261e;
   color-scheme: light;
 }
+/* Dark follows the phone until the person picks a theme (data-theme on <html>). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --green: #3fae86;
     --green-ink: #0d1a15;
     --saffron: #f5b55c;
@@ -26,6 +27,18 @@
     --danger: #ff8a80;
     color-scheme: dark;
   }
+}
+:root[data-theme='dark'] {
+    --green: #3fae86;
+    --green-ink: #0d1a15;
+    --saffron: #f5b55c;
+    --bg: #121411;
+    --card: #1c1f1b;
+    --ink: #ecebe6;
+    --muted: #a5a197;
+    --line: #2e322c;
+    --danger: #ff8a80;
+    color-scheme: dark;
 }
 @theme inline {
   --color-green: var(--green);

@@ -5,6 +5,9 @@ import '@fontsource/mukta/600.css';
 import '@fontsource/mukta/700.css';
 import './styles.css';
 import App from './ui/App';
+import { applyTheme } from './ui/theme';
+
+applyTheme();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
