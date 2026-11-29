@@ -295,7 +295,7 @@
   .sys { align-self: center; font-size: 13px; color: var(--muted); background: #F3F1EC; border-radius: 999px; padding: 2px 12px; }
 
   /* title */
-  .t-grid { display: grid; grid-template-columns: 1fr 420px; gap: 56px; align-items: center; flex: 1; }
+  .t-grid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 32px; align-items: center; flex: 1; }
   .wordmark { display: flex; gap: 26px; align-items: center; }
   .wordmark img { width: 104px; height: 104px; border-radius: 24px; border: 1px solid var(--line); background: var(--card); }
   .wordmark .en { font-size: 104px; font-weight: 700; line-height: 0.95; letter-spacing: -0.02em; }
@@ -364,11 +364,14 @@
   .slide.close { padding-top: 70px; padding-bottom: 80px; }
   /* the name in both languages, side by side and the same size */
   .bilogo { width: 76px; height: 76px; border-radius: 18px; border: 1px solid var(--line); background: var(--card); display: block; margin-bottom: 18px; }
-  .bi { display: grid; grid-template-columns: auto 3px auto; gap: 30px; align-items: start; justify-content: start; }
-  .bi .vr { align-self: stretch; background: var(--saffron); border-radius: 2px; }
+  .bi { display: grid; grid-template-columns: auto 3px auto; gap: 40px; align-items: start; justify-content: start; }
+  /* The divider carries the name's own two colours, with a small A / अ mark where the names meet: one name, two scripts. */
+  .bi .vr { align-self: stretch; position: relative; border-radius: 2px; background: linear-gradient(var(--green) 0 50%, var(--saffron) 50% 100%); }
+  .bi .vr::after { content: "A\00a0अ"; position: absolute; left: 50%; top: 40px; transform: translate(-50%, -50%); background: var(--card); border: 1.5px solid var(--line); border-radius: 999px; padding: 3px 9px 2px; font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; box-shadow: 0 2px 6px rgba(29,27,22,0.08); }
   .bi .nm { font-size: 76px; font-weight: 700; line-height: 1.05; letter-spacing: -0.01em; }
   .bi .gl { font-size: 19px; font-weight: 600; color: var(--muted); margin-top: 6px; }
   .bi .hd { font-size: 27px; font-weight: 700; line-height: 1.25; margin-top: 20px; max-width: 330px; }
+  .bi .col[lang="hi"] .hd { min-width: 250px; }
   /* the mic drawn as one centred icon, at any size */
   .mic .dot { display: grid; place-items: center; flex: none; }
   .mic .dot::before, .mic .dot::after { content: none !important; }
