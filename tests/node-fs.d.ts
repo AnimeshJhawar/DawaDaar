@@ -8,3 +8,4 @@ declare const Buffer: {
   from(data: string | ArrayLike<number> | ArrayBuffer, encoding?: string): Uint8Array & { equals(o: Uint8Array): boolean; toString(encoding?: string): string };
   alloc(size: number): Uint8Array;
 };
+declare function setImmediate(cb: (...args: unknown[]) => void): unknown;

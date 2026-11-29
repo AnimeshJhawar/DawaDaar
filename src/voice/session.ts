@@ -9,7 +9,8 @@ export type SessionNotice = 'micDenied' | 'noNet' | 'noMic' | 'noVoice' | null;
 export type SessionDeps = {
   speak(text: string): Promise<void>;
   stopSpeaking(): void;
-  listen(onInterim: (t: string) => void): { done: Promise<ListenResult>; stop(): void };
+  /** cancel, when given, throws the turn away (the panel closed): nothing said after it is sent anywhere. */
+  listen(onInterim: (t: string) => void): { done: Promise<ListenResult>; stop(): void; cancel?(): void };
   canListen(): boolean;
   /** Runs one line through the conversation and shows its result on screen. */
   run(text: string): Reply | Promise<Reply>;
@@ -45,7 +46,7 @@ export function createSession(d: SessionDeps) {
   let status: SessionStatus = 'closed';
   let gen = 0;
   let mode: 'voice' | 'typing' = 'voice';
-  let mic: { stop(): void } | null = null;
+  let mic: { stop(): void; cancel?(): void } | null = null;
   let turns = 0;
   let silences = 0;
   /** Set when the orb is tapped while DawaDaar is talking: cut the speech short and listen. */
@@ -142,7 +143,7 @@ export function createSession(d: SessionDeps) {
 
   function close() {
     gen++;
-    mic?.stop();
+    if (mic?.cancel) mic.cancel(); else mic?.stop();
     mic = null;
     d.stopSpeaking();
     d.cancel();

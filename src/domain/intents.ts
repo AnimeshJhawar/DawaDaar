@@ -71,7 +71,7 @@ export type Intent =
 // everyday Hindi: "लो" (take), "इस" (this) and "इन" (these) stay Hindi.
 const DEVANAGARI_ENGLISH = new Map<string, string>(([
   ['वन', 'one'], ['टू', 'two'], ['टु', 'two'], ['थ्री', 'three'], ['फोर', 'four'], ['फ़ोर', 'four'], ['फाइव', 'five'], ['फ़ाइव', 'five'], ['सिक्स', 'six'],
-  ['सेवन', 'seven'], ['एट', 'eight'], ['नाइन', 'nine'], ['टेन', 'ten'], ['इलेवन', 'eleven'], ['ट्वेल्व', 'twelve'], ['फिफ्टीन', 'fifteen'], ['ट्वेंटी', 'twenty'],
+  ['एट', 'eight'], ['नाइन', 'nine'], ['टेन', 'ten'], ['इलेवन', 'eleven'], ['ट्वेल्व', 'twelve'], ['फिफ्टीन', 'fifteen'], ['ट्वेंटी', 'twenty'],
   ['ट्वेन्टी', 'twenty'], ['थर्टी', 'thirty'], ['फोर्टी', 'forty'], ['फ़ोर्टी', 'forty'], ['फिफ्टी', 'fifty'], ['फ़िफ़्टी', 'fifty'], ['फिफ़्टी', 'fifty'],
   ['सिक्सटी', 'sixty'], ['सेवेंटी', 'seventy'], ['एटी', 'eighty'], ['नाइंटी', 'ninety'], ['हंड्रेड', 'hundred'], ['हन्ड्रेड', 'hundred'],
   ['थाउजेंड', 'thousand'], ['थाउज़ेंड', 'thousand'], ['ऐड', 'add'], ['एड', 'add'], ['रिमूव', 'remove'], ['डिलीट', 'delete'], ['न्यू', 'new'],
@@ -79,11 +79,19 @@ const DEVANAGARI_ENGLISH = new Map<string, string>(([
   ['मेडिसिन्स', 'medicines'], ['मेडिसिंस', 'medicines'], ['रिटर्न', 'return'], ['रुपीस', 'rupees'], ['रुपीज', 'rupees'], ['रुपीज़', 'rupees'],
   ['बैलेंस', 'balance'], ['ऑल', 'all'], ['शो', 'show'], ['ओपन', 'open'], ['सेंड', 'send'], ['चेक', 'check'], ['फुल', 'full'], ['व्हाट', 'what'],
   ['वॉट', 'what'], ['इन्वेंटरी', 'inventory'], ['अवेलेबल', 'available'], ['स्टोर', 'store'], ['मेडिकल', 'medical'], ['लाइंग', 'lying'],
-  ['हाउ', 'how'], ['मच', 'much'], ['सप्लायर', 'supplier'], ['डीलर', 'dealer'], ['लो स्टॉक', 'low stock'],
+  ['हाउ', 'how'], ['मच', 'much'], ['सप्लायर', 'supplier'], ['डीलर', 'dealer'],
 ] as [string, string][]).map(([h, e]) => [normalize(h), e]));
-const LOW_STOCK_HI = normalize('लो स्टॉक');
+// "सेवन" is left out on purpose: it is Hindi for "intake" ("डोलो का सेवन कैसे करें"), not seven.
+const LOW_STOCK_HI = normalize('लो स्टॉक').split(' ');
 function english(text: string): string {
-  return text.split(LOW_STOCK_HI).join('low stock').split(' ').map((t) => DEVANAGARI_ENGLISH.get(t) ?? t).join(' ');
+  const t = text.split(' ');
+  const out: string[] = [];
+  for (let i = 0; i < t.length; i++) {
+    // Whole words only: "डोलो स्टॉक" must stay Dolo's stock (review, 29 Nov).
+    if (t[i] === LOW_STOCK_HI[0] && t[i + 1] === LOW_STOCK_HI[1]) { out.push('low', 'stock'); i++; continue; }
+    out.push(DEVANAGARI_ENGLISH.get(t[i]) ?? t[i]);
+  }
+  return out.join(' ');
 }
 // Every phrase list goes through the same mapping as the line, so "नया सप्लायर" still matches "नया supplier".
 const N = (list: string[]) => list.map((w) => english(normalize(w)));
@@ -738,14 +746,22 @@ function arrivalSaid(line: Line): boolean {
 
 const STOCK_WORDS = N(['stock', 'स्टॉक', 'माल', 'maal', 'inventory', 'medicine', 'medicines', 'दवा', 'दवाएं', 'दवाइयां', 'दवाइयाँ', 'दवाई', 'dawa', 'dawai', 'dawaiyan', 'सामान', 'saman', 'samaan']);
 const SHOP_WORDS = N(['दुकान', 'dukaan', 'dukan', 'shop', 'store', 'medical']);
-const ALL_WORDS = N(['क्या क्या', 'kya kya', 'सारा', 'सारी', 'सारे', 'saara', 'sara', 'sari', 'पूरा', 'पूरी', 'poora', 'pura', 'puri', 'full', 'all', 'total', 'सब', 'sab',
+const ALL_WORDS = N(['क्या क्या', 'kya kya', 'सारा', 'सारी', 'सारे', 'saara', 'sara', 'sari', 'पूरा', 'पूरी', 'poora', 'pura', 'puri', 'full', 'all', 'total stock', 'stock value', 'टोटल स्टॉक', 'सब', 'sab',
   'what all', 'which all', 'what medicines', 'which medicines', 'कितना माल', 'kitna maal', 'कितना स्टॉक', 'kitna stock', 'check', 'do we have', 'have we got', 'कौन कौन', 'kaun kaun']);
-const LOW_WORDS = N(['low stock', 'कम स्टॉक', 'स्टॉक कम', 'stock kam', 'कम है', 'कम हैं', 'kam hai', 'kam hain', 'कम बचा', 'kam bacha', 'कम बची', 'खत्म होने', 'khatam hone', 'running low', 'running out', 'low']);
+// Said with or without a stock word ("kya kya khatam hone wala hai"); "कम है" alone could be a price or a bill.
+const LOW_STRONG = N(['low stock', 'कम स्टॉक', 'स्टॉक कम', 'stock kam', 'खत्म होने', 'khatam hone', 'running low', 'running out']);
+const LOW_WEAK = N(['कम है', 'कम हैं', 'kam hai', 'kam hain', 'कम बचा', 'kam bacha', 'कम बची', 'low']);
+const MEDICINE_WORDS = N(['stock', 'स्टॉक', 'माल', 'maal', 'inventory', 'medicine', 'medicines', 'दवा', 'दवाएं', 'दवाइयां', 'दवाइयाँ', 'दवाई', 'dawa', 'dawai', 'dawaiyan']);
 /** "क्या क्या स्टॉक पड़ा है", "full stock", "low stock dikhao": the whole shelf, with no one medicine named. */
 function stockAll(line: Line, ctx: ParseCtx): Intent | null {
   if (line.has(W.expiry) || line.has(W.sales) || findMedicine(line.tokens, ctx.meds).status !== 'none') return null;
+  // Money back, removing, ordering or stock arriving is not a question about the shelf ("सारी दवाई return कर दी").
+  if (line.has(W.paid) || line.has(N(['return', 'returned', 'वापस', 'wapas', 'vapas'])) || line.has(W.remove) || line.has(W.orderW) || arrivalSaid(line)) return null;
+  // "दुकान का total" is the bill's total, not the shelf's.
+  if (line.has(W.total) && !line.has(N(['stock', 'स्टॉक', 'माल', 'maal', 'inventory']))) return null;
   const about = line.has(STOCK_WORDS) || line.has(SHOP_WORDS);
-  if (line.has(LOW_WORDS) && (about || line.has(W.question))) return { type: 'ask.stockAll', kind: 'low' };
+  if (line.has(LOW_STRONG) && (about || line.has(W.question))) return { type: 'ask.stockAll', kind: 'low' };
+  if (line.has(LOW_WEAK) && line.has(MEDICINE_WORDS)) return { type: 'ask.stockAll', kind: 'low' };
   if (about && (line.has(ALL_WORDS) || (line.has(LYING) && line.has(W.question)))) return { type: 'ask.stockAll', kind: 'all' };
   return null;
 }

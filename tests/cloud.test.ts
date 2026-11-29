@@ -32,11 +32,11 @@ describe('end of speech, from loudness samples every 50 ms', () => {
 });
 
 describe('what is sent to brain', () => {
-  it('the shop\'s medicine and customer names, at most 50, for Sarvam\'s key terms', () => {
+  // Changed after the review (29 Nov): customer names are not sent to Sarvam.
+  it('the shop\'s medicine names, at most 50, for Sarvam\'s key terms', () => {
     const meds = Array.from({ length: 60 }, (_, i) => ({ name: `Med ${i}` }));
-    const t = shopTerms(meds, [{ name: 'Sharma ji' }]);
+    const t = shopTerms(meds);
     expect(t).toHaveLength(50);
-    expect(t).toContain('Sharma ji');
     expect(t[0]).toBe('Med 0');
   });
   it('posts the recording with its type and the terms, and returns the text', async () => {
@@ -44,7 +44,8 @@ describe('what is sent to brain', () => {
     const f = (async (url: string, init: RequestInit) => { calls.push({ url, init }); return new Response(JSON.stringify({ text: 'Dolo के two strips', engine: 'sarvam' })); }) as unknown as typeof fetch;
     const text = await transcribeAudio(new Blob(['x'], { type: 'audio/webm;codecs=opus' }), 'hi', ['Dolo 650', 'Sharma ji'], f);
     expect(text).toBe('Dolo के two strips');
-    expect(calls[0].url).toBe('/api/transcribe?lang=hi&terms=Dolo+650%2CSharma+ji');
+    expect(calls[0].url).toBe('/api/transcribe?lang=hi');
+    expect(decodeURIComponent((calls[0].init.headers as Record<string, string>)['x-terms'])).toBe('Dolo 650,Sharma ji');
     expect((calls[0].init.headers as Record<string, string>)['content-type']).toBe('audio/webm;codecs=opus');
   });
   it('a brain failure gives null, so the browser\'s own words are used', async () => {

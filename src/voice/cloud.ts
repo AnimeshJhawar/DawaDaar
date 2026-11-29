@@ -31,7 +31,14 @@ export function endpointer({ quietMs = QUIET_MS, noSpeechMs = NO_SPEECH_MS, maxM
     push(t: number, level: number): Step {
       if (t0 === null) t0 = t;
       if (t - t0 >= maxMs) return started ? 'end' : 'none';
-      if (calib.length < 6) { calib.push(level); floor = calib.reduce((a, b) => a + b, 0) / calib.length; return 'wait'; }
+      // The first 300 ms set the room's noise level from their quietest sample (capped), so words said right after the
+      // beep are not taken for noise (review, 29 Nov); a clearly loud sample there already counts as speech.
+      if (calib.length < 6) {
+        calib.push(level);
+        floor = Math.min(0.03, ...calib);
+        if (level > 0.1) { started = true; lastLoud = t; }
+        return 'wait';
+      }
       const loud = level > Math.max(0.02, floor * 2.5);
       if (loud) { started = true; lastLoud = t; } else floor = floor * 0.95 + level * 0.05;
       if (started && t - lastLoud >= quietMs) return 'end';
@@ -41,10 +48,9 @@ export function endpointer({ quietMs = QUIET_MS, noSpeechMs = NO_SPEECH_MS, maxM
   };
 }
 
-/** Sarvam's key terms: the shop's medicine and customer names, at most 50. */
-export function shopTerms(meds: { name: string }[], customers: { name: string }[]): string[] {
-  const people = customers.slice(0, 10).map((c) => c.name);
-  return [...meds.slice(0, 50 - people.length).map((m) => m.name), ...people].map((x) => x.slice(0, 40));
+/** Sarvam's key terms: the shop's medicine names, at most 50 (never customers' names, review 29 Nov). */
+export function shopTerms(meds: { name: string }[]): string[] {
+  return meds.slice(0, 50).map((m) => m.name.slice(0, 40));
 }
 
 const withTimeout = (ms: number) => (typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(ms) : undefined);
@@ -52,8 +58,8 @@ const withTimeout = (ms: number) => (typeof AbortSignal !== 'undefined' && 'time
 /** Sends a recording to brain; null when brain cannot hear it (the browser's own words are used then). */
 export async function transcribeAudio(audio: Blob, lang: Lang, terms: string[], fetchImpl: typeof fetch = fetch): Promise<string | null> {
   try {
-    const q = new URLSearchParams({ lang, terms: terms.join(',') });
-    const r = await fetchImpl(`/api/transcribe?${q}`, { method: 'POST', headers: { 'content-type': audio.type || 'audio/webm' }, body: audio, signal: withTimeout(10_000) });
+    // The terms go in a header, not the address, so they never reach an access log.
+    const r = await fetchImpl(`/api/transcribe?lang=${lang}`, { method: 'POST', headers: { 'content-type': audio.type || 'audio/webm', 'x-terms': encodeURIComponent(terms.join(',')) }, body: audio, signal: withTimeout(12_000) });
     if (!r.ok) return null;
     const d = await r.json() as { text?: unknown };
     return typeof d.text === 'string' ? d.text : null;
@@ -63,9 +69,18 @@ export async function transcribeAudio(audio: Blob, lang: Lang, terms: string[], 
 /** A reply cut at sentence ends into pieces of at most 500 characters (brain takes 600). */
 export function chunks(text: string): string[] {
   const out: string[] = [];
-  for (const s of text.split(/(?<=[।?!.])\s+/).filter(Boolean)) {
+  const add = (piece: string) => {
     const last = out[out.length - 1];
-    if (last && last.length + 1 + s.length <= 500) out[out.length - 1] = `${last} ${s}`; else out.push(s.slice(0, 500));
+    if (last && last.length + 1 + piece.length <= 500) out[out.length - 1] = `${last} ${piece}`; else out.push(piece);
+  };
+  for (const s of text.split(/(?<=[।?!.])\s+/).filter(Boolean)) {
+    if (s.length <= 500) { add(s); continue; }
+    // A sentence longer than brain takes is split at spaces, never cut short.
+    let piece = '';
+    for (const w of s.split(' ')) {
+      if (piece && piece.length + 1 + w.length > 500) { add(piece); piece = w; } else piece = piece ? `${piece} ${w}` : w;
+    }
+    if (piece) add(piece);
   }
   return out;
 }
@@ -81,9 +96,12 @@ export async function fetchSpeech(text: string, lang: Lang, fetchImpl: typeof fe
 
 let player: HTMLAudioElement | null = null;
 let speaking = 0;
+/** The piece playing now: stopping ends it at once (pausing fires neither "ended" nor "error", review 29 Nov). */
+let playing: { end(): void } | null = null;
 /** Stops brain's voice (and the browser's) at once. */
 export function stopCloudSpeaking() {
   speaking++;
+  playing?.end();
   if (player) { player.pause(); player.removeAttribute('src'); }
   stopSpeaking();
 }
@@ -91,14 +109,29 @@ export function stopCloudSpeaking() {
 function play(blob: Blob, mine: number): Promise<boolean> {
   return new Promise((resolve) => {
     if (mine !== speaking) return resolve(true);
-    player ??= new Audio();
+    const p = (player ??= new Audio());
     const url = URL.createObjectURL(blob);
-    const done = (ok: boolean) => { clearTimeout(ceiling); URL.revokeObjectURL(url); player!.onended = null; player!.onerror = null; resolve(ok); };
-    const ceiling = setTimeout(() => done(true), 45_000);
-    player.onended = () => done(true);
-    player.onerror = () => done(false);
-    player.src = url;
-    player.play().catch(() => done(false));
+    let settled = false;
+    // Until the length is known, 30 s; then the audio's own length and a little more.
+    let ceiling = setTimeout(() => done(true), 30_000);
+    const onEnded = () => done(true);
+    function done(ok: boolean) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(ceiling);
+      URL.revokeObjectURL(url);
+      if (playing === me) playing = null;
+      // Only this piece's own handlers are removed: a newer piece may already be using the player.
+      if (p.onended === onEnded) { p.onended = null; p.onerror = null; p.onloadedmetadata = null; }
+      resolve(ok);
+    }
+    const me = { end: () => done(true) };
+    playing = me;
+    p.onended = onEnded;
+    p.onerror = () => done(false);
+    p.onloadedmetadata = () => { if (Number.isFinite(p.duration)) { clearTimeout(ceiling); ceiling = setTimeout(() => done(true), p.duration * 1000 + 3000); } };
+    p.src = url;
+    p.play().catch(() => done(false));
   });
 }
 
@@ -121,12 +154,25 @@ export async function cloudSpeak(text: string, lang: Lang): Promise<void> {
 
 export const canRecord = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
 
+/** What a turn reports: brain's text, else the browser's words; a network failure is said as one (review 29 Nov). */
+export function turnResult(spoke: boolean, heard: ListenResult, transcript: string | null, online: boolean): ListenResult {
+  if (transcript && transcript.trim()) return { text: transcript.trim(), error: null };
+  if (heard.text) return { text: heard.text, error: null };
+  if (heard.error === 'network' || (spoke && !online)) return { text: '', error: 'network' };
+  return { text: '', error: 'no-speech' };
+}
+
 /**
  * One turn of listening through brain: records until the speaker has finished, sends the audio to Sarvam via brain,
- * and meanwhile runs the browser's recognizer for live words and as the fallback text. Same shape as listenOnce.
+ * and meanwhile runs the browser's recognizer for live words and as the fallback text. stop() ends the turn and uses
+ * what was said; cancel() (the panel closing) throws it away and sends nothing.
  */
-export function cloudListen(lang: Lang, onInterim: (t: string) => void, terms: string[]): { done: Promise<ListenResult>; stop(): void } {
-  let stopNow: () => void = () => {};
+export function cloudListen(lang: Lang, onInterim: (t: string) => void, terms: string[]): { done: Promise<ListenResult>; stop(): void; cancel(): void } {
+  let state: 'live' | 'stop' | 'cancel' = 'live';
+  /** Read through a function: stop() and cancel() change it while the turn is awaiting. */
+  const now = () => state;
+  let wake: () => void = () => {};
+  const say = (t: string) => { if (now() !== 'cancel') onInterim(t); };
   const done = (async (): Promise<ListenResult> => {
     let stream: MediaStream;
     try {
@@ -135,42 +181,55 @@ export function cloudListen(lang: Lang, onInterim: (t: string) => void, terms: s
       const name = (e as { name?: string }).name;
       return { text: '', error: name === 'NotAllowedError' || name === 'SecurityError' ? 'not-allowed' : 'audio-capture' };
     }
-    const browser = canListen() ? listenOnce(lang, onInterim) : null;
-    const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported?.(t)) ?? '';
-    const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
-    const parts: Blob[] = [];
-    rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
-    const ctx = new AudioContext();
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 1024;
-    ctx.createMediaStreamSource(stream).connect(analyser);
-    const buf = new Float32Array(analyser.fftSize);
-    const ep = endpointer();
-    let spoke = false;
-    const ended = new Promise<'end' | 'none' | 'stop'>((resolve) => {
-      const tick = setInterval(() => {
-        analyser.getFloatTimeDomainData(buf);
-        let sum = 0;
-        for (const v of buf) sum += v * v;
-        const step = ep.push(performance.now(), Math.sqrt(sum / buf.length));
-        if (step !== 'wait') { clearInterval(tick); resolve(step); }
-      }, 50);
-      stopNow = () => { clearInterval(tick); resolve('stop'); };
-    });
-    rec.start(250);
-    const how = await ended;
-    spoke = how === 'end' || how === 'stop';
-    const recorded = new Promise<Blob>((resolve) => { rec.onstop = () => resolve(new Blob(parts, { type: rec.mimeType || type || 'audio/webm' })); });
-    if (rec.state !== 'inactive') rec.stop();
-    browser?.stop();
-    const audio = await recorded;
-    stream.getTracks().forEach((t) => t.stop());
-    void ctx.close();
-    const heard = browser ? await browser.done : { text: '', error: null };
-    if (!spoke && !heard.text) return { text: '', error: 'no-speech' };
-    const text = await transcribeAudio(audio, lang, terms);
-    if (text !== null && text.trim()) { onInterim(text.trim()); return { text: text.trim(), error: null }; }
-    return { text: heard.text, error: heard.text ? null : 'no-speech' };
+    const release: (() => void)[] = [() => stream.getTracks().forEach((t) => t.stop())];
+    try {
+      if (now() === 'cancel') return { text: '', error: 'aborted' };
+      const browser = canListen() ? listenOnce(lang, say) : null;
+      if (browser) release.push(() => browser.stop());
+      const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported?.(t)) ?? '';
+      const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+      const parts: Blob[] = [];
+      rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+      const recorded = new Promise<Blob>((resolve) => { rec.onstop = () => resolve(new Blob(parts, { type: rec.mimeType || type || 'audio/webm' })); });
+      release.push(() => { if (rec.state !== 'inactive') rec.stop(); });
+      const ctx = new AudioContext();
+      release.push(() => { void ctx.close(); });
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      const buf = new Float32Array(analyser.fftSize);
+      const ep = endpointer();
+      rec.start(250);
+      const how = await new Promise<'end' | 'none' | 'stop'>((resolve) => {
+        const tick = setInterval(() => {
+          analyser.getFloatTimeDomainData(buf);
+          let sum = 0;
+          for (const v of buf) sum += v * v;
+          const step = ep.push(performance.now(), Math.sqrt(sum / buf.length));
+          if (step !== 'wait') { clearInterval(tick); resolve(step); }
+        }, 50);
+        release.push(() => clearInterval(tick));
+        wake = () => { clearInterval(tick); resolve('stop'); };
+        if (now() !== 'live') wake();
+      });
+      if (rec.state !== 'inactive') rec.stop();
+      browser?.stop();
+      if (now() === 'cancel') return { text: '', error: 'aborted' };
+      const audio = await recorded;
+      const heard = browser ? await browser.done : { text: '', error: null };
+      const spoke = how !== 'none';
+      if (!spoke && !heard.text) return { text: '', error: heard.error === 'network' ? 'network' : 'no-speech' };
+      const transcript = await transcribeAudio(audio, lang, terms);
+      if (now() === 'cancel') return { text: '', error: 'aborted' };
+      const out = turnResult(spoke, heard, transcript, navigator.onLine !== false);
+      if (out.text) say(out.text);
+      return out;
+    } catch {
+      // A browser without MediaRecorder or Web Audio after all: the session hears nothing and asks again.
+      return { text: '', error: 'audio-capture' };
+    } finally {
+      for (const r of release) { try { r(); } catch { /* already released */ } }
+    }
   })();
-  return { done, stop: () => stopNow() };
+  return { done, stop: () => { if (state === 'live') { state = 'stop'; wake(); } }, cancel: () => { state = 'cancel'; wake(); } };
 }

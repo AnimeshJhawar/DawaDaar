@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createHandler, type Bytes } from '../brain/server.mjs';
 
 const body = (o: unknown) => JSON.stringify(o);
@@ -245,8 +245,9 @@ describe('OpenRouter free models as the backup, several in order (29 Nov)', () =
 
 describe('speech to text: Sarvam first, Groq Whisper when it fails (29 Nov)', () => {
   const audio = Buffer.from('fake-webm-audio');
-  const hear = (h: ReturnType<typeof createHandler>, query = 'lang=hi&terms=Dolo%20650,Crocin', raw: Uint8Array = audio, ip = '1.1.1.1') =>
-    h({ method: 'POST', path: '/api/transcribe', ip, body: '', raw, query, type: 'audio/webm' });
+  // Medicine names come in the x-terms header (review, 29 Nov: never in the address, where logs see it).
+  const hear = (h: ReturnType<typeof createHandler>, query = 'lang=hi', raw: Uint8Array = audio, ip = '1.1.1.1', terms = encodeURIComponent('Dolo 650,Crocin')) =>
+    h({ method: 'POST', path: '/api/transcribe', ip, body: '', raw, query, type: 'audio/webm', terms });
   type Call = { url: string; init: RequestInit };
   const replying = (answers: ((url: string) => Response | undefined)) => {
     const calls: Call[] = [];
@@ -349,5 +350,38 @@ describe('text to speech: Sarvam Bulbul (29 Nov: Chrome\'s own voice was stuck o
     expect((await speakReq(h, '')).status).toBe(400);
     expect((await speakReq(h, 'क'.repeat(601))).status).toBe(400);
     expect((await speakReq(createHandler({ fetchImpl: tts().fetchImpl, env: {} }))).status).toBe(503);
+  });
+});
+
+describe('brain speech after the review (29 Nov)', () => {
+  const audio = Buffer.from('fake-webm-audio');
+  const req = (type = 'audio/webm') => ({ method: 'POST', path: '/api/transcribe', ip: '1', body: '', raw: audio, query: 'lang=hi', type, terms: '' });
+  it('a body that is not audio is refused, not sent to Sarvam', async () => {
+    let called = 0;
+    const f = (async () => { called++; return new Response('{}'); }) as unknown as typeof fetch;
+    const r = await createHandler({ fetchImpl: f, env: { SARVAM_API_KEY: 'sv' } })(req('text/html'));
+    expect(r.status).toBe(415);
+    expect(called).toBe(0);
+  });
+  it('Sarvam hanging leaves Whisper time to answer, all inside 9 s', async () => {
+    vi.useFakeTimers();
+    const hang = (signal?: AbortSignal | null) => new Promise<Response>((_, rej) => signal?.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' }))));
+    const f = (async (url: string, init: RequestInit) => (url.includes('sarvam') ? hang(init.signal) : new Response(JSON.stringify({ text: 'Dolo दो पत्ते' })))) as unknown as typeof fetch;
+    let out: { status: number; body: string } | null = null;
+    void createHandler({ fetchImpl: f, env: { SARVAM_API_KEY: 'sv', LLM_API_KEY: 'gq' }, now: () => Date.now() })(req()).then((r) => { out = r; });
+    await vi.advanceTimersByTimeAsync(6500);
+    expect(out).not.toBeNull();
+    expect(JSON.parse(out!.body)).toEqual({ text: 'Dolo दो पत्ते', engine: 'whisper' });
+    vi.useRealTimers();
+  });
+  it('both hanging: an answer by 9 s, never after the app has given up', async () => {
+    vi.useFakeTimers();
+    const hang = (signal?: AbortSignal | null) => new Promise<Response>((_, rej) => signal?.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' }))));
+    const f = (async (_u: string, init: RequestInit) => hang(init.signal)) as unknown as typeof fetch;
+    let out: { status: number } | null = null;
+    void createHandler({ fetchImpl: f, env: { SARVAM_API_KEY: 'sv', LLM_API_KEY: 'gq' }, now: () => Date.now() })(req()).then((r) => { out = r; });
+    await vi.advanceTimersByTimeAsync(9100);
+    expect(out).toMatchObject({ status: 503 });
+    vi.useRealTimers();
   });
 });

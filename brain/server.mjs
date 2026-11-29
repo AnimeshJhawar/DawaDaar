@@ -19,6 +19,17 @@ const MAX_AUDIO = 2_000_000;
 const MAX_SPEAK = 600;
 const SARVAM = 'https://api.sarvam.ai';
 const ARABIC_SCRIPT = /[\u0600-\u06ff]/;
+// One budget for a whole turn of speech to text, under the app's 12 s and nginx's 15 s (review, 29 Nov).
+const STT_BUDGET_MS = 9000;
+const SARVAM_STT_MS = 6000;
+const AUDIO_TYPES = /^(audio\/|video\/webm$|application\/octet-stream$)/;
+/** An abort signal on an ordinary timer (so tests can run it on a fake clock). */
+function timeout(ms) {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), Math.max(0, ms));
+  t.unref?.();
+  return c.signal;
+}
 // Whisper writes mixed speech the way its hint is written: English words in English letters, Hindi in Devanagari.
 const MIXED_HINT = 'Dolo 650 के two strips bill में add करो। Sharma ji का 200 udhaar लिख दो। Stock कितना है?';
 
@@ -89,11 +100,15 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
   const ANSWER_MS = 30 * 60_000;
 
   /** Speech to text: Sarvam Saaras (codemix keeps English words in English), then Groq Whisper, else 503 (the browser listens). */
-  async function transcribe(raw, query, type, ip) {
+  async function transcribe(raw, query, type, ip, termsHeader) {
     if (!raw || !raw.length) return json(400, { error: 'no audio' });
     if (raw.length > MAX_AUDIO) return json(413, { error: 'audio over 2 MB' });
+    if (!AUDIO_TYPES.test(String(type || 'audio/webm').split(';')[0].trim())) return json(415, { error: 'not audio' });
     if (voiceLimited(ip)) return json(429, { error: 'too many lines, wait a minute' });
-    const terms = (new URLSearchParams(query || '').get('terms') || '').split(',')
+    const deadline = now() + STT_BUDGET_MS;
+    let listed = '';
+    try { listed = decodeURIComponent(termsHeader || ''); } catch { listed = ''; }
+    const terms = (listed || new URLSearchParams(query || '').get('terms') || '').split(',')
       .map((x) => x.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40)).filter(Boolean).slice(0, 50);
     // "audio/webm;codecs=opus" (what Chrome records) is refused by Sarvam; the bare type is accepted.
     type = String(type || 'audio/webm').split(';')[0].trim();
@@ -108,7 +123,7 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
         form.append('mode', 'codemix');
         form.append('language_code', 'unknown');
         if (terms.length) form.append('keyterms', JSON.stringify(terms));
-        const res = await fetchImpl(`${SARVAM}/speech-to-text`, { method: 'POST', headers: { 'api-subscription-key': sarvamKey }, body: form, signal: AbortSignal.timeout(TIMEOUT_MS) });
+        const res = await fetchImpl(`${SARVAM}/speech-to-text`, { method: 'POST', headers: { 'api-subscription-key': sarvamKey }, body: form, signal: timeout(Math.min(SARVAM_STT_MS, deadline - now())) });
         log(`stt sarvam ${res.status} ${now() - t0}ms`);
         if (res.ok) {
           const d = await res.json();
@@ -116,7 +131,7 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
         }
       } catch (e) { log(`stt sarvam error ${e?.name ?? 'unknown'}`); }
     }
-    if (key) {
+    if (key && deadline - now() > 500) {
       const whisper = async (language) => {
         const form = new FormData();
         form.append('file', blob, file);
@@ -125,7 +140,7 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
         form.append('temperature', '0');
         form.append('prompt', `${MIXED_HINT} ${terms.slice(0, 30).join(', ')}`.slice(0, 600));
         if (language) form.append('language', language);
-        const res = await fetchImpl(`${base}/audio/transcriptions`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: form, signal: AbortSignal.timeout(TIMEOUT_MS) });
+        const res = await fetchImpl(`${base}/audio/transcriptions`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: form, signal: timeout(deadline - now()) });
         log(`stt whisper ${res.status}`);
         if (!res.ok) return null;
         const d = await res.json();
@@ -134,7 +149,7 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
       try {
         let text = await whisper();
         // Whisper can write Hindi in Urdu script; asked again as Hindi it writes Devanagari.
-        if (text && ARABIC_SCRIPT.test(text)) text = await whisper('hi');
+        if (text && ARABIC_SCRIPT.test(text) && deadline - now() > 1500) text = await whisper('hi');
         if (text !== null) return json(200, { text, engine: 'whisper' });
       } catch (e) { log(`stt whisper error ${e?.name ?? 'unknown'}`); }
     }
@@ -176,11 +191,11 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     return json(502, { error: 'voice failed' });
   }
 
-  return async function handle({ method, path, ip, body, raw, query = '', type = '' }) {
+  return async function handle({ method, path, ip, body, raw, query = '', type = '', terms = '' }) {
     if (method === 'GET' && (path === '/health' || path === '/api/health')) {
       return json(200, { ok: true, ai: !!key, model, backup, ...(backup ? { backupModels } : {}), stt: sarvamKey ? 'sarvam' : key ? 'whisper' : null, tts: !!sarvamKey });
     }
-    if (method === 'POST' && path === '/api/transcribe') return transcribe(raw, query, type, ip);
+    if (method === 'POST' && path === '/api/transcribe') return transcribe(raw, query, type, ip, terms);
     if (method === 'POST' && path === '/api/speak') return speak(body, ip);
     if (method !== 'POST' || path !== '/api/understand') return json(404, { error: 'not found' });
     let req;
@@ -254,14 +269,21 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const chunks = [];
     let size = 0;
     req.setTimeout(15_000, () => req.destroy());
-    req.on('data', (c) => { size += c.length; if (size > limit) { req.destroy(); return; } chunks.push(c); });
+    let tooBig = false;
+    req.on('data', (c) => {
+      size += c.length;
+      // Answered with 413 (not a dropped connection, which nginx would report as 502).
+      if (size > limit && !tooBig) { tooBig = true; res.writeHead(413, { 'content-type': 'application/json' }); res.end('{"error":"too large"}'); req.destroy(); return; }
+      if (!tooBig) chunks.push(c);
+    });
     req.on('end', async () => {
+      if (tooBig) return;
       const raw = Buffer.concat(chunks);
       // Decoded once, whole: a Hindi character split across two chunks stays intact.
       const body = raw.toString('utf8');
       // Behind Netlify's proxy the visitor's address is in x-nf-client-connection-ip; behind others, x-forwarded-for.
       const ip = String(req.headers['x-nf-client-connection-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
-      const out = await handle({ method: req.method || 'GET', path, ip, body, raw, query, type: String(req.headers['content-type'] || '') });
+      const out = await handle({ method: req.method || 'GET', path, ip, body, raw, query, type: String(req.headers['content-type'] || ''), terms: String(req.headers['x-terms'] || '') });
       res.writeHead(out.status, out.headers);
       res.end(out.body);
     });

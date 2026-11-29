@@ -118,7 +118,7 @@ export function findInCatalogue(tokens: string[], get: Get, makers: string[] = [
   });
   if (!hit) return null;
   const { brand, at } = hit as { brand: string; score: number; at: number[] };
-  if (!plausible(tokens, brand, at, named)) return null;
+  if (!plausible(tokens, brand, at, named, get)) return null;
   const products = get(catalogueKey(brand)!)![brand].map((r) => product(r, makers));
   const end = Math.max(...at);
   const after = tokens.slice(end + 1, end + 4);
@@ -143,7 +143,7 @@ const EVERYDAY = new Set(['profile', 'delivery', 'settings', 'setting', 'menu', 
  * - A brand that is an ordinary English word (Card, Change, Sugar) needs real medicine talk, not just "दो".
  * - A fuzzy match keeps the first letter ("रसीद" is not Arasid), and an everyday English word is never fuzzy-matched.
  */
-function plausible(tokens: string[], brand: string, at: number[], named: boolean): boolean {
+function plausible(tokens: string[], brand: string, at: number[], named: boolean, get: Get): boolean {
   const said = at.map((i) => tokens[i]);
   const spoken = asLatin(said.join(''));
   // The first sound, not the first letter: Hindi spelling writes Augmentin as "ogamentin" and Crocin as "krosin".
@@ -152,10 +152,14 @@ function plausible(tokens: string[], brand: string, at: number[], named: boolean
   if (spoken !== brand && (!sameStart || said.some((w) => EVERYDAY.has(asLatin(w))))) return false;
   const rest = tokens.filter((_, i) => !at.includes(i));
   const talk = medicineTalk(tokens.join(' '));
-  if (named && !talk && !rest.every((t) => /^\d+$/.test(t) || FORM_WORDS.has(t) || NAME_EXTRA.has(t))) return false;
+  // The brand's own product words count as part of the name ("augmentin duo", "pantocid dsr", "crocin advance").
+  const own = new Set((get(catalogueKey(brand)!)?.[brand] ?? []).flatMap((r) => words(r[0]).map(asLatin)));
+  const onlyName = rest.every((t) => /^\d+$/.test(t) || FORM_WORDS.has(t) || NAME_EXTRA.has(t) || GIVE.has(t) || own.has(asLatin(t)));
+  if (named && !talk && !onlyName) return false;
   // "change nahi hai" is about coins: an everyday word is a brand only with a strength, unit or form ("Change 500 tablet").
   if (EVERYDAY.has(brand)) return rest.some((t) => /^\d+$/.test(t) || FORM_WORDS.has(t) || ['strip', 'strips', 'पत्ते', 'पत्ता', 'goli', 'गोली'].map(normalize).includes(t));
-  if (COMMON_BRANDS.has(brand)) return medicineTalk(tokens.filter((t) => !GIVE.has(t)).join(' '));
+  // A dictionary-word brand said on its own ("crocin", "crocin de do") is a name; inside other talk it needs medicine talk.
+  if (COMMON_BRANDS.has(brand) && !(named && onlyName)) return medicineTalk(tokens.filter((t) => !GIVE.has(t)).join(' '));
   return true;
 }
 

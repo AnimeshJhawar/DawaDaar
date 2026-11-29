@@ -16,6 +16,8 @@ server {
   location /api/ {
     # Speech to text sends up to 2 MB of audio; nginx's default limit is 1 MB.
     client_max_body_size 3m;
+    # Nothing a shop says is written to a log here.
+    access_log off;
     set $brain "${BRAIN_URL}";
     # No relay configured (the default outside docker compose): answer at once so the app falls back.
     if ($brain = "") { return 503; }

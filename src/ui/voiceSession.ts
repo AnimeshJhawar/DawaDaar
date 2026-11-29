@@ -35,7 +35,7 @@ export const assistant = createSession({
   listen: (onInterim) => {
     beep();
     const s = getState();
-    return useCloudEars() ? cloudListen(lang(), onInterim, shopTerms(s.meds, s.customers)) : listenOnce(lang(), onInterim);
+    return useCloudEars() ? cloudListen(lang(), onInterim, shopTerms(s.meds)) : listenOnce(lang(), onInterim);
   },
   canListen: () => canListen() || useCloudEars(),
   run: async (text) => { const r = await handleAsync(text, understand, catalogueFor); if (!r.stale) showReply(r); return r; },
