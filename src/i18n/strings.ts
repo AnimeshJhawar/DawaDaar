@@ -5,7 +5,7 @@ const S = {
   home: ['होम', 'Home'], bill: ['बिल', 'Bill'], stock: ['स्टॉक', 'Stock'], orders: ['ऑर्डर', 'Orders'],
   udhaar: ['उधार', 'Udhaar'], insights: ['रिपोर्ट', 'Insights'], more: ['और', 'More'], customer: ['ग्राहक', 'Customer'],
   holdToTalk: ['दबाकर बोलिए', 'Hold to talk'],
-  help: ['मदद', 'Help'], talk: ['बोलिए', 'Talk'], talkTo: ['दवादार से बोलिए', 'Talk to DawaDaar'], assistantName: ['दवादार', 'DawaDaar'], you: ['आप', 'You'], talkHint: ['यहाँ दबाइए और बोलिए: बिल, स्टॉक, उधार, रिपोर्ट', 'Tap here and talk: bills, stock, udhaar, reports'],
+  help: ['मदद', 'Help'], talk: ['बोलिए', 'Talk'], talkTo: ['दवादार से बोलिए', 'Talk to DawaDaar'], assistantName: ['दवादार', 'DawaDaar'], you: ['आप', 'You'], clearChat: ['बातचीत मिटाएं', 'Clear chat'], conversation: ['बातचीत', 'Conversation'], talkHint: ['यहाँ दबाइए और बोलिए: बिल, स्टॉक, उधार, रिपोर्ट', 'Tap here and talk: bills, stock, udhaar, reports'],
   stListening: ['दवादार सुन रही है...', 'DawaDaar is listening...'], stSpeaking: ['दवादार बोल रही है...', 'DawaDaar is speaking...'], stThinking: ['दवादार सोच रही है...', 'DawaDaar is thinking...'],
   stTyping: ['लिखकर बताइए', 'Type your request'], stDone: ['हो गया', 'Done'],
   savedUndo: ['सेव हुआ · वापस लें', 'Saved · Undo'], showConversation: ['पूरी बातचीत दिखाएं', 'Show the conversation'],

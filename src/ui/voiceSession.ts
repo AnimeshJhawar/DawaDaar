@@ -5,8 +5,8 @@ import { route } from '../voice/brain';
 import { catalogueFor } from './catalogue';
 import { createSession, voiceActive } from '../voice/session';
 import { beep, canListen, listenOnce, onVoiceStuck, speakAsync } from '../voice/speech';
-import { canRecord, cloudListen, cloudSpeak, loadEngines, shopTerms, stopCloudSpeaking, voiceEngines } from '../voice/cloud';
-import { addTurn, connectAssistant, resetTurns, say, setInterim, setNotice, setStatus, showReply } from './ui';
+import { canRecord, cloudListen, cloudSpeak, loadEngines, shopTerms, stopCloudSpeaking, voiceEngines, warmSpeech } from '../voice/cloud';
+import { addTurn, connectAssistant, resetTurns, say, setInterim, setNotice, setSpokenPart, setStatus, showReply } from './ui';
 import { createSpaceTalk } from './spaceTalk';
 
 let greeted = false;
@@ -27,11 +27,17 @@ function greeting(): string {
 }
 
 // Sarvam through brain when it is on (listens to Hindi-English mix, speaks without Chrome's voice); else the browser.
-void loadEngines();
+// Lines said often are made ready once, so they play at once (founder, 29 Nov: quicker voice-to-voice). If a line here
+// drifts from its source it is simply fetched when said, as any other line.
+const OFTEN = {
+  hi: ['जी, बोलिए।', 'ठीक है।', 'दवा, बिल, स्टॉक, ऑर्डर या उधार, किस बारे में?', 'कुछ सुनाई नहीं दिया, फिर से बोलिए।'],
+  en: ['Yes, go ahead.', 'OK.', 'Medicines, bills, stock, orders or udhaar: which one?', "I didn't hear anything, please say it again."],
+};
+void loadEngines().then((e) => { if (e.tts) void warmSpeech(OFTEN[lang()], lang()); });
 const useCloudEars = () => voiceEngines().stt !== null && canRecord();
 
 export const assistant = createSession({
-  speak: (text) => (voiceEngines().tts ? cloudSpeak(text, lang()) : speakAsync(text, lang())),
+  speak: (text) => (voiceEngines().tts ? cloudSpeak(text, lang(), setSpokenPart) : speakAsync(text, lang())),
   stopSpeaking: stopCloudSpeaking,
   listen: (onInterim) => {
     beep();
