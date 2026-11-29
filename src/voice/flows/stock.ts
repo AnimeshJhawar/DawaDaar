@@ -33,13 +33,16 @@ export function findSupplier(spoken: string): { id: string; name: string } | nul
   const exact = matchName(words.join(' '), s.suppliers);
   if (exact) return s.suppliers.find((x) => x.id === exact.id)!;
   // Every spoken word close to a word of the name (so "ट्रेडर्स" alone is not enough), or the whole name run together.
+  // The name's own first word must be heard too ("sakshi traders" is not Lakshmi Traders).
   const score = (name: string) => {
     const own = normalize(name).split(' ');
     const each = words.map((w) => Math.max(...own.map((o) => wordScore(w, o))));
-    return Math.max(Math.min(...each), wordScore(words.join(''), name));
+    const first = Math.max(...words.map((w) => wordScore(w, own[0])));
+    const joined = wordScore(words.join(''), name);
+    return joined >= 0.85 ? joined : first >= 0.68 ? Math.min(...each) : 0;
   };
   const ranked = s.suppliers.map((x) => ({ x, sc: score(x.name) })).sort((a, b) => b.sc - a.sc);
-  if (!ranked.length || ranked[0].sc < 0.72 || (ranked[1] && ranked[0].sc - ranked[1].sc < 0.1)) return null;
+  if (!ranked.length || ranked[0].sc < 0.68 || (ranked[1] && ranked[0].sc - ranked[1].sc < 0.1)) return null;
   return ranked[0].x;
 }
 

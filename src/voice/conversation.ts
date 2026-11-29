@@ -2,8 +2,9 @@ import { strengthsOf } from '../domain/catalogue';
 import { ACTION_LINES, ADD_WORDS, AMBIGUOUS_PLACE, CLEAR_PLACE, actionById, matchExample } from '../domain/actions';
 import { canon, interpret, numbersSaid, type BillItem, type Intent, type Pending } from '../domain/intents';
 import { nearExpiry, stockOf, stockSummary, substitutes, toBase } from '../domain/inventory';
-import { firstNumber, Line } from '../domain/line';
-import { W } from '../domain/vocabulary';
+import { firstNumber, Line, unitOf } from '../domain/line';
+import { readNumber } from '../domain/numbers';
+import { NEGATION, RELATIONS, W } from '../domain/vocabulary';
 import { customerIn, customersIn } from '../domain/questions';
 import { todayNumbers } from '../domain/today';
 import { balance } from '../domain/ledger';
@@ -52,7 +53,7 @@ export function ask(step: Step): Reply {
 }
 export function confirm(question: () => string, onYes: () => Reply, onNo: () => Reply, card?: () => Card | undefined): Reply {
   return ask({
-    parse: { kind: 'yesno' },
+    parse: { kind: 'yesno', words: normalize(question()).split(' ') },
     ask: () => ({ text: question(), buttons: yesNo(), card: card?.() }),
     on: (i) => {
       if (i.type === 'yes') { pending = null; return onYes(); }
@@ -129,7 +130,8 @@ function parseLine(raw: string): Intent {
   heard = raw.trim();
   const s = store.getState();
   const ctx = { meds: s.meds, customers: s.customers, suppliers: s.suppliers };
-  const text = pending?.parse.kind === 'name' ? raw : withPronouns(raw, ctx);
+  // A name, or a yes to a question ("save it", "do it"), is taken as said: "it" there is not the last medicine.
+  const text = pending?.parse.kind === 'name' || pending?.parse.kind === 'yesno' ? raw : withPronouns(raw, ctx);
   if (pending?.parse.kind === 'pick') {
     const asPick = interpret(text, { ...ctx, pending: pending.parse });
     if (asPick.type === 'pick' && asPick.ordinal) return asPick;
@@ -167,59 +169,91 @@ const COMMANDS = new Set<Intent['type']>(['nav', 'bill.add', 'bill.remove', 'bil
   'ask.stock', 'ask.sales', 'ask.expiry', 'ask.substitute', 'ask.udhaar', 'ask.udhaarAll', 'ask.top', 'ask.stockAll', 'ask.meaning', 'chat',
   'udhaar.give', 'udhaar.pay', 'ambiguous', 'many', 'brief', 'customer.add', 'supplier.add', 'medicine.add']);
 
-// "क्रोसिन की जगह डोलो", "क्रोसिन नहीं, डोलो देना", "dolo instead of crocin": the medicine on the bill goes, the other comes.
-const SWAP_WORDS = new Set(['जगह', 'jagah', 'jagha', 'instead', 'बदले', 'badle', 'बजाय', 'bajay', 'नहीं', 'नही', 'nahi', 'nahin', 'not'].map(canon));
+// "क्रोसिन की जगह डोलो", "क्रोसिन के बदले डोलो", "क्रोसिन नहीं, डोलो देना", "dolo instead of crocin": the medicine on the
+// bill goes and the other comes. Only in that order around the marker; a question or a "not ... is fine" changes nothing.
+const SWAP_BEFORE = new Set(['जगह', 'jagah', 'jagha', 'बदले', 'badle', 'बजाय', 'bajay'].map(canon));
+const SWAP_NO = new Set(['नहीं', 'नही', 'nahi', 'nahin'].map(canon));
+const SWAP_JOIN = new Set(['की', 'के', 'का', 'ki', 'ke', 'ka', 'of'].map(canon));
+const SWAP_HEDGE = new Set(['चाहिए', 'chahiye', 'है', 'hai', 'तो', 'to', 'ठीक', 'theek', 'fine', 'क्या', 'kya', 'is', 'चलेगा', 'chalega', 'wanted', 'था', 'थी'].map(canon));
 function swapOnBill(text: string): Reply | null {
   const s = store.getState();
-  if (!s.openBill.length || (pending && pending.parse.kind !== 'pick')) return null;
-  const words = canon(text).split(' ');
-  if (!words.some((w) => SWAP_WORDS.has(w))) return null;
-  const said = interpret(words.filter((w) => !SWAP_WORDS.has(w)).join(' '), { meds: s.meds, customers: s.customers, suppliers: s.suppliers, pending: null });
-  if (said.type !== 'bill.add' || said.items.length !== 2) return null;
-  const onBill = said.items.filter((it) => s.openBill.some((l) => l.medicineId === it.medicine.id));
-  if (onBill.length !== 1) return null;
-  const out = onBill[0].medicine;
-  const inn = said.items.find((it) => it !== onBill[0])!;
+  if (!s.openBill.length || (pending && pending.parse.kind !== 'pick') || /\?/.test(text)) return null;
+  const words = canon(text).split(' ').filter(Boolean);
+  let outWords: string[] = [];
+  let inWords: string[] = [];
+  const at = words.findIndex((w) => SWAP_BEFORE.has(w));
+  const no = words.findIndex((w) => SWAP_NO.has(w));
+  const instead = words.indexOf(canon('instead'));
+  if (at > 0) { outWords = words.slice(0, at); inWords = words.slice(at + 1); }
+  else if (instead > 0 && words[instead + 1] === canon('of')) { inWords = words.slice(0, instead); outWords = words.slice(instead + 2); }
+  else if (no > 0 && !words.some((w) => SWAP_HEDGE.has(w))) { outWords = words.slice(0, no); inWords = words.slice(no + 1); }
+  else return null;
+  const strip = (ws: string[]) => ws.filter((w, i) => !(SWAP_JOIN.has(w) && (i === 0 || i === ws.length - 1))).join(' ');
+  const ctx = { meds: s.meds, customers: s.customers, suppliers: s.suppliers, pending: null };
+  const out = interpret(strip(outWords), ctx);
+  const inn = interpret(strip(inWords), ctx);
+  if (out.type !== 'bill.add' || out.items.length !== 1 || inn.type !== 'bill.add' || inn.items.length !== 1) return null;
+  const old = out.items[0].medicine;
+  const add = inn.items[0];
+  if (!s.openBill.some((l) => l.medicineId === old.id) || s.openBill.some((l) => l.medicineId === add.medicine.id)) return null;
   pending = null;
-  // The old one goes only once the new one is on the bill: a guessed name or one out of stock is asked as usual,
-  // and the old medicine stays until then.
-  const want = toBase(inn.medicine, inn.qty, inn.unit);
-  if (stockOf(inn.medicine.id, s.batches) < want) return pickable(addItems([inn], 0));
-  const swap = () => { store.removeFromBill(out.id); return pickable(prefix(L(`${out.nameHi} हटा दी।`, `Removed ${out.name}.`), addItems([{ ...inn, sure: true }], 0))); };
-  if (inn.sure) return swap();
-  return confirm(() => L(`${out.nameHi} की जगह ${name(inn.medicine)}?`, `${name(inn.medicine)} instead of ${out.name}?`), swap, () => pickable(billSummary()));
+  // The old one goes only once the new one is on the bill: a guessed name is asked, one out of stock is said, and the
+  // old medicine stays until then.
+  if (stockOf(add.medicine.id, s.batches) < toBase(add.medicine, add.qty, add.unit)) return pickable(addItems([add], 0));
+  const swap = () => { store.removeFromBill(old.id); return pickable(prefix(L(`${old.nameHi} हटा दी।`, `Removed ${old.name}.`), addItems([{ ...add, sure: true }], 0))); };
+  if (add.sure) return swap();
+  return confirm(() => L(`${old.nameHi} की जगह ${name(add.medicine)}?`, `${name(add.medicine)} instead of ${old.name}?`), swap, () => pickable(billSummary()));
 }
 
+
 // "make it 3", "तीन कर दो", "नहीं, तीन पत्ते": the quantity of what is on the bill is changed, never added to.
+// "show ramesh's old bill", "रमेश की पत्नी के लिए", "ये शर्मा जी का नहीं है": not naming this bill.
+const NOT_NAMING = new Set(['show', 'दिखाओ', 'dikhao', 'old', 'पुराना', 'पुराने', 'purana', 'last', 'पिछला', 'what', 'कब', 'kab', 'क्या', 'kya', 'कितना', 'kitna', 'owe', 'owes', 'pay', 'will', 'खाता', 'खाते', 'account', 'फोन', 'phone', 'call'].map(canon));
+function plainNaming(text: string): boolean {
+  const line = new Line(text);
+  return !/\?/.test(text) && line.size <= 7 && !line.has(NEGATION) && !line.has(RELATIONS) && !canon(text).split(' ').some((w) => NOT_NAMING.has(w));
+}
 const FOR_BILL = new Set(['बिल', 'bill', 'for', 'लिए', 'liye', 'lie', 'नाम', 'naam'].map(canon));
 const SAVE_ASK = /बिल सेव कर दूं\?|Save the bill\?/;
 // "और एक पत्ता पैन भी": more for the same customer.
-const SAME_BILL = new Set(['और', 'aur', 'भी', 'bhi', 'also', 'more', 'plus', 'साथ', 'saath'].map(canon));
+const SAME_BILL = new Set(['और', 'aur', 'भी', 'bhi', 'also', 'more', 'plus', 'साथ', 'saath', 'too'].map(canon));
 const NEW_WORDS = new Set(['नया', 'naya', 'new', 'नई', 'nayi', 'fresh', 'अगला', 'agla', 'next'].map(canon));
+// "आखिरी वाला हटाओ": only these words; "पिछला बिल हटाओ", "आखिरी ऑर्डर हटाओ" are about something else.
+const LAST_OK = new Set(['वाला', 'वाली', 'wala', 'wali', 'one', 'the', 'item', 'दवा', 'dawa', 'दो', 'do', 'करो', 'कर', 'karo', 'kar', 'को', 'ko', 'it', 'please', 'भैया', 'जी'].map(canon));
 const LAST_WORDS = new Set(['आखिरी', 'आखरी', 'aakhri', 'akhri', 'last', 'पिछला', 'पिछली', 'pichla'].map(canon));
 const SET_QTY = new Set(['kar', 'कर', 'karo', 'करो', 'make', 'change', 'बदल', 'बदलो', 'badal', 'badlo', 'set', 'instead'].map(canon));
 const NOT_SET = new Set(['और', 'aur', 'more', 'extra', 'add', 'ऐड', 'plus', 'जोड़', 'जोड़ो', 'jod', 'jodo', 'another'].map(canon));
 const NO_FIRST = new Set(['नहीं', 'नही', 'nahi', 'nahin', 'no', 'not'].map(canon));
 // "500 का", "2 बजे", "फोन": a number that is money, a time or a call is not a quantity.
 const NOT_QTY = new Set(['का', 'ka', 'रुपये', 'रुपए', 'rupaye', 'rupees', 'rs', 'बजे', 'baje', 'फोन', 'phone', 'call', 'कॉल', 'वाला', 'वाली', 'wala', 'wali'].map(canon));
-function changeQty(text: string, intent: Intent): Reply | null {
+// A line that changes a quantity says only that: the number, its unit, "कर दो" / "make it" and a few small words.
+const QTY_OK = new Set(['it', 'to', 'बस', 'bas', 'सिर्फ', 'sirf', 'just', 'only', 'दो', 'do', 'दे', 'de', 'दीजिए', 'कीजिए', 'करना', 'है', 'hai', 'ना', 'na', 'ही', 'hi', 'की', 'के', 'ki', 'ke', 'वो', 'wo', 'उसे', 'use', 'उसको', 'please', 'भैया', 'जी', 'ji'].map(canon));
+const qtyWord = (w: string) => QTY_OK.has(w) || SET_QTY.has(w) || NO_FIRST.has(w) || !!readNumber([w], 0) || !!unitOf(w);
+function changeQty(text: string, intent: Intent, allow: Step | null = null): Reply | null {
   const s = store.getState();
-  if (!s.openBill.length || (pending && pending.parse.kind !== 'pick')) return null;
+  if (!s.openBill.length || (pending && pending.parse.kind !== 'pick' && pending !== allow)) return null;
   const words = canon(text).split(' ').filter(Boolean);
   if (words.some((w) => NOT_SET.has(w) || NOT_QTY.has(w)) || /₹/.test(text)) return null;
   const setting = words.some((w) => SET_QTY.has(w)) || NO_FIRST.has(words[0]);
   if (!setting) return null;
   const onBill = (id: string) => s.openBill.find((l) => l.medicineId === id);
   let rows: { m: Medicine; qty: number; unit: SaleUnit }[] = [];
-  if (intent.type === 'bill.add' && intent.items.length && intent.items.every((it) => onBill(it.medicine.id)) && numbersSaid(text).length) {
+  // A medicine's own strength ("डोलो 650") is not a quantity said.
+  const strengths = intent.type === 'bill.add' ? intent.items.flatMap((it) => (it.medicine.name.match(/\d+/g) ?? []).map(Number)) : [];
+  const own = intent.type === 'bill.add' ? new Set(intent.items.flatMap((it) => [...canon(it.medicine.name).split(' '), ...canon(it.medicine.nameHi).split(' '), ...it.medicine.variant.flatMap((v) => canon(v).split(' '))])) : new Set<string>();
+  if (intent.type === 'bill.add' && intent.items.length && intent.items.every((it) => onBill(it.medicine.id)) && numbersSaid(text).some((n) => !strengths.includes(n)) && words.every((w) => qtyWord(w) || own.has(w))) {
     rows = intent.items.map((it) => ({ m: it.medicine, qty: it.qty, unit: it.unit }));
+  } else if (intent.type === 'bill.add' && intent.items.length && intent.items.every((it) => onBill(it.medicine.id)) && words.every((w) => qtyWord(w) || own.has(w))) {
+    // "डोलो 650 कर दो" with Dolo already on the bill and no quantity: nothing to change, the bill is read back.
+    pending = null;
+    return pickable(prefix(L('यह पहले से बिल में है।', 'That is already on the bill.'), billSummary()));
   } else if (intent.type === 'unclear' || intent.type === 'qty') {
     // No medicine named: the line added last. A short line that is a quantity: with a unit ("तीन पत्ते"), or a
     // bare number with "कर दो" / "make it" ("तीन कर दो"). Never a strength of that medicine ("650").
     const n = firstNumber(new Line(text));
     const last = s.openBill.at(-1)!;
     const m = s.meds.find((x) => x.id === last.medicineId);
-    if (!n || !m || words.length > 5) return null;
+    if (!n || !m || words.length > 5 || !words.every(qtyWord)) return null;
     if (!n.unit && !words.some((w) => SET_QTY.has(w))) return null;
     if ((m.name.match(/\d+/g) ?? []).map(Number).includes(n.value)) return null;
     const unit = n.unit ?? (last.saleUnit === 'tablet' ? 'strip' : last.saleUnit);
@@ -253,7 +287,9 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   turn++;
   // The quick edits below answer the line themselves: a question asked before ("which medicine?") is dropped.
   const quick = (r: Reply): Reply => { wanted = null; return r; };
-  if (saveStep && intent.type === 'bill.add' && !canon(text).split(' ').some((w) => SAME_BILL.has(w))) {
+  // A change to this bill ("डोलो 3 पत्ते कर दो", "make it 3") is an edit, not the next customer.
+  const editing = intent.type === 'bill.add' && intent.items.every((it) => s.openBill.some((l) => l.medicineId === it.medicine.id));
+  if (saveStep && intent.type === 'bill.add' && !editing && !canon(text).split(' ').some((w) => SAME_BILL.has(w))) {
     const total = store.openBillTotal();
     return quick(confirm(
       () => L(`पिछला बिल (${money(total)}) अभी सेव नहीं हुआ। पहले उसे सेव करूँ? "नहीं" कहें तो यह दवा इसी बिल में जुड़ेगी।`, `The last bill (${money(total)}) is not saved yet. Save it first? Say "no" to add this medicine to the same bill.`),
@@ -269,12 +305,12 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   if (intent.type === 'medicine.add' && intent.spokenName) return addMedicineByVoice(intent.spokenName, find);
   const swapped = swapOnBill(text);
   if (swapped) return quick(swapped);
-  const changed = changeQty(text, intent);
+  const changed = changeQty(text, intent, saveStep);
   if (changed) return quick(changed);
   // "आखिरी वाला हटाओ", "remove the last one": the line added last comes off the bill.
   if (s.openBill.length && intent.type !== 'bill.remove' && (!pending || pending.parse.kind === 'pick')) {
     const w = canon(text).split(' ');
-    if (w.some((x) => LAST_WORDS.has(x)) && new Line(text).has(W.remove)) {
+    if (w.some((x) => LAST_WORDS.has(x)) && new Line(text).has(W.remove) && w.every((x) => LAST_WORDS.has(x) || LAST_OK.has(x) || W.remove.includes(x))) {
       const last = s.openBill.at(-1)!;
       const m = s.meds.find((x) => x.id === last.medicineId)!;
       store.removeFromBill(m.id);
@@ -293,7 +329,7 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   // "this is for sharma ji", "ये बिल शर्मा जी का है": the open bill is in that customer's name, and nothing is added.
   // Only with "bill" or "for" words: "रमेश वर्मा का खाता खोलो" or "शर्मा जी को फोन करना है" are not about this bill.
   const forBill = (intent.type === 'nav' && intent.screen === 'bill') || ((intent.type === 'bill.add' || intent.type === 'unclear') && canon(text).split(' ').some((w) => FOR_BILL.has(w)));
-  if (s.openBill.length && (!pending || pending.parse.kind === 'pick') && forBill && !numbersSaid(text).length) {
+  if (s.openBill.length && (!pending || pending.parse.kind === 'pick') && forBill && !numbersSaid(text).length && plainNaming(text)) {
     const raw = new Line(text);
     const who = findMedicine(raw.tokens, s.meds).status === 'none' ? customerIn(raw, s.customers) : null;
     if (who) { setBillFor(who); pending = null; return quick(pickable(prefix(L(`ठीक है, बिल ${who} के नाम पर।`, `OK, the bill is in ${who}'s name.`), billSummary()))); }
@@ -301,7 +337,7 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   // A bill opened in a name that came to nothing does not name the next customer's bill.
   if (namedFirst && intent.type !== 'bill.add' && intent.type !== 'ambiguous' && !(intent.type === 'nav' && intent.screen === 'bill')) { namedFirst = false; if (!s.openBill.length) store.setBillFor(null); }
   // "रमेश वर्मा के नाम बिल बनाओ" with the medicines still to come: the bill is opened in that name.
-  if (!pending && intent.type === 'nav' && intent.screen === 'bill') {
+  if (!pending && intent.type === 'nav' && intent.screen === 'bill' && plainNaming(text)) {
     const who = customerIn(new Line(text), s.customers);
     if (who) { setBillFor(who); namedFirst = true; return quick(reply(`${who} का बिल। दवा बोलिए।`, `${who}'s bill. Say the medicines.`, { nav: 'bill', again: true })); }
   }

@@ -5,12 +5,13 @@ export { canon } from './vocabulary';
 export { numbersSaid } from './line';
 import type { Period } from './periods';
 import type { Medicine, SaleUnit, Screen } from './types';
-import { ASKED, BARE_WORDS, CAN_DO, GENERIC, GENERIC_SUPPLIER, GIVE, HAVE, HONORIFIC_WORDS, LETTERS, GO_AHEAD, LYING, MAKE_BILL, MEANING, MONTHS, N, NOT_A_PERSON, NAME_JOIN, NEGATION, PERSON_JUNK, BOX, RELATIONS, NEW_CUSTOMER, NEW_MEDICINE, NEW_SUPPLIER, NOT_A_NAME, NOT_SALE, OPTION_WORDS, RECORD_WORDS, TELL, UDHAAR, W, WHATSAPP } from './vocabulary';
+import { ASKED, BARE_WORDS, CAN_DO, GENERIC, GENERIC_SUPPLIER, GIVE, HAVE, HONORIFIC_WORDS, LETTERS, GO_AHEAD, LYING, MAKE_BILL, MEANING, MONTHS, N, NOT_A_PERSON, NAME_JOIN, NEGATION, cleanName, BOX, RELATIONS, NEW_CUSTOMER, NEW_MEDICINE, NEW_SUPPLIER, NOT_A_NAME, NOT_SALE, OPTION_WORDS, RECORD_WORDS, TELL, UDHAAR, W, WHATSAPP } from './vocabulary';
 import { defaultUnit, firstNumber, Line, one, unitOf, verbDo } from './line';
 import { askedIfArrived, bulkWipe, creditQuestion, customerIn, recordsQuestion, stockAll } from './questions';
 
 export type Pending =
-  | { kind: 'yesno' }
+  /** words: the question's own words, which a yes may say back ("हाँ उधार लिख दो"). */
+  | { kind: 'yesno'; words?: string[] }
   | { kind: 'choose'; candidates: Medicine[] }
   | { kind: 'qty'; medicine: Medicine }
   | { kind: 'kind'; medicine: Medicine }
@@ -170,7 +171,7 @@ const NAME_EDGE = N(['for', 'of', 'to', 'from', 'ka', 'ki', 'ke', 'का', 'क
 
 export function customerName(line: Line): string | null {
   const raw = rawCustomerName(line);
-  const kept = raw?.split(' ').filter((w) => w && !PERSON_JUNK.has(w)) ?? [];
+  const kept = raw ? cleanName(raw.split(' ').filter(Boolean)) : [];
   return kept.length ? kept.join(' ') : null;
 }
 function rawCustomerName(line: Line): string | null {
@@ -304,11 +305,19 @@ function stockIn(line: Line, meds: Medicine[]): Intent {
 const JUST_YES = new Set([...W.yes, ...W.send, ...W.filler, ...N(['कर', 'करो', 'करें', 'करिए', 'दो', 'दे', 'दें', 'दीजिए', 'do', 'de', 'karo', 'kar', 'kardo', 'save', 'सेव', 'बिल', 'bill',
   'go', 'ahead', 'please', 'डाल', 'डालो', 'daal', 'dalo', 'लिख', 'लिखो', 'likh', 'likho', 'ले', 'लो', 'le', 'lo', 'रख', 'रखो', 'rakh', 'rakho', 'जोड़', 'जोड़ो', 'jod', 'jodo', 'add', 'ऐड',
   'हो', 'गया', 'ho', 'gaya', 'अच्छा', 'accha', 'achha', 'acha', 'चलो', 'chalo', 'बढ़िया', 'badhiya', 'fine', 'good', 'great', 'perfect', 'ऑर्डर', 'order', 'में', 'mein', 'me',
-  'स्टॉक', 'stock', 'लिस्ट', 'list', 'भेजो', 'bhejo', 'दिया', 'diya', 'yup', 'yep', 'of', 'course', 'ना', 'na', 'हांजी', 'haanji', 'जी', 'ji', 'हैं', 'hain', 'है', 'hai', 'रद्द', 'radd', 'cancel', 'कैंसल'])].flatMap((w) => w.split(' ')));
-function yesNo(line: Line, ctx: ParseCtx): Intent | null {
+  'स्टॉक', 'stock', 'लिस्ट', 'list', 'भेजो', 'bhejo', 'दिया', 'diya', 'yup', 'yep', 'of', 'course', 'ना', 'na', 'हांजी', 'haanji', 'जी', 'ji', 'हैं', 'hain', 'है', 'hai', 'रद्द', 'radd', 'cancel', 'कैंसल',
+  'बना', 'बनाओ', 'bana', 'banao', 'बस', 'bas', 'इतना', 'itna', 'ही', 'hi', 'प्रिंट', 'print', 'सर', 'फिर', 'phir', 'भी', 'bhi',
+  'confirm', 'confirmed', 'right', 'record', 'yes', 'sure', 'the', 'thats', 's', 'that', 'its', 'all', 'पैसे', 'paise', 'मिल', 'मिले', 'mil', 'गए', 'gaye', 'बिलकुल', 'please'])].flatMap((w) => w.split(' ')));
+function yesNo(line: Line, ctx: ParseCtx, words?: string[]): Intent | null {
   if (line.size > 5) return null;
   if (findMedicine(line.tokens, ctx.meds).status !== 'none') return null;
-  if (line.has(W.no)) return { type: 'no' };
+  // "हाँ सेव कर दो ना": a ना at the end of a yes asks, it does not refuse.
+  const tailNa = line.tokens.length > 1 && ['ना', 'na'].map(normalize).includes(line.tokens.at(-1)!) && line.has(W.yes);
+  const body = tailNa ? new Line(line.tokens.slice(0, -1).join(' ')) : line;
+  if (body.has(W.no)) return { type: 'no' };
+  // The question's own words said back are part of the yes ("हाँ उधार लिख दो" to "₹300 उधार लिख दूं?").
+  const echo = new Set(words ?? []);
+  if ((body.has(W.yes) || body.has(W.send)) && body.tokens.every((t) => JUST_YES.has(t) || echo.has(t))) return { type: 'yes' };
   // Only a yes and nothing more is a yes: "हाँ UPI से", "हाँ 600", "हाँ रुको", "yes but 400" say something else,
   // and run as what they say (or the question is asked again). Saving on half of a sentence saves the wrong thing.
   if ((line.has(W.yes) || line.has(W.send)) && line.tokens.every((t) => JUST_YES.has(t))) return { type: 'yes' };
@@ -320,9 +329,11 @@ function yesNo(line: Line, ctx: ParseCtx): Intent | null {
   return null;
 }
 
+// "कितना", not "बाकी": "बाकी नकद" (the rest in cash) settles the bill.
+const HOW_MUCH = N(['कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'kitni', 'how much', 'how many']);
 function payment(line: Line): Intent | null {
   // "आज कितना cash आया" asks; "रमेश ने उधार चुका दिया" is money that came in. Neither settles the open bill.
-  if (line.has(W.howMuch)) return line.has(W.cashW) || line.has(W.upiW) ? { type: 'ask.sales', period: 'today' } : null;
+  if (line.has(HOW_MUCH)) return line.has(W.cashW) || line.has(W.upiW) ? { type: 'ask.sales', period: 'today' } : null;
   if (line.has(W.account) && line.has(W.paid) && !line.has(W.payLater)) return null;
   if (line.has(W.cashW)) return { type: 'bill.pay', payment: 'cash', customerName: null };
   if (line.has(W.upiW)) return { type: 'bill.pay', payment: 'upi', customerName: null };
@@ -335,7 +346,7 @@ function answer(line: Line, p: Pending, ctx: ParseCtx): Intent {
   if (p.kind !== 'yesno' && line.has(W.cancel)) return { type: 'no' };
   switch (p.kind) {
     case 'yesno':
-      return yesNo(line, ctx) ?? unclear;
+      return yesNo(line, ctx, p.words) ?? unclear;
     case 'choose': {
       const byVariant = p.candidates.filter((m) => m.variant.some((v) => line.tokens.includes(normalize(v))));
       if (byVariant.length === 1) return { type: 'chose', medicine: byVariant[0] };
@@ -371,7 +382,7 @@ function answer(line: Line, p: Pending, ctx: ParseCtx): Intent {
       // "हाँ" or "ok" is not anyone's name: ask again.
       if (line.size <= 2 && line.has(W.yes)) return unclear;
       // "उधार में", "दोनों", "के नाम पर बनाओ": payment and command words are nobody's name.
-      const kept = line.tokens.filter((w) => !PERSON_JUNK.has(w));
+      const kept = cleanName(line.tokens);
       const name = kept.length ? normalize(kept.join(' ')) : '';
       return name ? { type: 'name', name } : unclear;
     }
@@ -496,9 +507,11 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
   }
   let intent = interpretLine(text, ctx);
   // "Aastha Medicos से डोलो 10 पत्ते मंगवाओ": the supplier said is the one it is ordered from.
+  // Only the supplier's own first word counts ("mehta traders" is not Lakshmi Traders), and never with a "not".
   if (!ctx.pending && intent.type === 'order.add' && !intent.supplierName) {
-    const sup = nameInText(new Line(text).tokens.join(' '), ctx.suppliers);
-    if (sup && sup.score >= 0.85) intent = { ...intent, supplierName: ctx.suppliers.find((x) => x.id === sup.id)!.name };
+    const line = new Line(text);
+    const sup = line.has(NEGATION) ? undefined : ctx.suppliers.find((x) => line.tokens.some((t) => wordScore(t, normalize(x.name).split(' ')[0]) >= 0.9));
+    if (sup) intent = { ...intent, supplierName: sup.name };
   }
   // "two strips dolo 650, what does that mean?": explained, never billed.
   if (!ctx.pending && intent.type === 'bill.add' && intent.items.length === 1 && new Line(text).has(MEANING)) return { type: 'ask.meaning', item: intent.items[0] };

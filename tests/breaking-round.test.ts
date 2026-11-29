@@ -409,3 +409,96 @@ describe('review: the quick bill edits never fire on other lines', () => {
     expect(r.share).toBeTruthy();
   });
 });
+
+describe('round 2: the shortcuts fire only on their exact pattern', () => {
+  const names = () => store.getState().openBill.map((l) => store.getState().meds.find((m) => m.id === l.medicineId)!.name);
+  const doloQty = () => store.getState().openBill.find((l) => store.getState().meds.find((m) => m.id === l.medicineId)?.name === 'Dolo 650')?.qty;
+  it.each(['डोलो दो, क्रोसिन एडवांस नहीं', 'क्रोसिन एडवांस नहीं चाहिए, डोलो ठीक है', 'क्रोसिन एडवांस नहीं है तो डोलो ही दो', 'is calpol fine instead of dolo?', 'not crocin advance, dolo is fine', 'customer wanted crocin 650 not dolo'])('"%s" never takes Dolo off the bill', async (line) => {
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    await say('डोलो दो पत्ते');
+    await say(line);
+    expect(names()).toContain('Dolo 650');
+  });
+  it('"ये शर्मा जी का नहीं है" then "उधार में" + "हाँ" never puts credit on Sharma ji', async () => {
+    const before = store.getState().ledger.length;
+    await say('डोलो दो पत्ते'); await say('ये शर्मा जी का नहीं है'); await say('उधार में'); await say('हाँ');
+    const sharma = store.getState().customers.find((c) => c.name === 'शर्मा जी')!;
+    expect(store.getState().ledger.slice(before).filter((e) => e.customerId === sharma.id)).toHaveLength(0);
+  });
+  it.each(['शर्मा जी का फोन आया था', 'शर्मा जी कब आएंगे', 'what does sharma ji owe', 'sharma ji will pay tomorrow', 'show ramesh verma\'s old bill', 'रमेश वर्मा के खाते में मत डालना', 'रमेश वर्मा की पत्नी के लिए', 'ramesh verma\'s son'])('"%s" does not rename the open bill', async (line) => {
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    await say('डोलो दो पत्ते');
+    await say(line);
+    expect(store.getState().billFor ?? null).toBeNull();
+  });
+  it.each(['10 रुपये कम कर दो', '60 रुपये कर दो', 'नहीं 500 दिए', '500 जमा कर दो', 'no, the customer paid 100', '650 कर दो', '10 पत्ते ऑर्डर कर दो', 'कल 3 बजे कर देंगे', 'no not 3', 'डोलो 650 कर दो'])('"%s" leaves Dolo at 2 strips', async (line) => {
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    await say('डोलो दो पत्ते');
+    await say(line);
+    expect(doloQty()).toBe(30);
+  });
+  it.each(['पिछला बिल हटाओ', 'आखिरी ऑर्डर हटाओ', 'remove last month\'s order', 'पिछली बार वाला उधार हटाओ'])('"%s" does not remove the last bill line', async (line) => {
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    await say('डोलो दो पत्ते');
+    await say(line);
+    expect(names()).toContain('Dolo 650');
+  });
+  it.each(['डोलो 3 पत्ते कर दो', 'make it 3'])('"%s" at the save question changes this bill, not a new one', async (line) => {
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    const n = store.getState().bills.length;
+    await say('डोलो दो पत्ते'); await say(store.getState().lang === 'hi' ? 'नकद' : 'cash');
+    await say(line);
+    expect(store.getState().bills.length).toBe(n);
+    expect(doloQty()).toBe(45);
+  });
+  it.each(['save it', 'yes save it', 'do it'])('"%s" at the save question saves, with no extra Dolo', async (line) => {
+    store.setLang('en');
+    const n = store.getState().bills.length;
+    await say('dolo 2 strips'); await say('cash');
+    await say(line);
+    expect(store.getState().bills.length).toBe(n + 1);
+    expect(store.getState().openBill).toHaveLength(0);
+  });
+  it.each(['order 10 strips dolo from mehta traders', 'order 10 strips dolo, not from aastha medicos'])('"%s" does not pick a supplier from a shared word or a "not"', async (line) => {
+    store.setLang('en');
+    const r = await say(line);
+    if (r.buttons.some((x) => x.label === 'Yes')) await say('yes');
+    const s = store.getState();
+    const o = s.orders.find((x) => s.meds.find((m) => m.id === x.medicineId)?.name === 'Dolo 650' && x.status === 'open');
+    const aastha = s.suppliers.find((x) => x.name === 'Aastha Medicos')!;
+    if (o) expect(o.supplierId === aastha.id && /not/.test(line)).toBe(false);
+    expect(r.text).not.toMatch(/from Lakshmi Traders|from Aastha Medicos/);
+  });
+  it.each(['sakshi traders', 'rashmi traders', 'asthana medicos', 'shreeram distributors'])('supplier "%s" is not matched to a known one', async (line) => {
+    await say('Meftal Spas के 10 पत्ते आए'); await say('हाँ');
+    const r = await say(line);
+    expect(r.text).toMatch(/नया सप्लायर/);
+  });
+  it.each(['हाँ बना दो', 'हाँ बस', 'हाँ बस इतना ही', 'हाँ जी सर', 'हाँ सेव कर दो ना', 'yes confirm', 'yes that\'s right', 'sure, save the bill'])('"%s" saves at the save question', async (line) => {
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    const n = store.getState().bills.length;
+    await say('डोलो दो पत्ते'); await say(store.getState().lang === 'hi' ? 'नकद' : 'cash');
+    await say(line);
+    expect(store.getState().bills.length).toBe(n + 1);
+  });
+  it('"हाँ उधार लिख दो" at "₹300 उधार लिख दूं?" writes it', async () => {
+    const before = store.getState().ledger.length;
+    await say('शर्मा जी को 300 उधार दिया');
+    await say('हाँ उधार लिख दो');
+    expect(store.getState().ledger.length).toBe(before + 1);
+  });
+  it.each([['souvik kar', 'souvik kar'], ['ravi do', 'ravi do'], ['अमित बना', 'अमित बना']])('the new customer "%s" keeps the whole name', async (said, kept) => {
+    store.setLang(/[ऀ-ॿ]/.test(said) ? 'hi' : 'en');
+    await say('Electral Powder 5 add करो'); await say('दोनों');
+    const r = await say(said);
+    expect(r.text).toContain(kept);
+  });
+  it('"बाकी नकद" with a bill open is cash', async () => {
+    await say('डोलो दो पत्ते');
+    expect((await say('बाकी नकद')).text).toMatch(/नकद। बिल सेव/);
+  });
+  it.each(['last 30 days sales', 'this week\'s sales'])('"%s" answers the right period', async (line) => {
+    store.setLang('en');
+    expect((await say(line)).text).toMatch(/last (30|7) days/);
+  });
+});

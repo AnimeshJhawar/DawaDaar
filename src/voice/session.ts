@@ -35,7 +35,7 @@ export const MAX_TURNS = 80;
 export const voiceActive = (s: SessionStatus) => s !== 'closed' && s !== 'done';
 const CLOSE_AFTER_MS = 2500;
 
-const STOP = new Set(['रुको', 'रुकिए', 'बस', 'बस करो', 'बंद', 'बंद करो', 'कुछ नहीं', 'ruko', 'bas', 'bas karo', 'band', 'band karo', 'kuch nahi', 'stop', 'close', 'that s all', 'thats all', 'nothing'].map(normalize));
+const STOP = new Set(['रुको', 'रुकिए', 'बस', 'बस करो', 'बंद', 'बंद करो', 'कुछ नहीं', 'ruko', 'bas', 'bas karo', 'band', 'band karo', 'kuch nahi', 'stop', 'close', 'that s all', 'thats all', 'that all', 'nothing'].map(normalize));
 
 /** A short line that only means "stop listening". */
 export function isStop(text: string): boolean {

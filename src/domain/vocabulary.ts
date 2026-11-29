@@ -38,7 +38,7 @@ neverMedicine(['पान', 'ना', 'ने', 'नी', 'अपन', 'apan', '
   // Latin "mein" and "total" joined read like "menthol" (Vicks's salt): everyday words never match a medicine.
   'mein', 'me', 'total', 'टोटल', 'kitna', 'कितना', 'kitni', 'कितनी']);
 export const W = {
-  yes: N(['haan', 'han', 'haa', 'ha', 'हाँ', 'हां', 'हा', 'हान', 'सेव', 'save', 'sahi', 'सही', 'theek', 'ठीक', 'yes', 'ok', 'okay', 'ओके', 'bilkul', 'बिल्कुल', 'kar do', 'कर दो', 'yeah', 'sure', 'correct', 'right', 'done', 'हो गया', 'ho gaya', 'bhej di', 'भेज दी', 'bhej diya', 'भेज दिया', 'sent']),
+  yes: N(['haan', 'han', 'haa', 'ha', 'हाँ', 'हां', 'हा', 'हान', 'सेव', 'save', 'do it', 'go ahead', 'sahi', 'सही', 'theek', 'ठीक', 'yes', 'ok', 'okay', 'ओके', 'bilkul', 'बिल्कुल', 'kar do', 'कर दो', 'yeah', 'sure', 'correct', 'right', 'done', 'हो गया', 'ho gaya', 'bhej di', 'भेज दी', 'bhej diya', 'भेज दिया', 'sent']),
   no: N(['nahi', 'nahin', 'nai', 'नहीं', 'नही', 'galat', 'गलत', 'no', 'mat', 'मत', 'rehne do', 'रहने दो', 'not', 'wrong', 'ना']),
   cancel: N(['रद्द', 'radd', 'cancel', 'कैंसल', 'कैंसिल', 'cancil', 'छोड़ो', 'chhodo', 'रहने दो', 'rehne do']),
   send: N(['bhej', 'भेज', 'send']),
@@ -171,6 +171,24 @@ export const PERSON_JUNK = new Set(N(['उधार', 'उधारी', 'udhaar
 export const BOX = N(['box', 'boxes', 'डिब्बा', 'डिब्बे', 'dibba', 'dibbe', 'dabba', 'dabbe', 'डब्बा', 'डब्बे', 'पैकेट', 'packet', 'packets']);
 /** Someone related to a customer ("रमेश की पत्नी", "Sharma ji's son"): not the customer. */
 export const RELATIONS = N(['पत्नी', 'बीवी', 'पति', 'बेटा', 'बेटे', 'बेटी', 'बहन', 'माँ', 'मां', 'पापा', 'पिता', 'बच्चा', 'बच्चे', 'patni', 'biwi', 'pati', 'beta', 'bete', 'beti', 'bahan', 'behen', 'wife', 'husband', 'son', 'daughter', 'brother', 'sister', 'mother', 'father']);
+const PAYMENT_JUNK = new Set(N(['उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'credit', 'खाते', 'खाता', 'khate', 'khata', 'account', 'नकद', 'नगद', 'कैश', 'cash', 'naqad', 'nakad', 'upi', 'यूपीआई', 'दोनों', 'दोनो', 'both']));
+/**
+ * The person's name out of an answer: "उधार में रखो", "के नाम पर बनाओ" around a name come off, but a name's own
+ * last word stays ("Souvik Kar", "Ravi Do"). Words come off only from the edges, as a run of two or more, or a
+ * payment word; a line of nothing but such words is no name.
+ */
+export function cleanName(tokens: string[]): string[] {
+  if (tokens.every((t) => PERSON_JUNK.has(t))) return [];
+  let a = 0;
+  let b = tokens.length;
+  const run = (from: number, step: number) => { let n = 0; for (let i = from; i >= 0 && i < tokens.length && PERSON_JUNK.has(tokens[i]); i += step) n++; return n; };
+  const strips = (from: number, n: number, step: number) => n >= 2 || Array.from({ length: n }, (_, k) => tokens[from + k * step]).some((t) => PAYMENT_JUNK.has(t));
+  const lead = run(0, 1);
+  if (lead && strips(0, lead, 1)) a = lead;
+  const tail = run(tokens.length - 1, -1);
+  if (tail && strips(tokens.length - 1, tail, -1)) b = tokens.length - tail;
+  return tokens.slice(a, Math.max(a, b));
+}
 export const NEGATION = N(['नहीं', 'नही', 'nahi', 'nahin', 'मत', 'mat', 'not', 'no', "don't", 'dont']);
 export const GIVE = N(['दे दो', 'दे दीजिए', 'दो', 'दे', 'de do', 'de', 'give', 'dena', 'देना', 'chahiye', 'चाहिए']);
 export const SALE_W = N(['सेल', 'sale', 'sales', 'बिक्री', 'bikri', 'कमाई', 'kamai', 'धंधा', 'धन्धा', 'dhandha', 'dhanda', 'collection', 'कलेक्शन', 'गल्ला', 'galla', 'बिका', 'bika', 'बिकी', 'biki', 'बिके', 'bike', 'बिकता', 'bikta', 'बिकती', 'bikti', 'sold', 'sell', 'sells', 'selling', 'business', 'बिज़नेस', 'पैसे आए', 'पैसे आये', 'paise aaye', 'paisa aaya', 'earning', 'earnings', 'कमाया', 'kamaya', 'गल्ले', 'galle', 'बिक', 'bik', 'बिकने', 'bikne']);
@@ -186,7 +204,7 @@ export const TOP_W = N(['सबसे ज्यादा', 'सबसे ज़�
 export const YESTERDAY = N(['कल', 'kal', 'yesterday']);
 export const FUTURE = N(['आना', 'aana', 'आएगा', 'aayega', 'आएगी', 'tomorrow', 'सुबह', 'subah', 'करेंगे', 'karenge', 'मिलेगा', 'milega', 'देना', 'dena']);
 export const WEEK = N(['last 7 days', '7 days', 'seven days', '7 दिन', 'सात दिन', '7 din', 'saat din', '7 दिनों', 'सात दिनों', '7 dinon', 'saat dinon', 'हफ़्ता', 'हफ़्ते', 'हफ्ते', 'हफ्ता', 'हफ़्ते', 'hafte', 'hafta', 'week', 'weekly']);
-export const MONTH = N(['महीने', 'महीना', 'mahine', 'mahina', 'month', 'monthly', '30 दिन', 'तीस दिन', '30 din']);
+export const MONTH = N(['महीने', 'महीना', 'mahine', 'mahina', 'month', 'monthly', '30 दिन', 'तीस दिन', '30 din', '30 days', 'thirty days', '30 दिनों']);
 export const ORDERED = N(['मंगवाई', 'मंगवाया', 'मंगवाए', 'मंगाई', 'मंगाया', 'mangwai', 'mangwaya', 'mangwaye', 'mangai', 'mangaya', 'ordered', 'pending order', 'order pending', 'on order']);
 export const CAN_DO = N(['what can you do', 'what all can you do', 'how can you help', 'what do you do', 'क्या क्या कर सकते', 'क्या क्या कर सकती', 'kya kya kar sakte', 'kya kya kar sakti', 'तुम क्या करते', 'आप क्या करते', 'tum kya karte', 'aap kya karte', 'features', 'feature', 'फीचर', 'फीचर्स', 'capabilities', 'kya kya hota', 'क्या क्या होता']);
 export const GENERIC = new Set(N(['दवा', 'दवाई', 'dawa', 'dawai', 'medicine', 'medicines', 'पत्ता', 'पत्ते', 'patta', 'patte', 'गोली', 'goli', 'tablet', 'strip', 'कुछ', 'kuch', 'एक', 'ek', 'वो', 'wo', 'वाली', 'वाला']));
