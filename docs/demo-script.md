@@ -7,8 +7,8 @@ Every line below was run through the app, in order, on a fresh demo shop on 30 N
 1. **You record the screen once**, speaking the commands yourself (QuickTime: File, New Screen Recording, Options,
    Microphone: your Mac's mic; or Loom). DawaDaar's replies come out of the speakers and the mic picks them up, so the
    recording has both voices. Keep the volume medium.
-2. **You record the narration separately**: the two short blocks under "Narration" below, in your own voice, as a voice
-   memo on your phone or Mac, in a quiet room. About 40 seconds in all. A real founder's voice over the opening and the
+2. **You record the narration separately**: the owner's story below (an opening, one line per step, a close), in your
+   own voice, as voice memos on your phone or Mac, in a quiet room. About 55 seconds in all. A real founder's voice over the opening and the
    close works better than a generated one; the middle is the product talking for itself.
 3. **I edit**: cut the waiting, put the narration at the start and the end, add English captions under every Hindi line
    (for viewers who do not speak Hindi), a title card and an end card with the links, and keep it under 3:00. Send me the
@@ -18,18 +18,33 @@ Before recording: open https://dawadaar.up.railway.app in Chrome, **More, Reset 
 the microphone, close other tabs and notifications. Speak naturally after the beep; it waits until you finish. If a
 line is misheard, say "नहीं" and say it again: that is the product working, nothing is saved without a yes.
 
-## Narration
+## The owner's story (your voice)
 
-**Opening (over the Home screen, about 15 s):**
-"In a small town, the nearest chemist is often the only one. Its stock lives in a notebook, so when a medicine runs
-out, nobody saw it coming, and the patient hears 'नहीं है'. Software exists, but typing in the whole shelf first is a
-wall. DawaDaar is a counter you just talk to, in Hindi, English or both."
+You play the owner of the demo shop, Balaji Medical Store. Record each block below as its own voice memo, in one take, in a
+quiet room. The edit plays the opening over the home screen, each step line over that step's chapter card (the app pauses
+there), and the close over the end. About 55 seconds of voice in all.
 
-**Closing (over Reports, about 20 s):**
-"No setup: the shelf fills itself from a catalogue of 2.4 lakh medicines as stock arrives. Everyday lines are understood
-on the phone, free; only an unclear line goes to an open-weight AI model, and the shop's data never leaves the device. Nothing
-about money or stock is saved without a yes, and each shop's voice cost has a daily ceiling. DawaDaar is live at
-dawadaar.up.railway.app."
+**Opening (about 15 s):**
+"Let me show you a day at a small-town chemist. I run Balaji Medical Store. For many families here, mine is the only
+chemist nearby. My stock lives in a notebook and in my head, so when a medicine runs out, I find out when a patient is
+already at the counter. With DawaDaar, I just talk."
+
+**Before each step (3 to 5 s each):**
+
+| Step | You say |
+|---|---|
+| 1. Customer request | "First thing: a customer messaged from home asking if Telma 40 is in. I answer from the counter." |
+| 2. A bill on credit | "Ramesh ji is a regular and pays at the month's end. I say his bill the way I'd tell my helper." |
+| 3. A missed sale | "Crocin 650 has run out. Earlier that sale just vanished. Now it's noted, the patient still gets the same salt, and it goes on my order list." |
+| 4. Setup by voice | "A delivery came in, with a medicine I've never stocked before. I don't type anything. I just say what came." |
+| 5. Reports | "In the evening I want to know how the week went, and what sells most." |
+| 6. The add question | "When I'm not clear, it asks instead of guessing: the bill, the order book, or both." |
+| 7. Credit | "Last thing before I close: how much credit is out there." |
+
+**Close (about 15 s):**
+"No setup, no typing, and nothing about money or stock is saved without my yes. My shop's records stay on my phone.
+New medicines come from a catalogue of 2.4 lakh as stock arrives, and each shop's voice cost has a daily ceiling.
+That's DawaDaar. बोलिए, दवादार लिख लेगा. It's live at dawadaar.up.railway.app."
 
 ## Screen recording, in order
 
