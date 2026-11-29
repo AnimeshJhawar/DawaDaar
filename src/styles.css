@@ -1,5 +1,11 @@
 @import 'tailwindcss';
 
+/* Tailwind 4 resets buttons to the plain arrow: anything clickable shows the hand, a disabled button says so (29 Nov). */
+@layer base {
+  button:not(:disabled), [role='button'], a[href], select, summary, label[for], input[type='checkbox'], input[type='radio'] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+
 :root {
   --green: #0b6e4f;
   --green-ink: #ffffff;

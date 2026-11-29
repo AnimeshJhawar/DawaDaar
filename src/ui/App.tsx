@@ -98,14 +98,15 @@ export default function App() {
 /** The mark from the founder's logo, with the name in the language the shop is using. */
 function Brand({ lang, shop }: { lang: 'hi' | 'en'; shop?: string }) {
   const theme = useTheme();
+  // The logo goes Home, as on most sites.
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
+    <button type="button" onClick={() => setScreen('home')} aria-label={t('home', lang)} className="flex min-w-0 items-center gap-2.5 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-green">
       <img src={theme === 'dark' ? '/brand/mark-dark.png' : '/brand/mark-light.png'} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-xl border border-line" />
       <div className="min-w-0">
         <p className="truncate text-xl font-bold leading-tight text-green lg:text-2xl">{lang === 'hi' ? 'दवादार' : 'DawaDaar'}</p>
         {shop && <p className="truncate text-xs text-muted">{shop}</p>}
       </div>
-    </div>
+    </button>
   );
 }
 
