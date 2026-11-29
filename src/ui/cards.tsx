@@ -17,8 +17,9 @@ export function ChatCard({ card, lang }: { card: Card; lang: Lang }) {
   if (card.kind === 'bill') {
     return (
       <div className={box}>
+        {card.for && <p className="bg-bg px-3 py-1.5 text-xs font-semibold text-muted">{L(`${card.for} का बिल`, `Bill for ${card.for}`)}</p>}
         <table className="w-full">
-          <caption className="sr-only">{L('बिल', 'Bill')}</caption>
+          <caption className="sr-only">{card.for ? L(`${card.for} का बिल`, `Bill for ${card.for}`) : L('बिल', 'Bill')}</caption>
           <thead className="bg-bg text-xs text-muted">
             <tr><th scope="col" className="px-3 py-1.5 text-left font-semibold">{L('दवा', 'Medicine')}</th><th scope="col" className="px-2 py-1.5 text-left font-semibold">{L('मात्रा', 'Qty')}</th><th scope="col" className="px-3 py-1.5 text-right font-semibold">{L('रकम', 'Amount')}</th></tr>
           </thead>

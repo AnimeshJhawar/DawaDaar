@@ -332,6 +332,7 @@
   .bcard { width: 100%; margin-top: 7px; border-collapse: separate; border-spacing: 0; background: var(--card); border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; font-weight: 400; }
   .bcard th { text-align: left; font-weight: 600; color: var(--muted); padding: 4px 9px; border-bottom: 1px solid var(--line); }
   .bcard td { padding: 4px 9px; } .bcard th:last-child, .bcard td:last-child { text-align: right; } .bcard td:nth-child(2) { color: var(--muted); }
+  .bcard td.for { background: #F3F1EC; color: var(--muted); font-weight: 600; font-size: 12.5px; border-bottom: 1px solid var(--line); border-radius: 10px 10px 0 0; }
   .bcard .tot td { font-weight: 700; border-top: 1px solid var(--line); color: var(--ink); }
   .hiline { display: flex; align-items: center; gap: 16px; margin-top: 6px; }
   .hiline .hi { margin: 0; line-height: 1; }
@@ -375,8 +376,8 @@
         <div class="pchips"><span class="pchip on">Bill</span><span class="pchip">Order book</span><span class="pchip">Both</span></div>
         <div class="m app">Whose name is the bill in?</div>
         <div class="m me">Ramesh Verma</div>
-        <div class="m app">Added to the bill: Electral Powder 5 tubes. Total ₹110.
-          <table class="bcard"><tr><th>Medicine</th><th>Qty</th><th>Amount</th></tr><tr><td>Electral Powder</td><td>5 tubes</td><td>₹110</td></tr><tr class="tot"><td>Total</td><td></td><td>₹110</td></tr></table>
+        <div class="m app">Added to रमेश वर्मा's bill: Electral Powder 5 tubes. Total ₹110.
+          <table class="bcard"><tr><td class="for" colspan="3">Bill for रमेश वर्मा</td></tr><tr><th>Medicine</th><th>Qty</th><th>Amount</th></tr><tr><td>Electral Powder</td><td>5 tubes</td><td>₹110</td></tr><tr class="tot"><td>Total</td><td></td><td>₹110</td></tr></table>
         </div>
       </div>
     </div>
@@ -510,7 +511,7 @@
           <div class="m app">Whose name is the bill in?</div>
           <div class="pchips"><span class="pchip">No name</span><span class="pchip">गुप्ता जी</span><span class="pchip">शर्मा जी</span></div>
           <div class="m me">Ramesh Verma</div>
-          <div class="m app">Added to the bill: Electral Powder 5 tubes. Total ₹110.</div>
+          <div class="m app">Added to रमेश वर्मा's bill: Electral Powder 5 tubes. Total ₹110.</div>
         </div>
       </div>
       <p style="font-size:16px; line-height:1.35; margin-top:10px"><b>Nothing is saved without a yes</b>; look-alikes and big numbers are asked back.</p>

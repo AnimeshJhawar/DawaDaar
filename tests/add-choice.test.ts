@@ -92,3 +92,11 @@ it('"रमेश वर्मा के नाम दो पत्ते डो
   const r = await say('उधार में');
   expect(r.text).toContain('रमेश वर्मा के खाते में');
 });
+
+it('a bill in a customer\'s name says whose bill it is, in the reply and on its card', async () => {
+  await say('Add Electral Powder quantity 5');
+  await say('bill');
+  const r = await say('Ramesh Verma');
+  expect(r.text).toMatch(/^Added to रमेश वर्मा's bill: Electral Powder 5 tubes/);
+  expect(r.card).toMatchObject({ kind: 'bill', for: 'रमेश वर्मा' });
+});

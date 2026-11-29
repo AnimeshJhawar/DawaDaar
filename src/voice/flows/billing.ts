@@ -87,9 +87,11 @@ export function billSummary(added = false): Reply {
   if (!s.openBill.length) return reply('बिल खाली है।', 'The bill is empty.', { nav: 'bill' });
   const lines = s.openBill.map((l) => { const m = s.meds.find((x) => x.id === l.medicineId)!; return `${name(m)} ${qtyLabel(m, l.qty)}`; }).join(', ');
   const total = store.openBillTotal();
+  // Whose bill it is, when it has a name: the owner said it, so it is said back.
+  const who = s.billFor;
   return {
     text: added
-      ? L(`बिल में जोड़ा: ${lines}। कुल ${money(total)}। और कुछ? बिल पूरा करना हो तो बताइए, पैसे कैसे मिले: नकद, UPI या उधार।`, `Added to the bill: ${lines}. Total ${money(total)}. Anything else? To finish, say how they paid: cash, UPI or credit.`)
+      ? L(`${who ? `${who} के ` : ''}बिल में जोड़ा: ${lines}। कुल ${money(total)}। और कुछ? बिल पूरा करना हो तो बताइए, पैसे कैसे मिले: नकद, UPI या उधार।`, `Added to ${who ? `${who}'s` : 'the'} bill: ${lines}. Total ${money(total)}. Anything else? To finish, say how they paid: cash, UPI or credit.`)
       : L(`बिल: ${lines}। कुल ${money(total)}।`, `Bill: ${lines}. Total ${money(total)}.`),
     buttons: [
       // The chips finish the bill, so they say so.
@@ -98,7 +100,7 @@ export function billSummary(added = false): Reply {
       { label: L('उधार में', 'On credit'), intent: { type: 'bill.pay', payment: 'udhaar', customerName: null } },
     ],
     nav: 'bill',
-    card: billCard(s.openBill.length ? priceRows() : [], total),
+    card: { ...billCard(s.openBill.length ? priceRows() : [], total), ...(who ? { for: who } : {}) },
   };
 }
 
