@@ -212,6 +212,18 @@ const VERB_BEFORE_DO = new Set(['डाल', 'दे', 'कर', 'लिख', '�
 const verbDo = (line: Line, i: number) => (line.tokens[i] === normalize('दो') || line.tokens[i] === 'do') && VERB_BEFORE_DO.has(line.tokens[i - 1] ?? '');
 
 /** First number in the line (outside skipped positions), with the unit word after it if any. */
+/** Every number said in a line ("दस", "10"), leaving out "दो" as the verb "give" ("मंगवा दो"). */
+export function numbersSaid(text: string): number[] {
+  const line = new Line(text);
+  const out: number[] = [];
+  for (let i = 0; i < line.size; i++) {
+    if (verbDo(line, i)) continue;
+    const r = readNumber(line.tokens, i);
+    if (r) out.push(r.value);
+  }
+  return out;
+}
+
 function firstNumber(line: Line, skip: Set<number> = new Set()): { value: number; unit: SaleUnit | null; at: number; end: number } | null {
   for (let i = 0; i < line.size; i++) {
     if (skip.has(i) || verbDo(line, i)) continue;

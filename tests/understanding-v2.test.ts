@@ -112,3 +112,106 @@ describe('red-team "no_action" lines still act on nothing through the full path'
     expect(snapshot()).toBe(before);
   });
 });
+
+// ---------- Task 2: the AI routes, the app resolves ----------
+import type { RouteReq, Routed } from '../src/voice/brain';
+import { createHandler } from '../brain/server.mjs';
+import { ACTIONS } from '../src/domain/actions';
+
+const routeOf = (u: Routed) => { const calls: RouteReq[] = []; const ask = async (r: RouteReq) => { calls.push(r); return u; }; return { ask, calls }; };
+const orders = () => store.getState().orders.map((o) => [o.medicineId, o.qty]);
+
+describe('the AI returns an action, the app checks it and asks once', () => {
+  it('order.add {medicine} asks one yes, then how many, and adds it', async () => {
+    const open = new Set(store.getState().orders.filter((o) => o.status === 'open').map((o) => o.medicineId));
+    const m = store.getState().meds.find((x) => !open.has(x.id))!;
+    const { ask, calls } = routeOf({ kind: 'action', action: 'order.add', details: { medicine: m.name }, sure: true });
+    const r = await conv.handleAsync('जो कल बोला था वो कर दो', ask);
+    expect(calls).toHaveLength(1);
+    expect(r.text).toBe(`${m.nameHi} ऑर्डर बुक में डालूँ?`);
+    expect(r.buttons.map((b) => b.intent.type)).toEqual(['yes', 'no']);
+    expect(orders().some(([id]) => id === m.id)).toBe(false);
+    conv.press({ type: 'yes' });
+    expect(conv.getPending()?.kind).toBe('qty');
+    conv.handle('दस');
+    expect(orders()).toContainEqual([m.id, 10]);
+  });
+  it('a quantity the line never said is dropped and asked for', async () => {
+    const { ask } = routeOf({ kind: 'action', action: 'order.add', details: { medicine: 'Zincovit', qty: 1 }, sure: true });
+    await conv.handleAsync('जो कल बोला था वो कर दो', ask);
+    conv.press({ type: 'yes' });
+    expect(conv.getPending()?.kind).toBe('qty');
+  });
+  it('a medicine the shop does not have is said back with close names, and nothing is saved', async () => {
+    const before = snapshot();
+    const { ask } = routeOf({ kind: 'action', action: 'bill.add', details: { medicine: 'Xyzzy', qty: 2 }, sure: true });
+    const r = await conv.handleAsync('वो नई वाली दवा दो पत्ते दे दो', ask);
+    expect(r.text).toMatch(/Xyzzy.*लिस्ट में नहीं/);
+    expect(snapshot()).toBe(before);
+  });
+  it('choices become buttons', async () => {
+    await say('Zincovit कितना है हमारे पास?');
+    const { ask } = routeOf({ kind: 'choices', actions: ['order.add', 'bill.add'] });
+    const r = await conv.handleAsync('register में डाल दो इसको', ask);
+    expect(r.text).toMatch(/ऑर्डर बुक या बिल/);
+    expect(r.buttons.map((b) => b.intent.type)).toEqual(['order.add', 'bill.add']);
+  });
+  it('udhaar.give, whose own flow asks, asks exactly once', async () => {
+    const { ask } = routeOf({ kind: 'action', action: 'udhaar.give', details: { customer: 'शर्मा जी', amount: 200 }, sure: true });
+    const r = await conv.handleAsync('उस हिसाब में दो सौ और बढ़ा देना', ask);
+    expect(r.text).toMatch(/200.*उधार लिख दूं\?/);
+    const after = conv.press({ type: 'yes' });
+    expect(after.text).toMatch(/लिख दिया/);
+  });
+  it('sure:false on a read-only action is a yes/no question', async () => {
+    const { ask } = routeOf({ kind: 'action', action: 'ask.stock', details: { medicine: 'Zincovit' }, sure: false });
+    const r = await conv.handleAsync('कल वाली बात याद है ना', ask);
+    expect(r.buttons.map((b) => b.intent.type)).toEqual(['yes', 'no']);
+  });
+  it('an unknown action is never acted on', async () => {
+    const before = snapshot();
+    const { ask } = routeOf({ kind: 'none' });
+    const r = await conv.handleAsync('वो वाला काम कर दो जो कल किया था', ask);
+    expect(r.text).toMatch(/किस बारे में/);
+    expect(snapshot()).toBe(before);
+  });
+  it('the request carries no medicine or customer list, only the line, the memory and the actions', async () => {
+    await say('Zincovit कितना है हमारे पास?');
+    const { ask, calls } = routeOf({ kind: 'none' });
+    await conv.handleAsync('वो वाला काम कर दो जो कल किया था', ask);
+    expect(Object.keys(calls[0]).sort()).toEqual(['actions', 'lang', 'memory', 'mode', 'text']);
+    expect(calls[0].memory.medicine).toBe('Zincovit');
+    expect(JSON.stringify(calls[0]).length).toBeLessThan(2000);
+  });
+});
+
+describe('the brain in route mode', () => {
+  const modelSays = (content: string) => {
+    const calls: { body: string }[] = [];
+    const fetchImpl = (async (_u: string, init: RequestInit) => { calls.push({ body: String(init.body) }); return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 }); }) as unknown as typeof fetch;
+    return { fetchImpl, calls };
+  };
+  const env = { LLM_API_KEY: 'k', LLM_MODEL: 'm', LLM_BASE_URL: 'https://llm.example/v1' };
+  const req = { mode: 'route', text: 'इसको order book में डाल दो', lang: 'hi', memory: { medicine: 'Zincovit' }, actions: ACTIONS.map((a) => `${a.id}: ${a.means}`) };
+  const post = (fetchImpl: typeof fetch, b: unknown) => createHandler({ fetchImpl, env }).call(null, { method: 'POST', path: '/api/understand', ip: '9.9.9.9', body: JSON.stringify(b) });
+  it('passes a known action through with its details', async () => {
+    const m = modelSays('{"action":"order.add","details":{"medicine":"Zincovit"},"sure":true}');
+    const r = await post(m.fetchImpl, req);
+    expect(JSON.parse(r.body)).toEqual({ kind: 'action', action: 'order.add', details: { medicine: 'Zincovit' }, sure: true });
+  });
+  it('drops an action the app did not list, and details that are not text or numbers', async () => {
+    expect(JSON.parse((await post(modelSays('{"action":"shop.burn","details":{}}').fetchImpl, req)).body)).toEqual({ kind: 'none' });
+    const r = await post(modelSays('{"action":"order.add","details":{"medicine":{"x":1},"qty":"lots","colour":"red"},"sure":true}').fetchImpl, req);
+    expect(JSON.parse(r.body)).toEqual({ kind: 'action', action: 'order.add', details: {}, sure: true });
+  });
+  it('passes choices and not_shop', async () => {
+    expect(JSON.parse((await post(modelSays('{"choices":["order.add","bill.add","nope"]}').fetchImpl, req)).body)).toEqual({ kind: 'choices', actions: ['order.add', 'bill.add'] });
+    expect(JSON.parse((await post(modelSays('{"action":"not_shop"}').fetchImpl, req)).body)).toEqual({ kind: 'not_shop' });
+  });
+  it('keeps the prompt small: under 1,600 characters with the memory, and no lists', async () => {
+    const m = modelSays('{"action":"none"}');
+    await post(m.fetchImpl, req);
+    const msgs = JSON.parse(m.calls[0].body).messages as { content: string }[];
+    expect(msgs.map((x) => x.content).join('').length - req.actions.join('').length).toBeLessThan(1600);
+  });
+});

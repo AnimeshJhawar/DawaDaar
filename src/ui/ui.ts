@@ -3,7 +3,7 @@ import type { Intent } from '../domain/intents';
 import type { Screen } from '../domain/types';
 import { getPending, handleAsync, tapPress, type Reply } from '../voice/conversation';
 import { catalogueFor } from './catalogue';
-import { understand } from '../voice/brain';
+import { route } from '../voice/brain';
 import type { SessionNotice, SessionStatus } from '../voice/session';
 import { speak } from '../voice/speech';
 import { getState } from '../store/store';
@@ -79,7 +79,7 @@ export function connectAssistant(b: Bridge) { bridge = b; }
 
 /** Runs one spoken or typed line. Lines the rules cannot parse are shown to the AI first (see handleAsync). */
 export function say(text: string) {
-  const run = async () => { mark(); const r = await handleAsync(text, understand, catalogueFor); if (!r.stale) showReply(r); return r; };
+  const run = async () => { mark(); const r = await handleAsync(text, route, catalogueFor); if (!r.stale) showReply(r); return r; };
   if (bridge?.isOpen()) { addTurn({ who: 'me', text }); bridge.input(run); return; }
   void run().then((r) => { if (!r.stale) speak(r.text, getState().lang); });
 }

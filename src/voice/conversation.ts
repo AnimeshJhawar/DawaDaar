@@ -1,13 +1,13 @@
 import { distinct, strengthsOf, type CatalogueHit, type Product } from '../domain/catalogue';
-import { actionById, matchExample } from '../domain/actions';
-import { canon, interpret, parseExpiry, type BillItem, type Intent, type Payment, type Pending } from '../domain/intents';
+import { ACTION_LINES, actionById, matchExample } from '../domain/actions';
+import { canon, interpret, numbersSaid, parseExpiry, type BillItem, type Intent, type Payment, type Pending } from '../domain/intents';
 import { expiryProblem, nearExpiry, stockOf, stockSummary, substitutes, toBase } from '../domain/inventory';
 import { mostMissed } from '../domain/insights';
 import { balance } from '../domain/ledger';
 import { findMedicine, matchName, normalize, SURE, wordScore } from '../domain/match';
 import type { Customer, Medicine, SaleUnit, Screen, Supplier } from '../domain/types';
 import * as store from '../store/store';
-import type { Understood, UnderstandReq } from './brain';
+import type { RouteReq, Routed, Understood } from './brain';
 import { forget, recall, remember } from './memory';
 import { list, monthWords } from './spoken';
 
@@ -189,7 +189,7 @@ const COMMANDS = new Set<Intent['type']>(['nav', 'bill.add', 'bill.remove', 'bil
  * The same as handle(), but a line the rules cannot parse (with no question pending) is first shown to the AI.
  * The AI's reading is read back and runs through handle() only on "yes", so every rule and guardrail still applies.
  */
-export async function handleAsync(text: string, ask?: (r: UnderstandReq) => Promise<Understood>, find?: Find): Promise<Reply> {
+export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<Routed | Understood>, find?: Find): Promise<Reply> {
   const s = store.getState();
   // The answer to "दवा का नाम बोलिए" after "नई दवा": looked up like "नई दवा <name>".
   if (medicineNameNext && pending?.parse.kind === 'name') { medicineNameNext = false; pending = null; return addMedicineByVoice(text, find); }
@@ -228,10 +228,11 @@ export async function handleAsync(text: string, ask?: (r: UnderstandReq) => Prom
   if (own) return press({ type: 'ask.stock', medicine: own });
   if (hit) return pickable(realNotStocked(hit));
   if (!ask) return press(intent);
-  // Closest guesses first, then the rest, at most 300 names: the relay keeps the request small.
-  const guessed = new Set(intent.guesses.map((m) => m.id));
-  const meds = [...intent.guesses, ...s.meds.filter((m) => !guessed.has(m.id))].slice(0, 300);
-  const u = await ask({ text, lang: lang(), medicines: meds.map((m) => `${m.name} | ${m.nameHi}`), customers: s.customers.slice(0, 100).map((c) => c.name) });
+  // No medicine or customer list goes to the AI (founder, 29 Nov): the line, what was just discussed, and the action
+  // list. The names it returns are checked here, against the shop's own lists.
+  const mem = recall();
+  const memory = { ...(mem.medicine ? { medicine: mem.medicine.name } : {}), ...(mem.customer ? { customer: mem.customer } : {}) };
+  const u = await ask({ mode: 'route', text, lang: lang(), memory, actions: ACTION_LINES });
   // A tap, another line or closing the panel happened while the AI was thinking: its answer no longer applies.
   if (turn !== mine) return { text: '', buttons: [], stale: true };
   if (u.kind === 'not_shop') {
@@ -246,7 +247,70 @@ export async function handleAsync(text: string, ask?: (r: UnderstandReq) => Prom
     if (READ_ONLY.has(seen.type)) { fails = 0; return press(seen); }
     return confirm(() => L(`समझा: "${cmd}"। सही है?`, `Understood: "${cmd}". Is that right?`), () => handle(cmd), () => reply('ठीक है, दोबारा बोलिए।', 'OK, please say it again.', { again: true }));
   }
+  if (u.kind === 'action') { const r = fromAI(u, text); if (r) { fails = 0; return pickable(r); } }
+  if (u.kind === 'choices') { const r = whichAction(u.actions); if (r) { fails = 0; return pickable(r); } }
   return press(intent);
+}
+
+const SCREENS: Record<string, Screen> = { home: 'home', bill: 'bill', stock: 'stock', orders: 'orders', udhaar: 'udhaar', reports: 'insights', settings: 'more', help: 'help' };
+
+/** A name the AI heard, checked against the shop's own list. */
+function resolveMedicine(said: string): { medicine: Medicine } | { candidates: Medicine[] } | { guesses: Medicine[] } {
+  const r = findMedicine(canon(said).split(' '), store.getState().meds);
+  if (r.status === 'one') return { medicine: r.medicine };
+  if (r.status === 'ambiguous') return { candidates: r.candidates };
+  return { guesses: r.status === 'none' ? r.guesses.slice(0, 3) : [] };
+}
+
+/** The AI's action, turned into the app's own intent: names checked, numbers kept only if said, one yes per change. */
+function fromAI(u: Extract<Routed, { kind: 'action' }>, text: string): Reply | null {
+  const a = actionById(u.action);
+  if (!a) return null;
+  const d = u.details;
+  const said = numbersSaid(text);
+  const num = (k: string) => (typeof d[k] === 'number' && said.includes(d[k] as number) ? (d[k] as number) : null);
+  if (a.needs.length === 0) return byExample(a.id);
+  if (a.id === 'nav') { const screen = SCREENS[String(d.screen ?? '')]; return screen ? route({ type: 'nav', screen }) : null; }
+  if (a.needs.includes('medicine')) {
+    let m = recall().medicine;
+    if (typeof d.medicine === 'string') {
+      const r = resolveMedicine(d.medicine);
+      if ('candidates' in r) return reply(`${r.candidates.map(name).join(' या ')}?`, `${r.candidates.map(name).join(' or ')}?`, { buttons: [...r.candidates.map((c) => ({ label: name(c), intent: intentFor(a.id, c, num('qty'))! })), cancelButton()] });
+      if ('guesses' in r) {
+        const head = L(`"${d.medicine}" दुकान की लिस्ट में नहीं है।`, `"${d.medicine}" is not on the shop's list.`);
+        if (!r.guesses.length) return reply(`${head} ${L('दवा का नाम फिर से बोलिए।', 'Say the medicine again.')}`, '', { again: true, text: `${head} ${L('दवा का नाम फिर से बोलिए।', 'Say the medicine again.')}` });
+        return reply(`${head} इनमें से कोई?`, `${head} One of these?`, { buttons: [...r.guesses.map((g) => ({ label: name(g), intent: intentFor(a.id, g, num('qty'))! })), cancelButton()] });
+      }
+      m = r.medicine;
+    }
+    if (!m) { wanted = a.id; return reply(a.which?.hi ?? 'कौन सी दवा? नाम बोलिए।', a.which?.en ?? 'Which medicine? Say its name.', { again: true }); }
+    const qty = num('qty');
+    const intent = intentFor(a.id, m, qty)!;
+    if (!a.changes && u.sure) return route(intent);
+    const label = a.id === 'bill.add' ? `${name(m)}, ${qtyLabel(m, (qty ?? 1) * (m.unit === 'strip' ? m.packSize : 1))}` : name(m);
+    const q = a.ask ? L(a.ask.hi(label), a.ask.en(label)) : L(`${label}, सही है?`, `${label}, is that right?`);
+    return confirm(() => q, () => route(intent), () => reply('ठीक है, नहीं किया।', 'OK, not done.'));
+  }
+  if (a.needs.includes('customer')) {
+    const who = typeof d.customer === 'string' ? d.customer : recall().customer;
+    if (!who) return reply('किस ग्राहक का? नाम बोलिए।', 'Which customer? Say the name.', { again: true });
+    if (a.id === 'ask.udhaar') return route({ type: 'ask.udhaar', customerName: who });
+    const amount = num('amount');
+    if (amount === null) return reply(`कितने रुपये? जैसे "${who} का दो सौ उधार"।`, `How much? Like "${who} owes two hundred".`, { again: true });
+    const intent: Intent = a.id === 'udhaar.pay' ? { type: 'udhaar.pay', customerName: who, amount } : { type: 'udhaar.give', customerName: who, amount };
+    // The udhaar flow reads the entry back itself: that is the one yes.
+    return route(intent);
+  }
+  return null;
+}
+
+/** "ऑर्डर बुक या बिल?": two or three actions the AI could not choose between, as buttons. */
+function whichAction(ids: string[]): Reply | null {
+  const m = recall().medicine;
+  const options = ids.map((id) => ({ a: actionById(id), intent: m ? intentFor(id, m, null) : null })).filter((x): x is { a: NonNullable<typeof x.a>; intent: Intent } => !!x.a && !!x.intent);
+  if (options.length < 2) return null;
+  const labels = options.map((o) => L(o.a.label.hi, o.a.label.en));
+  return reply(`${name(m!)}: ${labels.join(' या ')}?`, `${name(m!)}: ${labels.join(' or ')}?`, { buttons: options.map((o, i) => ({ label: labels[i], intent: o.intent })) });
 }
 
 // ---------- memory, pronouns and the action list (understanding v2) ----------
@@ -280,7 +344,10 @@ function withPronouns(text: string, ctx: { meds: Medicine[]; customers: Customer
   }
   if (medicine) {
     const t = sub('medicine', medicine.name);
-    if (mentions(interpret(t, { ...ctx, pending: null }), medicine)) return t;
+    // Only a sure reading: "register में डाल दो इसको" is a guess (bill or order book?), so the AI or a question decides.
+    const i = interpret(t, { ...ctx, pending: null });
+    const guess = flatIntents(i).some((x) => ('sure' in x && x.sure === false) || (x.type === 'bill.add' && x.items.some((it) => !it.sure)));
+    if (mentions(i, medicine) && !guess) return t;
   }
   return text;
 }
@@ -293,16 +360,19 @@ function medicineOf(i: Intent): Medicine | null {
   return null;
 }
 
-/** An action from the list, for one medicine. A quantity is never invented: the handler asks for it. */
-function actOn(id: string, m: Medicine): Reply {
+/** An action from the list, for one medicine, as the app's own intent. A quantity is never invented: the order flow
+ * asks for it; a bill line without one is one strip (or piece), said out loud in the question before it is added. */
+function intentFor(id: string, m: Medicine, qty: number | null): Intent | null {
   switch (id) {
-    case 'order.add': return route({ type: 'order.add', medicine: m, qty: null });
-    case 'bill.add': return route({ type: 'bill.add', items: [{ medicine: m, qty: 1, unit: m.unit === 'strip' ? 'strip' : 'piece', sure: true }] });
-    case 'stockout': return route({ type: 'stockout', medicine: m, sure: true });
-    case 'demand': return route({ type: 'demand', medicine: m, sure: true });
-    default: return route({ type: 'ask.stock', medicine: m });
+    case 'order.add': return { type: 'order.add', medicine: m, qty };
+    case 'bill.add': return { type: 'bill.add', items: [{ medicine: m, qty: qty ?? 1, unit: m.unit === 'strip' ? 'strip' : 'piece', sure: true }] };
+    case 'stockout': return { type: 'stockout', medicine: m, sure: true };
+    case 'demand': return { type: 'demand', medicine: m, sure: true };
+    case 'ask.stock': return { type: 'ask.stock', medicine: m };
+    default: return null;
   }
 }
+const actOn = (id: string, m: Medicine): Reply => route(intentFor(id, m, null) ?? { type: 'ask.stock', medicine: m });
 
 /** A line that is one of an action's example phrases: run it, ask "shall I?" with the remembered medicine, or ask which. */
 function byExample(id: string): Reply | null {

@@ -35,3 +35,23 @@ export function messages({ text, lang, medicines, customers }) {
     { role: 'user', content: JSON.stringify({ lang, medicines, customers, said: text }) },
   ];
 }
+
+// Route mode (understanding v2): the model picks one of the app's actions and returns the details as said. No medicine
+// or customer list is sent; the app checks every name against its own data. The prompt stays the same size however
+// big the shop gets.
+export const ROUTE_SYSTEM = `You route one line said at an Indian pharmacy counter (Hindi, English or mixed) to one of the app's actions.
+Reply with JSON only, one of:
+{"action":"<id>","details":{...},"sure":true}   sure:false if it is only your best guess
+{"choices":["<id>","<id>"]}   two or three actions fit equally ("register" can be the order book or the bill)
+{"action":"none"}   shop work but no action fits, or a symptom with no medicine name
+{"action":"not_shop"}   weather, cricket, jokes, general knowledge
+details may have: medicine, customer (names as said, any script), qty, amount (numbers, only if a number was said), screen (home, bill, stock, orders, udhaar, reports, settings, help), payment (cash, upi, udhaar).
+"memory" is what was just discussed: if the line points to it ("इसे", "इसको", "it", "same", or names nothing), use that name.
+Never pick a medicine for a symptom. Never invent a name or a number.`;
+
+export function routeMessages({ text, lang, memory, actions }) {
+  return [
+    { role: 'system', content: ROUTE_SYSTEM },
+    { role: 'user', content: JSON.stringify({ lang, memory, actions, said: text }) },
+  ];
+}

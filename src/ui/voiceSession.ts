@@ -1,7 +1,7 @@
 import { lowStock } from '../domain/inventory';
 import { getState } from '../store/store';
 import { cancelPending, endConversation, getPending, handleAsync, setVoiceSession } from '../voice/conversation';
-import { understand } from '../voice/brain';
+import { route } from '../voice/brain';
 import { catalogueFor } from './catalogue';
 import { createSession, voiceActive } from '../voice/session';
 import { beep, canListen, listenOnce, onVoiceStuck, speakAsync } from '../voice/speech';
@@ -39,7 +39,7 @@ export const assistant = createSession({
     return useCloudEars() ? cloudListen(lang(), onInterim, shopTerms(s.meds)) : listenOnce(lang(), onInterim);
   },
   canListen: () => canListen() || useCloudEars(),
-  run: async (text) => { const r = await handleAsync(text, understand, catalogueFor); if (!r.stale) showReply(r); return r; },
+  run: async (text) => { const r = await handleAsync(text, route, catalogueFor); if (!r.stale) showReply(r); return r; },
   expectsMore: (r) => getPending() !== null || r.buttons.length > 0 || r.again === true,
   greeting,
   lang,
