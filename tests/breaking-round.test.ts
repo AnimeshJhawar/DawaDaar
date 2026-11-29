@@ -374,3 +374,38 @@ describe('a new medicine while "save the bill?" waits', () => {
     expect(store.getState().openBill).toHaveLength(2);
   });
 });
+
+describe('review: the quick bill edits never fire on other lines', () => {
+  const dolo = () => store.getState().openBill.find((l) => store.getState().meds.find((m) => m.id === l.medicineId)?.name === 'Dolo 650');
+  it.each(['2 बजे फोन करो', 'नहीं 650 वाला', '500 का कर दो'])('"%s" leaves Dolo at 1 strip', async (line) => {
+    await say('डोलो 650 एक पत्ता');
+    await say(line);
+    expect(dolo()?.qty).toBe(15);
+  });
+  it.each(['रमेश वर्मा का खाता खोलो', 'शर्मा जी को फोन करना है'])('"%s" does not rename the open bill', async (line) => {
+    await say('डोलो 650 एक पत्ता');
+    await say(line);
+    expect(store.getState().billFor ?? null).toBeNull();
+  });
+  it('a named bill that was cancelled does not name the next walk-in bill', async () => {
+    await say('रमेश वर्मा के नाम बिल बनाओ'); await say('बिल रद्द करो'); await say('हाँ'); await say('आज की सेल');
+    await say('डोलो 650 एक पत्ता');
+    expect(store.getState().billFor ?? null).toBeNull();
+  });
+  it('"5 गोली कर दो" sets 5 tablets with the tablet unit', async () => {
+    await say('डोलो 650 एक पत्ता');
+    await say('5 गोली कर दो');
+    expect(dolo()).toMatchObject({ qty: 5, saleUnit: 'tablet' });
+  });
+  it('"डोलो की जगह क्रोसिन 650" (out of stock) keeps Dolo on the bill', async () => {
+    await say('डोलो 650 एक पत्ता');
+    await say('डोलो की जगह क्रोसिन 650');
+    expect(dolo()).toBeDefined();
+  });
+  it('save-first "हाँ" keeps the saved bill\'s WhatsApp link', async () => {
+    await say('डोलो दो पत्ते'); await say('नकद');
+    await say('पैन 40 एक पत्ता');
+    const r = await say('हाँ');
+    expect(r.share).toBeTruthy();
+  });
+});

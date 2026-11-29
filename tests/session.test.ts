@@ -217,6 +217,12 @@ describe('replies that carry a WhatsApp link', () => {
 });
 
 describe('talking again from the panel', () => {
+  it('silence after a saved bill keeps the panel up with its WhatsApp button, never closes it', async () => {
+    const h = harness([heard('दो पत्ते डोलो'), heard('नकद'), heard('हाँ'), heard('')]);
+    h.session.open();
+    await settle();
+    expect(h.session.status()).toBe('done');
+  });
   it('talk() after a turn that waits for a tap listens again', async () => {
     const h = harness([heard('दो पत्ते डोलो'), heard('नकद'), heard('हाँ')]);
     h.session.open();

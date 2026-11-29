@@ -53,6 +53,8 @@ export function createSession(d: SessionDeps) {
   let mode: 'voice' | 'typing' = 'voice';
   let mic: { stop(): void; cancel?(): void } | null = null;
   let turns = 0;
+  /** The last reply offered a WhatsApp link: silence leaves it on screen instead of closing. */
+  let keepUp = false;
   let silences = 0;
   /** Set when the orb is tapped while listening: what was said is used; if nothing was, the mic just goes off. */
   let tapped = false;
@@ -91,6 +93,8 @@ export function createSession(d: SessionDeps) {
     const more = d.expectsMore(r);
     // A WhatsApp link means the person is about to leave for WhatsApp: wait for their tap, do not listen to silence.
     if (r.share && !r.listen && !listenNext) { set('done'); return; }
+    // A saved bill listens for the next customer, but its WhatsApp button stays up if nothing is said.
+    keepUp = !!r.share;
     // Never leave a half-asked question behind: at the cap, close (which drops it) instead of finishing.
     if (more && turns >= MAX_TURNS) return close();
     // The next listen runs on its own; the caller (a tap, a typed line) is done once its reply is spoken.
@@ -125,6 +129,7 @@ export function createSession(d: SessionDeps) {
     if (!text && tapped) { tapped = false; held = false; set('done'); return; }
     tapped = false;
     if (!text) {
+      if (open && keepUp) { keepUp = false; held = false; set('done'); return; }
       if (open || held) { held = false; return finish(g, { text: '', buttons: [] }); }
       silences++;
       if (silences >= 2) return close();
@@ -133,6 +138,7 @@ export function createSession(d: SessionDeps) {
     }
     silences = 0;
     held = false;
+    keepUp = false;
     d.onTurn('me', text);
     // A goodbye, not a slammed door: "ठीक है।", seen for a moment as well as heard, then the panel closes.
     if (isStop(text)) { await say(g, L('ठीक है।', 'OK.')); await d.wait(900); if (alive(g)) close(); return; }

@@ -180,7 +180,8 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
       };
       try {
         let text = await sarvam(hindi ? 'hi-IN' : 'unknown');
-        if (text && ARABIC_SCRIPT.test(text) && deadline - now() > 1500) text = await sarvam('hi-IN');
+        // An English-screen call that came back in Urdu script is asked again in Hindi (a Hindi call already was).
+        if (!hindi && text && ARABIC_SCRIPT.test(text) && deadline - now() > 1500) text = await sarvam('hi-IN');
         if (text !== null) return json(200, { text, engine: 'sarvam' });
       } catch (e) { log(`stt sarvam error ${e?.name ?? 'unknown'}`); }
     }
