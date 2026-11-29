@@ -1,0 +1,59 @@
+// Bugs found by the voice stress test on the live site (29 Nov), each a whole conversation by voice.
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { demoState } from '../src/data/seed';
+import { interpret } from '../src/domain/intents';
+
+const s = demoState(new Date(2026, 10, 29, 12));
+const say = (text: string) => interpret(text, { pending: null, meds: s.meds, customers: s.customers, suppliers: s.suppliers });
+
+describe('parsing', () => {
+  it('"एलेग्रा वाला माल दस पत्ता कम पड़ जाएगा, बोल देना लक्ष्मी को" orders 10 Allegra (a supplier is told)', () => {
+    expect(say('एलेग्रा वाला माल दस पत्ता कम पड़ जाएगा, बोल देना लक्ष्मी को')).toMatchObject({ type: 'order.add', qty: 10, medicine: { id: 'allegra120' } });
+  });
+  it('without a supplier, running short is still not an action', () => {
+    expect(['order.add', 'bill.add', 'stockin']).not.toContain(say('एलेग्रा दस पत्ता कम पड़ जाएगा').type);
+  });
+  it('a spoken batch "डी एक सौ" is D100', () => {
+    expect(say('डोलो के बीस पत्ते आए बैच डी एक सौ एक्सपायरी दिसंबर 2027')).toMatchObject({ type: 'stockin', batchNo: 'D100' });
+  });
+  it('"नई दवा जोड़नी है" has no name yet', () => {
+    expect(say('नई दवा जोड़नी है')).toEqual({ type: 'medicine.add', spokenName: null });
+  });
+  it('"राहुल शर्मा जी को दो पत्ते डोलो" is not Sharma ji\'s bill', () => {
+    const i = say('राहुल शर्मा जी को दो पत्ते डोलो');
+    expect(i.type === 'bill.add' && i.customerName).toBeFalsy();
+  });
+  it('"शर्मा जी को दो पत्ते टेल्मा 40" is a bill for Sharma ji', () => {
+    expect(say('शर्मा जी को दो पत्ते टेल्मा 40')).toMatchObject({ type: 'bill.add', customerName: 'शर्मा जी' });
+  });
+});
+
+describe('conversations', () => {
+  type Store = typeof import('../src/store/store');
+  type Conv = typeof import('../src/voice/conversation');
+  let store: Store;
+  let conv: Conv;
+  beforeEach(async () => {
+    globalThis.indexedDB = new IDBFactory();
+    vi.resetModules();
+    store = await import('../src/store/store');
+    conv = await import('../src/voice/conversation');
+    await store.init();
+    store.setLang('hi');
+  });
+  it('the customer named in the bill line is used for udhaar, not asked again', () => {
+    conv.handle('शर्मा जी को दो पत्ते टेल्मा 40');
+    const r = conv.handle('उधार');
+    expect(r.text).toContain('शर्मा जी');
+    expect(r.text).not.toContain('किसके खाते में');
+  });
+  it('"हाँ" to "किसके खाते में?" is not a name', () => {
+    conv.handle('दो पत्ते डोलो');
+    conv.handle('उधार');
+    const r = conv.handle('हाँ');
+    expect(r.text).not.toContain('नया ग्राहक');
+    expect(store.getState().customers.some((c) => c.name === 'हां' || c.name === 'हाँ')).toBe(false);
+  });
+});

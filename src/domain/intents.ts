@@ -1,5 +1,5 @@
 import type { Product } from './catalogue';
-import { findMedicine, matchName, neverMedicine, normalize, SURE, wordScore, type MedMatch } from './match';
+import { findMedicine, matchName, nameInText, neverMedicine, normalize, SURE, wordScore, type MedMatch } from './match';
 import { readNumber } from './numbers';
 import type { Medicine, SaleUnit, Screen } from './types';
 
@@ -25,7 +25,7 @@ export type Payment = 'cash' | 'upi' | 'udhaar';
 export type BillItem = { medicine: Medicine; qty: number; unit: SaleUnit; sure: boolean };
 
 export type Intent =
-  | { type: 'bill.add'; items: BillItem[] }
+  | { type: 'bill.add'; items: BillItem[]; customerName?: string }
   | { type: 'bill.remove'; medicine: Medicine }
   | { type: 'bill.total' }
   | { type: 'bill.pay'; payment: Payment; customerName: string | null }
@@ -232,7 +232,7 @@ const GENERIC_SUPPLIER = new Set(['pharma', 'pharmaceuticals', 'traders', 'trade
 /** Does the line name a supplier by its distinctive word ("Lakshmi", "Aastha", not "Pharma")? */
 function supplierIn(text: string, suppliers: { id: string; name: string }[]): boolean {
   const own = suppliers.map((sp) => ({ id: sp.id, name: normalize(sp.name).split(' ').filter((w) => !GENERIC_SUPPLIER.has(w)).join(' ') })).filter((sp) => sp.name);
-  const m = matchName(text, own);
+  const m = nameInText(text, own);
   if (m && m.score >= 0.85) return true;
   // A name made only of common words ("Shree Pharma Distributors") must be said with at least two of them.
   const said = normalize(text).split(' ');
@@ -271,6 +271,15 @@ function customerName(line: Line): string | null {
 const LETTERS: [string, string][] = ([['डब्ल्यू', 'W'], ['डबल्यू', 'W'], ['क्यू', 'Q'], ['एक्स', 'X'], ['वाई', 'Y'], ['ज़ेड', 'Z'], ['जेड', 'Z'], ['एच', 'H'], ['एफ', 'F'], ['एल', 'L'], ['एम', 'M'],
   ['एन', 'N'], ['एस', 'S'], ['आर', 'R'], ['आई', 'I'], ['टी', 'T'], ['बी', 'B'], ['सी', 'C'], ['डी', 'D'], ['जी', 'G'], ['जे', 'J'], ['के', 'K'], ['ओ', 'O'], ['पी', 'P'], ['यू', 'U'], ['वी', 'V'], ['ई', 'E'], ['ए', 'A']] as [string, string][])
   .map(([h, l]): [string, string] => [normalize(h), l]).sort((a, b) => b[0].length - a[0].length);
+/** Number words in a code become digits: "डी एक सौ" is D 100. */
+function spokenDigits(tokens: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < tokens.length;) {
+    const n = /^\d+$/.test(tokens[i]) ? null : readNumber(tokens, i);
+    if (n && Number.isInteger(n.value)) { out.push(String(n.value)); i += n.len; } else { out.push(tokens[i]); i++; }
+  }
+  return out;
+}
 function batchLetters(raw: string): string {
   if (!/[\u0900-\u097f]/.test(raw)) return raw;
   let out = '';
@@ -345,7 +354,7 @@ function stockIn(line: Line, meds: Medicine[]): Intent {
     qty: qty?.value ?? null,
     unit: qty?.unit ?? null,
     supplierName,
-    batchNo: batchTokens && batchTokens.length ? batchLetters(batchTokens.join('')).toUpperCase() : null,
+    batchNo: batchTokens && batchTokens.length ? batchLetters(spokenDigits(batchTokens).join('')).toUpperCase() : null,
     // "अप्रैल 2027 एक्सपायरी": the word can come after the date; a month name with a year anywhere also counts.
     expiry: (expiryTokens ? parseExpiry(expiryTokens) : null) ?? (t.some((x) => MONTHS[x]) ? parseExpiry(t.filter((_, i) => !(qty && i >= qty.at && i < qty.end) && !(match.status === 'one' && match.used.has(i)))) : null),
     mrp: mrpTokens ? readNumber(mrpTokens, 0)?.value ?? null : null,
@@ -401,6 +410,8 @@ function answer(line: Line, p: Pending, ctx: ParseCtx): Intent {
       return unclear;
     case 'name': {
       if (line.size <= 2 && line.has(W.no)) return { type: 'no' };
+      // "हाँ" or "ok" is not anyone's name: ask again.
+      if (line.size <= 2 && line.has(W.yes)) return unclear;
       const name = line.tokens.length ? normalize(line.tokens.join(' ')) : '';
       return name ? { type: 'name', name } : unclear;
     }
@@ -577,12 +588,19 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
   // A supplier named in a line with a medicine (and nothing arriving) is an order: "श्री फार्मा को बोलना है 5 बोतल डाइजीन".
   const rest = line.tokens.filter((_, i) => !match.used.has(i)).join(' ');
   // A customer is spoken of with जी / दीदी / भैया ("शर्मा जी को दो पत्ते दे दो" is a sale to Sharma ji, not an order).
-  const customerSaid = line.has(N(['जी', 'ji', 'दीदी', 'didi', 'भैया', 'bhaiya', 'साहब', 'sahab'])) && !!matchName(rest, ctx.customers);
-  const supplierSaid = !!rest && !line.has(W.notArrived) && !customerSaid && supplierIn(rest, ctx.suppliers);
+  const customerSaid = !!honorificName(line, ctx.customers);
+  // "... कम पड़ जाएगा, बोल देना लक्ष्मी को": running short is not an action, but telling a supplier is an order.
+  const toldSupplier = line.has(TELL);
+  const supplierSaid = !!rest && (!line.has(W.notArrived) || toldSupplier) && !customerSaid && supplierIn(rest, ctx.suppliers);
   if (match.status === 'ambiguous') {
     return { type: 'ambiguous', candidates: match.candidates, then: withMedicine(line, one(match.candidates[0], 1, [...match.used]), supplierSaid) };
   }
   let intent = withMedicine(line, match, supplierSaid);
+  // "शर्मा जी को दो पत्ते टेल्मा": the bill is Sharma ji's, so "उधार" later needs no name.
+  if (customerSaid && intent.type === 'bill.add') {
+    const name = ctx.customers.find((x) => x.id === honorificName(line, ctx.customers))?.name;
+    if (name) intent = { ...intent, customerName: name };
+  }
   if (match.status === 'many') {
     // Ask about each look-alike group in turn; the first candidate is the placeholder the answer replaces.
     for (let g = match.choices.length - 1; g >= 0; g--) {
@@ -614,11 +632,12 @@ export function isKnownWord(normalizedWord: string): boolean {
   return known.has(normalizedWord);
 }
 
+const TELL = N(['बोल देना', 'बोल दो', 'बोलना', 'कह देना', 'कह दो', 'कहना', 'बता देना', 'बता दो', 'मंगवा', 'मंगा लो', 'bol dena', 'bol do', 'bolna', 'keh dena', 'kehna', 'tell', 'ask them']);
 const NEW_CUSTOMER = N(['नया ग्राहक', 'नए ग्राहक', 'नई ग्राहक', 'naya grahak', 'new customer', 'add customer', 'add a customer', 'ग्राहक जोड़ो', 'ग्राहक जोड़ दो', 'grahak jodo']);
 const NEW_SUPPLIER = N(['नया सप्लायर', 'नए सप्लायर', 'naya supplier', 'new supplier', 'add supplier', 'add a supplier', 'सप्लायर जोड़ो', 'सप्लायर जोड़ दो', 'supplier jodo', 'नया डिस्ट्रीब्यूटर', 'new distributor']);
 const NEW_MEDICINE = N(['नई दवा', 'नयी दवा', 'nayi dawa', 'nai dawa', 'new medicine', 'add medicine', 'add a medicine', 'दवा जोड़ो', 'दवा जोड़ दो', 'dawa jodo', 'नई दवाई']);
 const RECORD_WORDS = new Set(N(['नया', 'नए', 'नई', 'नयी', 'naya', 'nayi', 'nai', 'new', 'add', 'a', 'ग्राहक', 'grahak', 'customer', 'सप्लायर', 'supplier', 'डिस्ट्रीब्यूटर', 'distributor',
-  'दवा', 'दवाई', 'dawa', 'medicine', 'जोड़ो', 'जोड़', 'जोड', 'jodo', 'दो', 'दीजिए', 'करो', 'बनाओ', 'banao', 'का', 'की', 'के', 'नाम', 'naam', 'name', 'है', 'hai', 'named', 'called', 'please', 'प्लीज़', 'लिस्ट', 'में', 'list', 'to', 'the']));
+  'दवा', 'दवाई', 'dawa', 'medicine', 'जोड़ो', 'जोड़', 'जोड', 'jodo', 'जोड़नी', 'जोड़ना', 'जोड़ने', 'jodni', 'jodna', 'बनानी', 'बनाना', 'करनी', 'करना', 'चाहिए', 'chahiye', 'हैं', 'दो', 'दीजिए', 'करो', 'बनाओ', 'banao', 'का', 'की', 'के', 'नाम', 'naam', 'name', 'है', 'hai', 'named', 'called', 'please', 'प्लीज़', 'लिस्ट', 'में', 'list', 'to', 'the']));
 
 /** A command to add a customer, supplier or medicine, with the name that followed (null when none was said). */
 function newRecord(line: Line): Intent | null {
@@ -627,4 +646,20 @@ function newRecord(line: Line): Intent | null {
   if (line.has(NEW_SUPPLIER)) return { type: 'supplier.add', name: rest() };
   if (line.has(NEW_MEDICINE)) return { type: 'medicine.add', spokenName: rest() };
   return null;
+}
+
+const HONORIFIC_WORDS = N(['जी', 'ji', 'दीदी', 'didi', 'भैया', 'bhaiya', 'साहब', 'sahab']);
+/**
+ * The customer spoken of with जी / दीदी / भैया: the one or two words before it, matched as a whole name.
+ * "शर्मा जी को" is Sharma ji; "राहुल शर्मा जी को" is not (Rahul is a different person).
+ */
+function honorificName(line: Line, customers: { id: string; name: string }[]): string | null {
+  const at = line.tokens.findIndex((t, i) => i > 0 && HONORIFIC_WORDS.includes(t));
+  if (at < 0) return null;
+  const two = at >= 2 ? matchName(line.tokens.slice(at - 2, at).join(' '), customers) : null;
+  if (two) return two.id;
+  const before = line.tokens[at - 2];
+  // A name-like word before the one-word match is part of the name ("राहुल शर्मा"): then it is someone else.
+  if (before && !/^\d+$/.test(before) && !readNumber([before], 0) && !isKnownWord(before) && before.length > 2) return null;
+  return matchName(line.tokens[at - 1], customers)?.id ?? null;
 }

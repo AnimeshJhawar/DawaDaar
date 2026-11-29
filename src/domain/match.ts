@@ -239,6 +239,18 @@ const HONORIFICS = new Set(['ji', 'जी', 'sahab', 'साहब', 'bhai', '�
 const NAME_FILLER = new Set(['वाले', 'वाला', 'वाली', 'wale', 'wala', 'के', 'का', 'की', 'को', 'से', 'ने', 'ke', 'ka', 'ki', 'ko', 'se', 'ne'].map((w) => normalize(w)));
 const nameTokens = (s: string) => normalize(s).split(' ').filter((t) => t && !HONORIFICS.has(t) && !NAME_FILLER.has(t));
 
+/** Whether a sentence mentions a known name by any of its words ("बोल देना लक्ष्मी को" mentions Lakshmi Traders). */
+export function nameInText(text: string, names: { id: string; name: string }[]): { id: string; score: number } | null {
+  const said = nameTokens(text);
+  let best: { id: string; score: number } | null = null;
+  for (const n of names) {
+    let score = 0;
+    for (const s of said) for (const o of nameTokens(n.name)) score = Math.max(score, wordScore(s, o));
+    if (score >= ACCEPT && (!best || score > best.score)) best = { id: n.id, score };
+  }
+  return best;
+}
+
 /** Matches a spoken person or supplier name against known names, across scripts. */
 export function matchName(spoken: string, names: { id: string; name: string }[]): { id: string; score: number } | null {
   const said = nameTokens(spoken);

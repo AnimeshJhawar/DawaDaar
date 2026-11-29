@@ -253,7 +253,7 @@ export function tapPress(intent: Intent): Reply {
 function route(i: Intent): Reply {
   if (i.type !== 'unclear') fails = 0;
   switch (i.type) {
-    case 'bill.add': return addItems(i.items, 0);
+    case 'bill.add': if (i.customerName) billFor = i.customerName; return addItems(i.items, 0);
     case 'bill.remove': store.removeFromBill(i.medicine.id); return prefix(L(`${name(i.medicine)} हटा दी।`, `Removed ${name(i.medicine)}.`), billSummary());
     case 'bill.total': return billSummary();
     case 'bill.cancel':
@@ -575,9 +575,13 @@ function withCustomer(spoken: string, then: (customerId: string, who: string) =>
   );
 }
 
+/** The customer the open bill was spoken for ("शर्मा जी को दो पत्ते ..."), used when "उधार" names no one. */
+let billFor: string | null = null;
+
 function pay(payment: Payment, customerName: string | null): Reply {
-  if (!store.getState().openBill.length) return reply('बिल खाली है।', 'The bill is empty.');
+  if (!store.getState().openBill.length) { billFor = null; return reply('बिल खाली है।', 'The bill is empty.'); }
   if (payment !== 'udhaar') return confirmSave(payment, null, null);
+  customerName ??= billFor;
   if (!customerName) {
     return askText(() => L('किसके खाते में?', 'Whose account?'), (who) => pay('udhaar', who),
       () => store.getState().customers.slice(0, 4).map((c) => ({ label: c.name, intent: { type: 'name', name: c.name } as Intent })));
