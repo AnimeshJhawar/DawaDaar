@@ -1,0 +1,71 @@
+import { Store } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { OWNER } from '../data/profile';
+import type { Lang } from '../domain/types';
+import { t } from '../i18n/strings';
+import { setScreen } from './ui';
+
+function Avatar({ size = 36 }: { size?: number }) {
+  return (
+    <span aria-hidden style={{ width: size, height: size }} className="grid shrink-0 place-items-center rounded-full bg-saffron text-base font-bold text-saffron-ink ring-2 ring-green/40">
+      {OWNER.initials}
+    </span>
+  );
+}
+
+const RoleBadge = ({ lang }: { lang: Lang }) => (
+  <span className="rounded-md bg-green/15 px-1.5 py-0.5 text-[11px] font-bold leading-none text-green">{t('roleAdmin', lang)}</span>
+);
+
+/** Header: who is signed in (a demo account, no login). Opens a small account menu. */
+export function ProfileChip({ lang, shop }: { lang: Lang; shop: string }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  return (
+    <div ref={box} className="relative">
+      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" aria-label={`${t('account', lang)}: ${OWNER.name}, ${t('roleAdmin', lang)}`}
+        className="flex h-11 items-center gap-2 rounded-xl lg:border lg:border-line lg:bg-card lg:px-1.5 lg:pr-3">
+        <Avatar size={32} />
+        <span className="hidden text-left leading-tight lg:block">
+          <span className="block text-sm font-semibold">{OWNER.name}</span>
+          <span className="block text-[11px] text-muted">{t('roleOwner', lang)}, {t('roleAdmin', lang)}</span>
+        </span>
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-12 z-40 w-64 space-y-3 rounded-2xl border border-line bg-card p-4 shadow-xl">
+          <div className="flex items-center gap-3">
+            <Avatar size={40} />
+            <div className="min-w-0">
+              <p className="text-xs text-muted">{t('signedInAs', lang)}</p>
+              <p className="flex items-center gap-2 font-semibold">{OWNER.name} <RoleBadge lang={lang} /></p>
+            </div>
+          </div>
+          <p className="flex items-center gap-2 rounded-xl bg-bg px-3 py-2 text-sm font-semibold"><Store size={16} className="shrink-0 text-green" /><span className="truncate">{shop}</span></p>
+          <p className="text-xs text-muted">{t('demoAccount', lang)}</p>
+          <button role="menuitem" onClick={() => { setOpen(false); setScreen('more'); }} className="w-full rounded-xl border border-green px-3 py-2 text-sm font-semibold text-green">{t('shopSettings', lang)}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Sidebar footer: the signed-in owner and the shop. */
+export function ProfileCard({ lang, shop }: { lang: Lang; shop: string }) {
+  return (
+    <div className="flex items-center gap-3 border-t border-line pt-3">
+      <Avatar size={36} />
+      <div className="min-w-0">
+        <p className="flex items-center gap-1.5 text-sm font-semibold">{OWNER.name} <RoleBadge lang={lang} /></p>
+        <p className="truncate text-xs text-muted">{shop}</p>
+      </div>
+    </div>
+  );
+}

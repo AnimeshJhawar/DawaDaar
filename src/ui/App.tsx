@@ -1,4 +1,4 @@
-import { ChartColumn, CircleHelp, ClipboardList, Ellipsis, House, Moon, Package, Receipt, Store, Sun, Wallet } from 'lucide-react';
+import { ChartColumn, CircleHelp, ClipboardList, Ellipsis, House, Moon, Package, Receipt, Sun, Wallet } from 'lucide-react';
 import { Component, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import type { Screen } from '../domain/types';
 import { t, type Key } from '../i18n/strings';
@@ -17,6 +17,7 @@ import { applyReply, getUI, say, setScreen, tap, useUI } from './ui';
 import Assistant from './Assistant';
 import { openAssistant } from './voiceSession';
 import { toggleTheme, useTheme } from './theme';
+import { ProfileCard, ProfileChip } from './Profile';
 
 const NAV: { screen: Screen; key: Key; icon: ComponentType<{ size?: number }>; mobile: boolean }[] = [
   { screen: 'home', key: 'home', icon: House, mobile: true },
@@ -63,17 +64,18 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <p className="flex items-center gap-2 border-t border-line pt-3 text-sm font-semibold text-muted"><Store size={18} className="shrink-0" /> <span className="min-w-0 truncate">{shopName}</span></p>
+        <ProfileCard lang={lang} shop={shopName} />
       </aside>
 
       <main className="min-w-0 pb-[calc(10rem+env(safe-area-inset-bottom))] lg:pb-28">
         <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur">
-          <div className="min-w-0 lg:hidden"><Brand lang={lang} shop={shopName} /></div>
+          <div className="min-w-0 lg:hidden"><Brand lang={lang} /></div>
           <h1 className="hidden text-2xl font-bold lg:block">{current ? t(current.key, lang) : t(ui.screen as Key, lang)}</h1>
           <div className="flex shrink-0 items-center gap-2">
             <button onClick={() => setScreen('help')} aria-label={t('help', lang)} className="grid h-11 w-11 place-items-center rounded-xl border border-green text-green lg:hidden"><CircleHelp size={22} /></button>
             <div className="hidden lg:block"><ThemeSwitch lang={lang} /></div>
             <LangSwitch />
+            <ProfileChip lang={lang} shop={shopName} />
           </div>
         </header>
         {!persistent && <p className="mx-4 mt-3 rounded-lg bg-saffron/20 px-3 py-2 text-sm">{t('notSaved', lang)}</p>}
