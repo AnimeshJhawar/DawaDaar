@@ -1,4 +1,4 @@
-# Dawadar's AI relay. No npm install: it uses only Node's own modules.
+# DawaDaar's AI relay. No npm install: it uses only Node's own modules.
 FROM node:22-alpine
 WORKDIR /app
 COPY prompt.mjs server.mjs ./

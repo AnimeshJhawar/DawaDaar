@@ -102,7 +102,7 @@ function Brand({ lang, shop }: { lang: 'hi' | 'en'; shop?: string }) {
     <div className="flex min-w-0 items-center gap-2.5">
       <img src={theme === 'dark' ? '/brand/mark-dark.png' : '/brand/mark-light.png'} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-xl border border-line" />
       <div className="min-w-0">
-        <p className="truncate text-xl font-bold leading-tight text-green lg:text-2xl">{lang === 'hi' ? 'दवादार' : 'Dawadar'}</p>
+        <p className="truncate text-xl font-bold leading-tight text-green lg:text-2xl">{lang === 'hi' ? 'दवादार' : 'DawaDaar'}</p>
         {shop && <p className="truncate text-xs text-muted">{shop}</p>}
       </div>
     </div>

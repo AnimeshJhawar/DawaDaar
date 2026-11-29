@@ -48,11 +48,11 @@ export default function Help() {
     <div className="space-y-6">
       <WhyStrip />
       <section className="rounded-2xl bg-green p-5 text-green-ink">
-        <h2 className="text-2xl font-bold">{L('दवादार कैसे चलाएं', 'How to use Dawadar')}</h2>
+        <h2 className="text-2xl font-bold">{L('दवादार कैसे चलाएं', 'How to use DawaDaar')}</h2>
         <ol className="mt-3 space-y-2 text-lg">
           <li className="flex gap-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-saffron font-bold text-saffron-ink">1</span>{L('नीचे पीला "बोलिए" बटन एक बार दबाइए।', 'Tap the yellow "Talk" button once.')}</li>
           <li className="flex gap-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-saffron font-bold text-saffron-ink">2</span>{L('बीप के बाद आराम से बोलिए, जैसे दुकान पर हेल्पर से बोलते हैं।', 'After the beep, talk normally, as you would to a helper at the counter.')}</li>
-          <li className="flex gap-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-saffron font-bold text-saffron-ink">3</span>{L('दवादार पढ़कर सुनाएगा। सही हो तो "हाँ" बोलिए। काम होते ही वो खुद बंद हो जाएगा।', 'Dawadar reads it back. Say "yes" if it is right. It closes by itself when the job is done.')}</li>
+          <li className="flex gap-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-saffron font-bold text-saffron-ink">3</span>{L('दवादार पढ़कर सुनाएगा। सही हो तो "हाँ" बोलिए। काम होते ही वो खुद बंद हो जाएगा।', 'DawaDaar reads it back. Say "yes" if it is right. It closes by itself when the job is done.')}</li>
         </ol>
         <p className="mt-3 text-sm opacity-90">{L('ज़्यादातर बातें फ़ोन पर ही समझी जाती हैं। कोई बात समझ न आए तो वो लाइन (दवाओं और ग्राहकों के नाम के साथ) AI को भेजी जा सकती है, जो उसे सीधी भाषा में लिखता है; फिर भी काम आपकी "हाँ" पर ही होता है।', 'Most lines are understood on the phone itself. A line it cannot understand may be sent, with your medicine and customer names, to an AI service that rewrites it; it still acts only on your "yes".')}</p>
         <p className="mt-3 text-sm opacity-90">{L('रोकना हो तो "रुको" बोलिए या ✕ दबाइए। माइक नहीं है तो "लिखें" दबाकर लिखिए।', 'To stop, say "stop" or tap ✕. No microphone? Tap "Type" and write the same line.')}</p>

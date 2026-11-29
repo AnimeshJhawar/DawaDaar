@@ -13,9 +13,9 @@ Every line below was run through the app on the demo shop on 29 Nov, with the li
 
 ## Script
 
-| Time | On screen | You say | Dawadar says or does |
+| Time | On screen | You say | DawaDaar says or does |
 |---|---|---|---|
-| 0:00 to 0:15 | Home | (voice-over) "At a busy pharmacy counter nobody has time to type. Every 'नहीं है' is a sale the shop never learns from. Dawadar is a counter you just talk to." | Point at the Talk button and the three cards. |
+| 0:00 to 0:15 | Home | (voice-over) "At a busy pharmacy counter nobody has time to type. Every 'नहीं है' is a sale the shop never learns from. DawaDaar is a counter you just talk to." | Point at the Talk button and the three cards. |
 | 0:15 to 0:45 | Tap **बोलिए** | "दो पत्ते डोलो, एक क्रोसिन" | "क्रोसिन 650 या क्रोसिन एडवांस?" (it never guesses between look-alikes) |
 | | | "दूसरा वाला" | Bill: Dolo 2 strips, Crocin Advance 1, ₹94 |
 | | | "नकद", then "हाँ" | "बिल सेव हुआ, ₹94" and offers WhatsApp |

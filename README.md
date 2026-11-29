@@ -1,8 +1,8 @@
-# Dawadar
+# DawaDaar
 
-*Dawadar (दवादार): the keeper of medicines. Historically, the dawādār was the court official who kept the inkstand and wrote everything down. This app does that job at the pharmacy counter, by voice.*
+*DawaDaar (दवादार): the keeper of medicines. Historically, the dawādār was the court official who kept the inkstand and wrote everything down. This app does that job at the pharmacy counter, by voice.*
 
-A voice-first point of sale for small pharmacies in India, in Hindi and English. The person at the counter speaks one line and Dawadar makes the bill, receives stock, notes what a customer asked for and did not get, keeps the order book and the udhaar (credit) ledger, and answers questions like "डोलो कितना बचा है". Every voice step also has a tap path.
+A voice-first point of sale for small pharmacies in India, in Hindi and English. The person at the counter speaks one line and DawaDaar makes the bill, receives stock, notes what a customer asked for and did not get, keeps the order book and the udhaar (credit) ledger, and answers questions like "डोलो कितना बचा है". Every voice step also has a tap path.
 
 Built for the India Runs on Voice hackathon (Scaler x Wispr Flow), Healthcare access theme.
 
@@ -45,7 +45,7 @@ When voice is not available (or the microphone is blocked), the assistant panel 
 
 ## Things to say
 
-Tap the saffron **बोलिए** button once and just talk. Dawadar greets you, listens until you stop speaking, does the work, and answers out loud. If it needs something ("नकद या UPI?"), it listens again by itself; when the job is done it closes. Say **रुको** or tap ✕ to stop at any time. You can also tap the answer buttons, or tap **लिखें** to type.
+Tap the saffron **बोलिए** button once and just talk. DawaDaar greets you, listens until you stop speaking, does the work, and answers out loud. If it needs something ("नकद या UPI?"), it listens again by itself; when the job is done it closes. Say **रुको** or tap ✕ to stop at any time. You can also tap the answer buttons, or tap **लिखें** to type.
 
 | What | Hindi | English |
 |---|---|---|
@@ -116,7 +116,7 @@ All shop data stays on the device in IndexedDB. There is no account.
 Everyday lines are understood instantly by the rules above, on the device, for free. Only a line the rules cannot parse (and only when no question is pending) is sent to a small relay (`brain/server.mjs`), together with the shop's medicine and customer names. The relay asks an open-source model (by default on Groq's free tier, any OpenAI-compatible API works) to rewrite it into one plain command the rules already know, or to say it is not shop work.
 
 - The app reads the AI's version back ("समझा: दो पत्ते डोलो 650। सही है?") and runs it only on "yes", through the same rules and guardrails.
-- The model may only use names from the shop's list and is told never to pick a medicine from a symptom. Dawadar does not prescribe.
+- The model may only use names from the shop's list and is told never to pick a medicine from a symptom. DawaDaar does not prescribe.
 - Lines that are not shop work (weather, cricket, jokes) are turned down politely.
 - If the relay is off, slow (8 to 9 s), or unsure, the app answers exactly as it would without it.
 

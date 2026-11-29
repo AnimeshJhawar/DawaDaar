@@ -48,7 +48,7 @@ export function createSession(d: SessionDeps) {
   let mic: { stop(): void } | null = null;
   let turns = 0;
   let silences = 0;
-  /** Set when the orb is tapped while Dawadar is talking: cut the speech short and listen. */
+  /** Set when the orb is tapped while DawaDaar is talking: cut the speech short and listen. */
   let listenNext = false;
   const L = (hi: string, en: string) => (d.lang() === 'hi' ? hi : en);
 

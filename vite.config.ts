@@ -12,8 +12,8 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['icons/apple-touch-icon.png'],
       manifest: {
-        name: 'Dawadar',
-        short_name: 'Dawadar',
+        name: 'DawaDaar',
+        short_name: 'DawaDaar',
         description: 'Voice-first pharmacy counter in Hindi and English',
         lang: 'hi',
         start_url: '/',

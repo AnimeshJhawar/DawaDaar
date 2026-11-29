@@ -358,7 +358,7 @@ function route(i: Intent): Reply {
         `I run the shop by voice: bills and sending them on WhatsApp, noting medicines you did not have, stock in, the order list, udhaar, adding customers and medicines, and reading out today's summary. Money and stock change only on your "yes". Try ${example('en')} or "today's summary".`,
         { again: true });
       if (i.kind === 'which') return reply(`कौन सी दवा? नाम बोलिए, जैसे ${example('hi')}।`, `Which medicine? Say its name, like ${example('en')}.`, { again: true });
-      if (i.kind === 'who') return reply(`मैं दवादार हूँ, आपकी दुकान का सहायक। बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालता हूँ। जैसे ${example('hi')}।`, `I'm Dawadar, your shop assistant. I handle bills, stock, orders and udhaar by voice. Try ${example('en')}.`, { again: true });
+      if (i.kind === 'who') return reply(`मैं दवादार हूँ, आपकी दुकान का सहायक। बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालता हूँ। जैसे ${example('hi')}।`, `I'm DawaDaar, your shop assistant. I handle bills, stock, orders and udhaar by voice. Try ${example('en')}.`, { again: true });
       return reply(`नमस्ते! मैं ठीक हूँ। बोलिए क्या करना है, जैसे ${example('hi')} या "स्टॉक दिखाओ"।`, `Hello! I'm good. Tell me what to do, like ${example('en')} or "show stock".`, { again: true });
     case 'unclear': {
       if (!store.getState().meds.length) {
@@ -781,7 +781,7 @@ function orderFlow(m: Medicine, qty: number | null): Reply {
   return add();
 }
 
-/** "Dawadar speaks first": the day in one breath, from the shop's own records, ending with the order list. */
+/** "DawaDaar speaks first": the day in one breath, from the shop's own records, ending with the order list. */
 function brief(): Reply {
   const s = store.getState();
   const from = startOfDay();

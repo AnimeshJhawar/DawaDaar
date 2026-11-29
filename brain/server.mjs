@@ -1,4 +1,4 @@
-// Dawadar's AI relay: one endpoint, no dependencies. It holds the model API key so the browser never sees it.
+// DawaDaar's AI relay: one endpoint, no dependencies. It holds the model API key so the browser never sees it.
 // Run: node brain/server.mjs   (env: LLM_API_KEY, LLM_MODEL, LLM_BASE_URL, PORT)
 import http from 'node:http';
 import { messages } from './prompt.mjs';

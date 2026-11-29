@@ -1470,7 +1470,7 @@
    "type": "nav",
    "screen": "udhaar"
   },
-  "why": "customer page, not an udhaar entry (ruling: in Dawadar a customer's account lives on the udhaar screen; \"customer\" is customer mode)"
+  "why": "customer page, not an udhaar entry (ruling: in DawaDaar a customer's account lives on the udhaar screen; \"customer\" is customer mode)"
  },
  {
   "id": "q-pay-cash",

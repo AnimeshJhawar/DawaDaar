@@ -1,4 +1,4 @@
-"""One-off: cut the Dawadar mark out of the founder's logo sheet and make the app icons.
+"""One-off: cut the DawaDaar mark out of the founder's logo sheet and make the app icons.
 
 Run from the repo root: python3 scripts/brand.py
 """

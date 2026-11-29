@@ -27,7 +27,7 @@ describe('small talk gets a friendly answer and the conversation stays open', ()
   });
   it('answers "who are you" and keeps listening', () => {
     const r = conv.handle('who are you');
-    expect(r.text).toContain('Dawadar');
+    expect(r.text).toContain('DawaDaar');
     expect(r.again).toBe(true);
   });
   it('"thank you" is a polite goodbye that lets the panel close', () => {

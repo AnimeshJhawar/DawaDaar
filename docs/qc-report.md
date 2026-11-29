@@ -1,4 +1,4 @@
-# Dawadar QC report
+# DawaDaar QC report
 
 ## Round 2: 29 Nov 2026 (branch `feat/brain-brand`)
 
@@ -35,7 +35,7 @@ The honest generalisation number is the 85% first pass on round 2. The rest are 
 **In the browser** (production build, scripted speech stand-in, phone and desktop):
 - The look-alike bill, the day summary from the Home button through to the order list, a missed line falling back in under half a second, and "रुको".
 - Dark and light themes, Hindi and English, and the Help and More screens.
-- The microphone was never open while Dawadar spoke.
+- The microphone was never open while DawaDaar spoke.
 
 **Docker:**
 - `docker compose up` works with no keys, and `/api` answers at once with no AI.
