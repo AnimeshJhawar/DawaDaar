@@ -67,6 +67,11 @@ Tap the saffron **बोलिए** button once and just talk. Dawadar greets yo
 | Balance | शर्मा जी का कितना बाकी | how much does Sharma owe |
 | Go to a screen | स्टॉक दिखाओ / ग्राहक मोड खोलो | show stock / open customer mode |
 | The day, spoken | आज का हिसाब | today's summary |
+| Pick a shown option | पहला वाला / दूसरा / आखिरी / "Meftal TX वाला" | the first one / second option / last one |
+| New customer | नया ग्राहक जोड़ो राहुल शर्मा | add new customer Rahul Sharma |
+| New supplier | नया सप्लायर जोड़ो मेडप्लस | add new supplier Medplus |
+| New medicine | नई दवा जोड़ो zerodol sp | add medicine zerodol sp |
+| A medicine the shop doesn't stock | meftal spas hai kya | do you have meftal spas |
 
 Things worth trying in the demo shop:
 
@@ -74,6 +79,7 @@ Things worth trying in the demo shop:
 - **क्रोसिन 650 एक पत्ता**: Crocin 650 is out of stock, so it records the missed sale and offers a same-salt substitute that is in stock, then asks whether to add it to the order book.
 - **गुप्ता जी का डेढ़ सौ उधार**: Hindi number words are understood, including the fractional ones (डेढ़ सौ = 150, ढाई सौ = 250, साढ़े तीन सौ = 350).
 - **Customer mode** (More, then Customer mode): a customer holds the mic and asks for a medicine; the shop taps "Start answering" and replies है / नहीं by voice. Every नहीं becomes a missed-sale record.
+- **Everything by voice**: any options shown as buttons can be chosen by saying them ("पहला वाला", "दूसरा", "Meftal TX वाला"); a new command instead of a choice simply runs. Customers, suppliers and medicines can be added by voice, each read back and saved only on "हाँ".
 - **Undo**: every saved record (bill, stock in, udhaar entry, order) appears in the activity list with an Undo button.
 
 ## How it works
@@ -137,7 +143,7 @@ npm ci
 npm test
 ```
 
-383 tests (Vitest), including 290 red-team counter lines written blind, a 2,000-line safety fuzz and the catalogue's guard against everyday words, over the domain, store and conversation: spoken-style lines in Devanagari, Latin and Hinglish, glued and hyphenated speech, look-alikes, number words, FEFO allocation, loose tablets, partial stock, undo (including refusing to undo a stock-in that has already been sold), the pending-question rules, and the voice session's turn-taking (never listening while speaking, silence, stop words, taps mid-turn, mic denied).
+444 tests (Vitest), including 290 red-team counter lines written blind, a 2,000-line safety fuzz and the catalogue's guard against everyday words, over the domain, store and conversation: spoken-style lines in Devanagari, Latin and Hinglish, glued and hyphenated speech, look-alikes, number words, FEFO allocation, loose tablets, partial stock, undo (including refusing to undo a stock-in that has already been sold), the pending-question rules, and the voice session's turn-taking (never listening while speaking, silence, stop words, taps mid-turn, mic denied).
 
 ## Limits
 

@@ -4,7 +4,7 @@
 
 **What was added:** brand and light/dark themes, a voice-first Home, the spoken day summary ("आज का हिसाब"), and the AI backup for lines the rules miss (off until a key is set on the relay).
 
-**Automated:** 383 Vitest tests pass (`npm test`), TypeScript strict and clean. They include:
+**Automated:** 444 Vitest tests pass (`npm test`), TypeScript strict and clean. They include:
 - **Red-team corpora:** 290 realistic counter lines written blind by a separate agent that never read the parser, each with the expected outcome (`tests/corpus/`).
 - **Safety fuzz:** 2,000 random counter-like lines. Money and stock never change without a "yes", nothing throws, and the bill only ever holds the shop's own medicines (`tests/fuzz.test.ts`).
 
@@ -53,6 +53,17 @@ The honest generalisation number is the 85% first pass on round 2. The rest are 
 - Guard against everyday words: brand names include "Water", "Match", "Dard", "Deng" (देंगे), "Serap" (सिरप), "Ramsho" (रमेश). Tested: 18 non-shop lines and every red-team "must not act" line; the only hits are real medicines those lines name (Telma 80, Montair FX, Betnovate and the like), which get a question, never an action.
 - Bugs found while building it, fixed with tests: "pantocid 50" (Latin letters, as Hindi recognition often writes brand names) billed Digene x 50 because Digene's word "antacid" sounded close; "ऑ" was dropped in transliteration, so "ऑगमेंटिन" matched an obscure brand.
 - In the browser (production build): "meftal spas hai kya" through to adding Meftal-Spas, noting the miss and ordering 10 strips; "पैंटोसिड 50" lists 20, 40, 80; the form fills Pantocid 20 (Pantoprazole 20mg, 15 per strip, ₹115) and holds Save for "Very Crazy About" until ticked.
+
+**Voice stress test (29 Nov, live build, Chrome):**
+- 38 whole conversations driven only by voice: a speech stand-in "hears" scripted lines and the real assistant loop runs (greet, listen, act, read back, yes/no, options, close). Covered: bills with look-alikes, cash/UPI/udhaar, loose tablets, removing and cancelling, choosing shown options by voice ("पहला वाला", "तीसरा", "Meftal TX वाला"), new customer/supplier/medicine by voice, udhaar given/asked/paid, stock in with spoken batch and expiry, stock questions, stock-out, missed sale, orders, order list, day summary, the AI on non-shop and messy lines, wrong strength, the 50-strip check, navigation, stop word, silence, small talk. The mic was never open while the assistant spoke (0 overlaps).
+- Bugs it found, each fixed with a test that failed first:
+  - **Money to the wrong person:** a spoken name matched any customer sharing one word, so "राहुल शर्मा को तीन सौ उधार" would have gone to Sharma ji. Now every spoken word must match.
+  - **A bill inherited the last bill's customer:** after Sharma ji's credit bill, the next "उधार" went to Sharma ji. Now each bill starts with no customer.
+  - "राहुल" matched Electral through its salt word "oral" (two-consonant words now need a close match).
+  - "हाँ" to "किसके खाते में?" was saved as a customer named "हां".
+  - A customer named in the bill line ("शर्मा जी को दो पत्ते टेल्मा") was asked for again at "उधार".
+  - "बोल देना लक्ष्मी को" (tell the supplier) was not an order; a spoken batch "डी एक सौ" was saved as "डीएकसौ" (now D100); "नई दवा जोड़नी है" took "जोड़नी" as the name; "मेफ्टाल स्पास" was taken as Meftal 500 already on the list; a speaking error could leave the assistant stuck on "बोल रहा हूँ".
+- Real speech recognition: one line spoken by the Mac's Hindi voice went through Chrome's real recognizer (a test browser whose microphone is an audio file). "डोलो कितना बचा है" was heard as "डालो कितने बच्चे हैं" and still answered correctly ("डोलो 650: 77 पत्ते"). Further automated runs were unreliable (the test microphone's timing), and a speaker-to-mic test on the same laptop is blocked by Chrome's echo cancellation.
 
 **Not verified:**
 - Real microphone accuracy on a phone.
