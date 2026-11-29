@@ -72,7 +72,7 @@ export default function Help() {
               <ul className="space-y-2">
                 {g.items.map((x) => (
                   <li key={x.en} className="flex items-center gap-3">
-                    <button onClick={() => tryLine(L(x.hi, x.en))} aria-label={`${L('आज़माएं', 'Try')}: ${L(x.hi, x.en)}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-saffron text-saffron-ink"><Play size={18} /></button>
+                    <button onClick={() => tryLine(L(x.hi, x.en))} aria-label={`${L('आज़माएं', 'Try')}: ${L(x.hi, x.en)}`} title={`${L('आज़माएं', 'Try')}: ${L(x.hi, x.en)}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-saffron text-saffron-ink"><Play size={18} /></button>
                     <span className="min-w-0">
                       <span className="block font-semibold">"{L(x.hi, x.en)}"</span>
                       <span className="block text-sm text-muted">{L(x.noteHi, x.noteEn)}</span>

@@ -4,6 +4,7 @@ import { t, type Key } from '../i18n/strings';
 import { undo, useAppState } from '../store/store';
 import { undoReasonReply } from './format';
 import { ChatCard } from './cards';
+import { useTheme } from './theme';
 import { assistant } from './voiceSession';
 import { addTurn, applyReply, expand, say, tap, useUI } from './ui';
 
@@ -13,6 +14,7 @@ const STATUS_KEY: Record<string, Key> = { listening: 'stListening', speaking: 's
 export default function Assistant() {
   const lang = useAppState((s) => s.lang);
   const ui = useUI();
+  const theme = useTheme();
   const [text, setText] = useState('');
   const [showType, setShowType] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -50,11 +52,11 @@ export default function Assistant() {
   if (ui.compact) {
     // The screen is answering: a slim bar keeps the conversation going without covering it.
     return (
-      <section role="dialog" aria-label={t('talk', lang)} className="fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 flex items-center gap-2 rounded-2xl border border-line bg-card px-3 py-2 shadow-lg lg:inset-x-auto lg:bottom-6 lg:right-6 lg:w-[440px]">
+      <section role="dialog" aria-label={t('talkTo', lang)} className="fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 flex items-center gap-2 rounded-2xl border border-line bg-card px-3 py-2 shadow-lg lg:inset-x-auto lg:bottom-6 lg:right-6 lg:w-[440px]">
         <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${listening ? 'animate-pulse bg-danger' : ui.status === 'speaking' ? 'animate-pulse bg-green' : 'bg-muted'}`} />
         <button onClick={expand} aria-label={t('showConversation', lang)} className="min-w-0 flex-1 truncate text-left font-semibold">{ui.interim || lastSaid}</button>
         {savedChip}
-        <button onClick={() => assistant.talk()} aria-label={listening ? t('tapToStop', lang) : t('tapToTalk', lang)} className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${listening ? 'bg-danger text-white' : 'bg-saffron text-saffron-ink'}`}><Mic size={20} /></button>
+        <button onClick={() => assistant.talk()} aria-label={listening ? t('tapToStop', lang) : t('tapToTalk', lang)} title={listening ? t('tapToStop', lang) : t('tapToTalk', lang)} className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${listening ? 'bg-danger text-white' : 'bg-saffron text-saffron-ink'}`}><Mic size={20} /></button>
         <button onClick={() => assistant.close()} aria-label={t('close', lang)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line"><X size={18} /></button>
       </section>
     );
@@ -64,25 +66,52 @@ export default function Assistant() {
   const orbLabel = listening ? t('tapToStop', lang) : speaking ? t('tapToSkip', lang) : t('tapToTalk', lang);
 
   return (
-    <section role="dialog" aria-label={t('talk', lang)} className="fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 flex max-h-[62dvh] flex-col rounded-t-3xl border border-line bg-card shadow-[0_-8px_30px_rgba(0,0,0,0.18)] lg:inset-x-auto lg:bottom-6 lg:right-6 lg:max-h-[78vh] lg:w-[420px] lg:rounded-3xl">
-      <header className="flex items-center justify-between gap-2 px-4 pb-1 pt-3">
-        <span className="flex items-center gap-2 text-sm font-semibold text-muted" aria-live="polite">
-          <span className={`h-2.5 w-2.5 rounded-full ${listening ? 'animate-pulse bg-danger' : speaking ? 'animate-pulse bg-green' : 'bg-muted'}`} />
-          {STATUS_KEY[ui.status] ? t(STATUS_KEY[ui.status], lang) : ''}
+    <section role="dialog" aria-label={t('talkTo', lang)} className="fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 flex max-h-[62dvh] flex-col rounded-t-3xl border border-line bg-card shadow-[0_-8px_30px_rgba(0,0,0,0.18)] lg:inset-x-auto lg:bottom-6 lg:right-6 lg:max-h-[78vh] lg:w-[420px] lg:rounded-3xl">
+      {/* Two people talking (founder, 29 Nov): DawaDaar, with the logo, on the left; the owner on the right. */}
+      <header className="flex items-center gap-3 border-b border-line px-4 py-2.5">
+        <img src={theme === 'dark' ? '/brand/mark-dark.png' : '/brand/mark-light.png'} alt="" width={36} height={36} className="h-9 w-9 shrink-0 rounded-full border border-line" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold leading-tight">{t('assistantName', lang)}</span>
+          <span className="flex items-center gap-1.5 text-sm text-muted" aria-live="polite">
+            <span className={`h-2 w-2 rounded-full ${listening ? 'animate-pulse bg-danger' : speaking ? 'animate-pulse bg-green' : 'bg-muted'}`} />
+            {STATUS_KEY[ui.status] ? t(STATUS_KEY[ui.status], lang) : ''}
+          </span>
         </span>
-        <button onClick={() => assistant.close()} aria-label={t('close', lang)} className="grid h-11 w-11 place-items-center rounded-full border border-line"><X size={20} /></button>
+        <button onClick={() => assistant.close()} aria-label={t('close', lang)} title={t('close', lang)} className="grid h-11 w-11 place-items-center rounded-full border border-line"><X size={20} /></button>
       </header>
 
       {ui.notice && <p role="status" className="mx-4 mb-1 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{t(ui.notice, lang)}</p>}
 
       <div ref={scroller} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-2">
-        {ui.turns.map((turn, i) => (
-          <div key={i} className={`max-w-[85%] rounded-2xl px-3 py-2 leading-snug ${turn.who === 'app' ? 'bg-green/10 text-lg font-semibold' : 'ml-auto bg-saffron/20 text-right'}`}>
-            <p>{turn.text}</p>
-            {turn.card && <ChatCard card={turn.card} lang={lang} />}
+        {ui.turns.map((turn, i) => {
+          const app = turn.who === 'app';
+          // The name shows once per run of lines from the same person, as in a chat.
+          const first = i === 0 || ui.turns[i - 1].who !== turn.who;
+          return (
+            <div key={i} className={`flex items-end gap-2 ${app ? '' : 'flex-row-reverse'}`}>
+              {app && <img src={theme === 'dark' ? '/brand/mark-dark.png' : '/brand/mark-light.png'} alt="" width={28} height={28} className={`h-7 w-7 shrink-0 rounded-full border border-line ${first ? '' : 'invisible'}`} />}
+              <div className={`min-w-0 max-w-[85%] ${app ? '' : 'text-right'}`}>
+                {first && <p className="mb-0.5 px-1 text-xs font-semibold text-muted">{app ? t('assistantName', lang) : t('you', lang)}</p>}
+                <div className={`rounded-2xl px-3 py-2 text-left leading-snug ${app ? 'rounded-bl-md bg-green/10 text-lg font-semibold' : 'ml-auto inline-block rounded-br-md bg-saffron/20'}`}>
+                  <p>{turn.text}</p>
+                  {turn.card && <ChatCard card={turn.card} lang={lang} />}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+        {/* What is being heard, live, in the owner's own bubble. */}
+        {(ui.interim || listening) && (
+          <div className="flex flex-row-reverse items-end gap-2">
+            <div className="min-w-0 max-w-[85%] text-right">
+              {ui.turns.at(-1)?.who !== 'me' && <p className="mb-0.5 px-1 text-xs font-semibold text-muted">{t('you', lang)}</p>}
+              <div className="ml-auto inline-flex items-center gap-2 rounded-2xl rounded-br-md border border-dashed border-saffron/60 px-3 py-2 text-left italic text-muted">
+                {listening && <span aria-hidden className="flex h-4 items-end gap-0.5">{[0, 1, 2].map((k) => <span key={k} className="w-1 animate-pulse rounded-full bg-saffron" style={{ height: `${8 + k * 4}px`, animationDelay: `${k * 150}ms` }} />)}</span>}
+                <span>{ui.interim || '…'}</span>
+              </div>
+            </div>
           </div>
-        ))}
-        {ui.interim && <p className="ml-auto max-w-[85%] rounded-2xl px-3 py-2 text-right italic text-muted">{ui.interim}</p>}
+        )}
       </div>
 
       {ui.saved && <div className="px-4 pt-1">{savedChip}</div>}
@@ -106,10 +135,10 @@ export default function Assistant() {
       )}
 
       <footer className="flex items-center justify-center gap-5 px-4 pb-4 pt-2">
-        <button onClick={() => { setShowType((v) => !v); if (!showType) assistant.typing(); }} aria-label={t('write', lang)} className="flex h-12 flex-col items-center justify-center text-xs text-muted">
+        <button onClick={() => { setShowType((v) => !v); if (!showType) assistant.typing(); }} aria-label={t('write', lang)} title={t('write', lang)} className="flex h-12 w-14 flex-col items-center justify-center text-xs text-muted">
           <Keyboard size={22} /> {t('write', lang)}
         </button>
-        <button ref={orb} onClick={() => assistant.talk()} aria-label={orbLabel} className={`relative grid h-20 w-20 place-items-center rounded-full shadow-lg transition ${listening ? 'bg-danger text-white' : 'bg-saffron text-saffron-ink'}`}>
+        <button ref={orb} onClick={() => assistant.talk()} aria-label={orbLabel} title={orbLabel} className={`relative grid h-20 w-20 place-items-center rounded-full shadow-lg transition ${listening ? 'bg-danger text-white' : 'bg-saffron text-saffron-ink'}`}>
           {listening && <span className="absolute inset-0 animate-ping rounded-full bg-danger/40" />}
           <Mic size={34} className="relative" />
         </button>

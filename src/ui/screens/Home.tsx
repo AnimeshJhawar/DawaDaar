@@ -42,14 +42,14 @@ export default function Home() {
       {/* Voice: visible, not a banner. Orange is only ever voice. */}
       <section className="rounded-2xl border border-saffron/40 bg-saffron/10 p-4">
         <div className="flex items-center gap-3">
-          <button onClick={openAssistant} aria-label={L('बोलिए', 'Tap and talk')} className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-saffron text-saffron-ink shadow ring-4 ring-saffron/25"><Mic size={26} /></button>
+          <button onClick={openAssistant} aria-label={L('बोलिए', 'Tap and talk')} title={L('बोलिए', 'Tap and talk')} className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-saffron text-saffron-ink shadow ring-4 ring-saffron/25"><Mic size={26} /></button>
           <div className="min-w-0 flex-1">
             <p className="text-lg font-bold leading-tight">{L('बोलकर काम करें', 'Tap and talk')}</p>
             <p className="text-sm text-muted md:hidden">{L('बिल, स्टॉक या उधार। हिंदी या अंग्रेज़ी।', 'Bill, stock or udhaar. Hindi or English.')}</p>
             <p className="hidden text-sm text-muted md:block">{L('बिल, स्टॉक, उधार: हिंदी या अंग्रेज़ी में। सेव से पहले पढ़कर सुनाऊँगी।', 'Bills, stock, udhaar, in Hindi or English. I read it back before saving.')}</p>
           </div>
-          <button onClick={() => tryLine(hi ? 'आज का हिसाब' : "today's summary")} aria-label={L('हिसाब सुनिए', 'Hear summary')} className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-card px-3 font-semibold md:px-4">
-            <Volume2 size={18} /><span className="hidden md:inline">{L('हिसाब सुनिए', 'Hear summary')}</span>
+          <button onClick={() => tryLine(hi ? 'आज का हिसाब' : "today's summary")} aria-label={L('हिसाब सुनिए', 'Hear summary')} title={L('हिसाब सुनिए', 'Hear summary')} className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-card px-3 font-semibold md:px-4">
+            <Volume2 size={18} /><span className="text-sm md:hidden">{L('हिसाब', 'Summary')}</span><span className="hidden md:inline">{L('हिसाब सुनिए', 'Hear summary')}</span>
           </button>
         </div>
         <div className="mt-3 flex flex-wrap gap-2 md:pl-[4.25rem]">
@@ -76,8 +76,8 @@ export default function Home() {
         </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-2xl border border-line bg-card">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section className="min-w-0 rounded-2xl border border-line bg-card">
           <header className="flex items-baseline justify-between px-4 pb-2 pt-3">
             <h2 className="font-bold">{L('ध्यान दें', 'Needs attention')}</h2>
             {rows.length > 3 && !allRows
@@ -100,7 +100,7 @@ export default function Home() {
           </ul>
         </section>
 
-        <section className="rounded-2xl border border-line bg-card">
+        <section className="min-w-0 rounded-2xl border border-line bg-card">
           <header className="flex items-baseline justify-between px-4 pb-2 pt-3">
             <h2 className="font-bold">{L('हाल के बिल', 'Recent activity')}</h2>
             <button onClick={() => setScreen('bill')} className="text-sm font-semibold text-green">{L('सब देखें', 'View all')}</button>

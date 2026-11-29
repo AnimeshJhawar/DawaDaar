@@ -31,7 +31,7 @@ export default function Udhaar() {
       </div>
       <form onSubmit={(e) => { e.preventDefault(); if (newName.trim()) { addCustomer(newName); setNewName(''); } }} className="flex gap-2">
         <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t('addCustomer', lang)} className={inputCls} />
-        <button aria-label={t('addCustomer', lang)} className="grid h-11 w-12 shrink-0 place-items-center rounded-xl border-2 border-green text-green"><UserPlus size={20} /></button>
+        <button aria-label={t('addCustomer', lang)} title={t('addCustomer', lang)} className="grid h-11 w-12 shrink-0 place-items-center rounded-xl border-2 border-green text-green"><UserPlus size={20} /></button>
       </form>
       <ul className="space-y-2">
         {rows.map(({ c, bal }) => {

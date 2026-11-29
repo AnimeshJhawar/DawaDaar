@@ -32,8 +32,8 @@ export function ProfileChip({ lang, shop }: { lang: Lang; shop: string }) {
   }, [open]);
   return (
     <div ref={box} className="relative">
-      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" aria-label={`${t('account', lang)}: ${OWNER.name}, ${t('roleAdmin', lang)}`}
-        className="flex h-11 items-center gap-2 rounded-xl lg:border lg:border-line lg:bg-card lg:px-1.5 lg:pr-3">
+      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" aria-label={`${t('account', lang)}: ${OWNER.name}, ${t('roleAdmin', lang)}`} title={`${t('account', lang)}: ${OWNER.name}, ${t('roleAdmin', lang)}`}
+        className="flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl lg:border lg:border-line lg:bg-card lg:px-1.5 lg:pr-3">
         <Avatar size={32} />
         <span className="hidden text-left leading-tight lg:block">
           <span className="block text-sm font-semibold">{OWNER.name}</span>

@@ -75,7 +75,7 @@ export default function App() {
         <Brand lang={lang} />
         {/* Talking works from every page; Space is its keyboard shortcut (hold to talk, double-press for hands-free). */}
         <button onClick={openAssistant} className="mt-5 flex h-12 w-full items-center gap-3 rounded-xl bg-saffron px-3 font-bold text-saffron-ink shadow-sm">
-          <Mic size={20} /> <span className="flex-1 text-left">{t('talk', lang)}</span>
+          <Mic size={20} /> <span className="flex-1 text-left">{t('talkTo', lang)}</span>
           <kbd className="rounded-md bg-saffron-ink/10 px-1.5 py-0.5 text-xs font-semibold">Space</kbd>
         </button>
         <nav className="mt-4 flex-1 space-y-1">{NAV.map(navButton)}</nav>
@@ -107,7 +107,7 @@ export default function App() {
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
         {PHONE.slice(0, 2).map((sc) => <PhoneTab key={sc} screen={sc} active={ui.screen === sc} lang={lang} badge={0} />)}
         <div className="flex flex-col items-center">
-          <button onClick={openAssistant} aria-label={t('talk', lang)} className="-mt-5 grid h-16 w-16 place-items-center rounded-full bg-saffron text-saffron-ink shadow-lg ring-4 ring-card"><Mic size={28} /></button>
+          <button onClick={openAssistant} aria-label={t('talk', lang)} title={t('talk', lang)} className="-mt-5 grid h-16 w-16 place-items-center rounded-full bg-saffron text-saffron-ink shadow-lg ring-4 ring-card"><Mic size={28} /></button>
           <span className="text-xs font-semibold text-voice">{t('talk', lang)}</span>
         </div>
         {PHONE.slice(2).map((sc) => <PhoneTab key={sc} screen={sc} active={ui.screen === sc} lang={lang} badge={sc === 'stock' ? stockAlerts : 0} />)}

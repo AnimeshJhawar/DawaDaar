@@ -40,9 +40,9 @@ export default function Bill() {
                   <p className="truncate font-semibold">{lang === 'hi' ? m.nameHi : m.name}</p>
                   <p className="text-sm text-muted">{qtyLabel(m, l.qty)} · {money(amount)}</p>
                 </div>
-                <button aria-label={t('less', lang)} onClick={() => setBillQty(m.id, l.qty - step(m))} className="grid h-11 w-11 place-items-center rounded-xl border border-line"><Minus size={18} /></button>
-                <button aria-label={t('more_', lang)} onClick={() => setBillQty(m.id, l.qty + step(m))} className="grid h-11 w-11 place-items-center rounded-xl border border-line"><Plus size={18} /></button>
-                <button aria-label={t('remove', lang)} onClick={() => tap({ type: 'bill.remove', medicine: m })} className="grid h-11 w-11 place-items-center rounded-xl border border-line text-danger"><Trash2 size={18} /></button>
+                <button aria-label={t('less', lang)} title={t('less', lang)} onClick={() => setBillQty(m.id, l.qty - step(m))} className="grid h-11 w-11 place-items-center rounded-xl border border-line"><Minus size={18} /></button>
+                <button aria-label={t('more_', lang)} title={t('more_', lang)} onClick={() => setBillQty(m.id, l.qty + step(m))} className="grid h-11 w-11 place-items-center rounded-xl border border-line"><Plus size={18} /></button>
+                <button aria-label={t('remove', lang)} title={t('remove', lang)} onClick={() => tap({ type: 'bill.remove', medicine: m })} className="grid h-11 w-11 place-items-center rounded-xl border border-line text-danger"><Trash2 size={18} /></button>
               </li>
             );
           })}
@@ -91,7 +91,7 @@ export default function Bill() {
                 <span className="block font-semibold">{money(b.total)} · {b.payment === 'cash' ? t('cash', lang) : b.payment === 'upi' ? 'UPI' : t('udhaar', lang)}</span>
                 <span className="block truncate text-xs text-muted">{new Date(b.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })} · {b.lines.map((l) => (lang === 'hi' ? med(l.medicineId).nameHi : med(l.medicineId).name)).join(', ')}</span>
               </span>
-              <a href={shareLink(b, s.shopName, med)} target="_blank" rel="noreferrer" aria-label={t('share', lang)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-line text-green"><Share2 size={18} /></a>
+              <a href={shareLink(b, s.shopName, med)} target="_blank" rel="noreferrer" aria-label={t('share', lang)} title={t('share', lang)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-line text-green"><Share2 size={18} /></a>
             </li>
           ))}
         </ul>
