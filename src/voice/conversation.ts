@@ -6,6 +6,7 @@ import { balance } from '../domain/ledger';
 import { findMedicine, matchName, normalize, SURE, wordScore } from '../domain/match';
 import type { Medicine, SaleUnit, Screen } from '../domain/types';
 import * as store from '../store/store';
+import { t } from '../i18n/strings';
 import type { Understood, UnderstandReq } from './brain';
 
 export type Button = { label: string; intent: Intent };
@@ -321,7 +322,7 @@ function route(i: Intent): Reply {
         () => reply('ठीक है, नहीं लिखा।', 'OK, not recorded.'),
       );
     });
-    case 'nav': return reply('खोल दिया।', 'Opened.', { nav: i.screen });
+    case 'nav': return reply(`${t(i.screen, 'hi')} खोल दिया।`, `Opened ${t(i.screen, 'en')}.`, { nav: i.screen });
     case 'ambiguous': {
       const then = i.then;
       return ask({

@@ -103,3 +103,13 @@ describe('Hinglish in English mode', () => {
     expect(store.getState().openBill).toEqual([]);
   });
 });
+
+describe('navigation says where it went', () => {
+  it('"take me to udhaar" says "Opened Udhaar."', async () => {
+    expect((await say('take me to udhaar')).text).toBe('Opened Udhaar.');
+  });
+  it('in Hindi, "स्टॉक दिखाओ" says "स्टॉक खोल दिया।"', async () => {
+    store.setLang('hi');
+    expect((await say('स्टॉक दिखाओ')).text).toBe('स्टॉक खोल दिया।');
+  });
+});
