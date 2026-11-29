@@ -5,7 +5,7 @@ export { canon } from './vocabulary';
 export { numbersSaid } from './line';
 import type { Period } from './periods';
 import type { Medicine, SaleUnit, Screen } from './types';
-import { ASKED, BARE_WORDS, CAN_DO, GENERIC, GENERIC_SUPPLIER, GIVE, HAVE, HONORIFIC_WORDS, LETTERS, LYING, MONTHS, N, NAME_JOIN, NEGATION, NEW_CUSTOMER, NEW_MEDICINE, NEW_SUPPLIER, NOT_A_NAME, NOT_SALE, OPTION_WORDS, RECORD_WORDS, TELL, UDHAAR, W, WHATSAPP } from './vocabulary';
+import { ASKED, BARE_WORDS, CAN_DO, GENERIC, GENERIC_SUPPLIER, GIVE, HAVE, HONORIFIC_WORDS, LETTERS, LYING, MEANING, MONTHS, N, NAME_JOIN, NEGATION, NEW_CUSTOMER, NEW_MEDICINE, NEW_SUPPLIER, NOT_A_NAME, NOT_SALE, OPTION_WORDS, RECORD_WORDS, TELL, UDHAAR, W, WHATSAPP } from './vocabulary';
 import { defaultUnit, firstNumber, Line, one, unitOf, verbDo } from './line';
 import { askedIfArrived, bulkWipe, creditQuestion, customerIn, recordsQuestion, stockAll } from './questions';
 
@@ -32,6 +32,7 @@ export type BillItem = { medicine: Medicine; qty: number; unit: SaleUnit; sure: 
 
 export type Intent =
   | { type: 'bill.add'; items: BillItem[]; customerName?: string; unknown?: string[] }
+  | { type: 'ask.meaning'; item: BillItem }
   | { type: 'bill.remove'; medicine: Medicine }
   | { type: 'bill.total' }
   | { type: 'bill.pay'; payment: Payment; customerName: string | null }
@@ -423,6 +424,8 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
     return interpret(parts[parts.length - 1], ctx);
   }
   let intent = interpretLine(text, ctx);
+  // "two strips dolo 650, what does that mean?": explained, never billed.
+  if (!ctx.pending && intent.type === 'bill.add' && intent.items.length === 1 && new Line(text).has(MEANING)) return { type: 'ask.meaning', item: intent.items[0] };
   // "रमेश वर्मा का बिल, तीन पत्ते ग्लाइकोमेट": a customer on the list named anywhere in a bill line is the bill's customer.
   if (!ctx.pending && intent.type === 'bill.add' && !intent.customerName) {
     const line = new Line(text);

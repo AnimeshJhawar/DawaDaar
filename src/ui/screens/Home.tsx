@@ -46,7 +46,7 @@ export default function Home() {
           <div className="min-w-0 flex-1">
             <p className="text-lg font-bold leading-tight">{L('बोलकर काम करें', 'Talk to DawaDaar')}</p>
             <p className="text-sm text-muted md:hidden">{L('बिल, स्टॉक या उधार। हिंदी या अंग्रेज़ी।', 'Bill, stock or credit. Hindi or English.')}</p>
-            <p className="hidden text-sm text-muted md:block">{L('माइक दबाएं, या Space दबाकर रखें (दो बार दबाएं तो सुनती रहूँगी)। हिंदी, अंग्रेज़ी या दोनों मिलाकर। सेव से पहले पढ़कर सुनाऊँगी।', 'Tap the mic, or hold Space (tap it twice to keep talking). Hindi, English or both mixed. I read it back before saving.')}</p>
+            <p className="hidden text-sm text-muted md:block">{L('माइक दबाएं, या Space दबाए रखें (दो बार दबाएं तो सुनती रहूँगी, एक बार दबाएं तो बंद)। हिंदी, अंग्रेज़ी या दोनों मिलाकर। सेव से पहले पढ़कर सुनाऊँगी।', 'Tap the mic, or hold Space to talk (tap it twice to keep listening, once to stop). Hindi, English or both mixed. I read it back before saving.')}</p>
           </div>
           <button onClick={() => tryLine(hi ? 'आज का हिसाब' : "today's summary")} aria-label={L('हिसाब सुनिए', 'Hear summary')} title={L('हिसाब सुनिए', 'Hear summary')} className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-card px-3 font-semibold md:px-4">
             <Volume2 size={18} /><span className="text-sm md:hidden">{L('हिसाब', 'Summary')}</span><span className="hidden md:inline">{L('हिसाब सुनिए', 'Hear summary')}</span>

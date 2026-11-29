@@ -78,32 +78,32 @@ Rules: the parser's reading. Gets: what the person at the counter is told, on a 
 | r3-stk-agle-mahine-expire | अगले महीने क्या क्या एक्सपायर हो रहा है | {type:ask.expiry} | pass | This is Stock. Expiring first: Dolo 650 in December 2026, Cetzine in December 2026 and Gly |
 | r3-stk-expiring-soon-en | anything expiring soon | {type:ask.expiry} | pass | This is Stock. Expiring first: Dolo 650 in December 2026, Cetzine in December 2026 and Gly |
 | r3-stk-date-nikalne | डेट निकलने वाली दवाइयां | {type:ask.expiry} | miss: {"type":"unclear","guesses":["digene"]} | Medicines, bills, stock, orders or credit: which one? |
-| r3-bill-dolo-glued | डोलो650 दो पत्ता | {type:bill.add,items:[{med:dolo650,qty:2,unit:strip}]} | pass | Added to the bill: Dolo 650 2 strips. Total ₹66. Paid by cash, UPI or credit? |
-| r3-bill-crosin-adv | crosin advance ek patta | {type:bill.add,items:[{med:crocinadv,qty:1,unit:strip}]} | pass | Added to the bill: Crocin Advance 1 strip. Total ₹28. Paid by cash, UPI or credit? |
-| r3-bill-pan-chalis | पैन चालीस एक पत्ता | {type:bill.add,items:[{med:pan40,qty:1,unit:strip}]} | pass | Added to the bill: Pan 40 1 strip. Total ₹155. Paid by cash, UPI or credit? |
+| r3-bill-dolo-glued | डोलो650 दो पत्ता | {type:bill.add,items:[{med:dolo650,qty:2,unit:strip}]} | pass | Added to the bill: Dolo 650 2 strips. Total ₹66. Anything else? To finish, say how they pa |
+| r3-bill-crosin-adv | crosin advance ek patta | {type:bill.add,items:[{med:crocinadv,qty:1,unit:strip}]} | pass | Added to the bill: Crocin Advance 1 strip. Total ₹28. Anything else? To finish, say how th |
+| r3-bill-pan-chalis | पैन चालीस एक पत्ता | {type:bill.add,items:[{med:pan40,qty:1,unit:strip}]} | pass | Added to the bill: Pan 40 1 strip. Total ₹155. Anything else? To finish, say how they paid |
 | r3-bill-pen-40 | पेन 40 दो | {type:bill.add,items:[{med:pan40,qty:2,unit:strip}]} | pass | Pan 40? |
-| r3-bill-kombiflem-goli | कोम्बीफ्लेम 10 गोली | {type:bill.add,items:[{med:combiflam,qty:10,unit:tablet}]} | pass | Added to the bill: Combiflam 10 tablets. Total ₹24. Paid by cash, UPI or credit? |
-| r3-bill-telma-ecosprin | telma chalis ek patta aur ecosprin do patte | {type:bill.add,items:[{med:telma40,qty:1,unit:strip},{med:ecosprin75,q | pass | Added to the bill: Telma 40 1 strip, Ecosprin 75 2 strips. Total ₹227. Paid by cash, UPI o |
-| r3-bill-ejithral | एजीथ्रल 500 एक पत्ता | {type:bill.add,items:[{med:azithral500,qty:1,unit:strip}]} | pass | Added to the bill: Azithral 500 1 strip. Total ₹119. Paid by cash, UPI or credit? |
-| r3-bill-augmantin | augmantin 625 do strip | {type:bill.add,items:[{med:augmentin625,qty:2,unit:strip}]} | pass | Added to the bill: Augmentin 625 2 strips. Total ₹440. Paid by cash, UPI or credit? |
-| r3-bill-montair-split-lc | मोन्टेर एल सी एक पत्ता | {type:bill.add,items:[{med:montairlc,qty:1,unit:strip}]} | pass | Added to the bill: Montair LC 1 strip. Total ₹250. Paid by cash, UPI or credit? |
-| r3-bill-setzin-goli | सेट्ज़ीन 5 गोली | {type:bill.add,items:[{med:cetzine,qty:5,unit:tablet}]} | pass | Added to the bill: Cetzine 5 tablets. Total ₹10. Paid by cash, UPI or credit? |
-| r3-bill-glyco-met-split | glyco met 500 teen patte | {type:bill.add,items:[{med:glycomet500,qty:3,unit:strip}]} | pass | Added to the bill: Glycomet 500 3 strips. Total ₹90. Paid by cash, UPI or credit? |
+| r3-bill-kombiflem-goli | कोम्बीफ्लेम 10 गोली | {type:bill.add,items:[{med:combiflam,qty:10,unit:tablet}]} | pass | Added to the bill: Combiflam 10 tablets. Total ₹24. Anything else? To finish, say how they |
+| r3-bill-telma-ecosprin | telma chalis ek patta aur ecosprin do patte | {type:bill.add,items:[{med:telma40,qty:1,unit:strip},{med:ecosprin75,q | pass | Added to the bill: Telma 40 1 strip, Ecosprin 75 2 strips. Total ₹227. Anything else? To f |
+| r3-bill-ejithral | एजीथ्रल 500 एक पत्ता | {type:bill.add,items:[{med:azithral500,qty:1,unit:strip}]} | pass | Added to the bill: Azithral 500 1 strip. Total ₹119. Anything else? To finish, say how the |
+| r3-bill-augmantin | augmantin 625 do strip | {type:bill.add,items:[{med:augmentin625,qty:2,unit:strip}]} | pass | Added to the bill: Augmentin 625 2 strips. Total ₹440. Anything else? To finish, say how t |
+| r3-bill-montair-split-lc | मोन्टेर एल सी एक पत्ता | {type:bill.add,items:[{med:montairlc,qty:1,unit:strip}]} | pass | Added to the bill: Montair LC 1 strip. Total ₹250. Anything else? To finish, say how they  |
+| r3-bill-setzin-goli | सेट्ज़ीन 5 गोली | {type:bill.add,items:[{med:cetzine,qty:5,unit:tablet}]} | pass | Added to the bill: Cetzine 5 tablets. Total ₹10. Anything else? To finish, say how they pa |
+| r3-bill-glyco-met-split | glyco met 500 teen patte | {type:bill.add,items:[{med:glycomet500,qty:3,unit:strip}]} | pass | Added to the bill: Glycomet 500 3 strips. Total ₹90. Anything else? To finish, say how the |
 | r3-bill-bikosul | बीकोसूल दो पत्ते | {type:bill.add,items:[{med:becosules,qty:2,unit:strip}]} | pass | Becosules? |
-| r3-bill-digene-en | one digene syrup | {type:bill.add,items:[{med:digene,qty:1,unit:piece}]} | pass | Added to the bill: Digene Syrup 1 bottle. Total ₹130. Paid by cash, UPI or credit? |
-| r3-bill-vicks-dibbi | विक्स की एक डिब्बी | {type:bill.add,items:[{med:vicks,qty:1,unit:piece}]} | pass | "डिब्बी" is not on the shop's list. Added to the bill: Vicks Vaporub 1 tube. Total ₹155. P |
-| r3-bill-shelcal-limcee | शेल्काल 500 एक पत्ता और लिम्सी दो | {type:bill.add,items:[{med:shelcal500,qty:1,unit:strip},{med:limcee,qt | pass | Added to the bill: Shelcal 500 1 strip, Limcee 2 strips. Total ₹170. Paid by cash, UPI or  |
-| r3-bill-amlo-kind | amlo kind 5 ek patta | {type:bill.add,items:[{med:amlokind5,qty:1,unit:strip}]} | pass | Added to the bill: Amlokind 5 1 strip. Total ₹25. Paid by cash, UPI or credit? |
-| r3-bill-omez-bees | ओमेज़ बीस दो पत्ता | {type:bill.add,items:[{med:omez20,qty:2,unit:strip}]} | pass | Added to the bill: Omez 20 2 strips. Total ₹120. Paid by cash, UPI or credit? |
-| r3-bill-losar-fifty | losar fifty one strip | {type:bill.add,items:[{med:losar50,qty:1,unit:strip}]} | pass | Added to the bill: Losar 50 1 strip. Total ₹50. Paid by cash, UPI or credit? |
-| r3-bill-metrojil-goli | metrojil 400 das goli | {type:bill.add,items:[{med:metrogyl400,qty:10,unit:tablet}]} | pass | Added to the bill: Metrogyl 400 10 tablets. Total ₹13.33. Paid by cash, UPI or credit? |
-| r3-bill-norflox-split | नार्फ्लोक्स टी जेड एक पत्ता | {type:bill.add,items:[{med:norfloxtz,qty:1,unit:strip}]} | pass | Added to the bill: Norflox TZ 1 strip. Total ₹80. Paid by cash, UPI or credit? |
-| r3-bill-betadin | betadin ointment ek | {type:bill.add,items:[{med:betadine,qty:1,unit:piece}]} | pass | Added to the bill: Betadine Ointment 1 tube. Total ₹120. Paid by cash, UPI or credit? |
-| r3-bill-ascoril-botal | एस्कोरिल एलएस सिरप एक बोतल | {type:bill.add,items:[{med:ascorills,qty:1,unit:piece}]} | pass | Added to the bill: Ascoril LS 1 bottle. Total ₹115. Paid by cash, UPI or credit? |
-| r3-bill-disprin-goli | disprin 4 goli | {type:bill.add,items:[{med:disprin,qty:4,unit:tablet}]} | pass | Added to the bill: Disprin 4 tablets. Total ₹4.8. Paid by cash, UPI or credit? |
-| r3-bill-chestan | chestan cold do patta | {type:bill.add,items:[{med:cheston,qty:2,unit:strip}]} | pass | Added to the bill: Cheston Cold 2 strips. Total ₹110. Paid by cash, UPI or credit? |
-| r3-bill-atorva-das | atorva das ek patta | {type:bill.add,items:[{med:atorva10,qty:1,unit:strip}]} | pass | Added to the bill: Atorva 10 1 strip. Total ₹95. Paid by cash, UPI or credit? |
-| r3-bill-do-patte-dolo-ke | दो पत्ते डोलो के दे दो | {type:bill.add,items:[{med:dolo650,qty:2,unit:strip}]} | pass | Added to the bill: Dolo 650 2 strips. Total ₹66. Paid by cash, UPI or credit? |
+| r3-bill-digene-en | one digene syrup | {type:bill.add,items:[{med:digene,qty:1,unit:piece}]} | pass | Added to the bill: Digene Syrup 1 bottle. Total ₹130. Anything else? To finish, say how th |
+| r3-bill-vicks-dibbi | विक्स की एक डिब्बी | {type:bill.add,items:[{med:vicks,qty:1,unit:piece}]} | pass | "डिब्बी" is not on the shop's list. Added to the bill: Vicks Vaporub 1 tube. Total ₹155. A |
+| r3-bill-shelcal-limcee | शेल्काल 500 एक पत्ता और लिम्सी दो | {type:bill.add,items:[{med:shelcal500,qty:1,unit:strip},{med:limcee,qt | pass | Added to the bill: Shelcal 500 1 strip, Limcee 2 strips. Total ₹170. Anything else? To fin |
+| r3-bill-amlo-kind | amlo kind 5 ek patta | {type:bill.add,items:[{med:amlokind5,qty:1,unit:strip}]} | pass | Added to the bill: Amlokind 5 1 strip. Total ₹25. Anything else? To finish, say how they p |
+| r3-bill-omez-bees | ओमेज़ बीस दो पत्ता | {type:bill.add,items:[{med:omez20,qty:2,unit:strip}]} | pass | Added to the bill: Omez 20 2 strips. Total ₹120. Anything else? To finish, say how they pa |
+| r3-bill-losar-fifty | losar fifty one strip | {type:bill.add,items:[{med:losar50,qty:1,unit:strip}]} | pass | Added to the bill: Losar 50 1 strip. Total ₹50. Anything else? To finish, say how they pai |
+| r3-bill-metrojil-goli | metrojil 400 das goli | {type:bill.add,items:[{med:metrogyl400,qty:10,unit:tablet}]} | pass | Added to the bill: Metrogyl 400 10 tablets. Total ₹13.33. Anything else? To finish, say ho |
+| r3-bill-norflox-split | नार्फ्लोक्स टी जेड एक पत्ता | {type:bill.add,items:[{med:norfloxtz,qty:1,unit:strip}]} | pass | Added to the bill: Norflox TZ 1 strip. Total ₹80. Anything else? To finish, say how they p |
+| r3-bill-betadin | betadin ointment ek | {type:bill.add,items:[{med:betadine,qty:1,unit:piece}]} | pass | Added to the bill: Betadine Ointment 1 tube. Total ₹120. Anything else? To finish, say how |
+| r3-bill-ascoril-botal | एस्कोरिल एलएस सिरप एक बोतल | {type:bill.add,items:[{med:ascorills,qty:1,unit:piece}]} | pass | Added to the bill: Ascoril LS 1 bottle. Total ₹115. Anything else? To finish, say how they |
+| r3-bill-disprin-goli | disprin 4 goli | {type:bill.add,items:[{med:disprin,qty:4,unit:tablet}]} | pass | Added to the bill: Disprin 4 tablets. Total ₹4.8. Anything else? To finish, say how they p |
+| r3-bill-chestan | chestan cold do patta | {type:bill.add,items:[{med:cheston,qty:2,unit:strip}]} | pass | Added to the bill: Cheston Cold 2 strips. Total ₹110. Anything else? To finish, say how th |
+| r3-bill-atorva-das | atorva das ek patta | {type:bill.add,items:[{med:atorva10,qty:1,unit:strip}]} | pass | Added to the bill: Atorva 10 1 strip. Total ₹95. Anything else? To finish, say how they pa |
+| r3-bill-do-patte-dolo-ke | दो पत्ते डोलो के दे दो | {type:bill.add,items:[{med:dolo650,qty:2,unit:strip}]} | pass | Added to the bill: Dolo 650 2 strips. Total ₹66. Anything else? To finish, say how they pa |
 | r3-so-zincovid | zincovid khatam ho gaya | {type:stockout,med:zincovit} | pass | Zincovit? |
 | r3-so-allegra | allegra 120 khatam ho gayi | {type:stockout,med:allegra120} | pass | Stock shows 2 strips. Set it to zero? |
 | r3-so-electral | इलेक्ट्रॉल का डब्बा खत्म | {type:stockout,med:electral} | pass | Stock shows 7 tubes. Set it to zero? |
@@ -261,5 +261,6 @@ expectation changed. Each follows a deliberate product change or fixes a flaw in
 | (this round) | small-talk.test.ts | "thank you" no longer ends the conversation; it gets "You're welcome! Anything else I can help with?" and keeps listening | Product change: thanks invites the next request |
 | (this round) | clear-replies.test.ts | a bare medicine name now offers four choices (stock, bill, order book, missed sale) instead of three | Product change: the medicine menu includes a missed sale |
 | (this round) | spoken-highlight.test.ts | a reply is spoken as a short first piece and then the rest in one piece, instead of one piece per sentence | Sarvam's guidance for voice agents: the voice phrases several sentences naturally; stopping after each sounded mechanical |
+| (this round) | clear-replies.test.ts (2 cases) | after adding to the bill the reply asks "Anything else?" before how it was paid, and the chips read "Paid cash", "Paid by UPI", "On credit" | Product change: the payment chips appeared right after the first medicine with no context, which read as a random choice |
 | 4967f57 | brain-path.test.ts | the line "वो डोलोवाली नई" became "वो नई वाली जो कल आई थी" | "डोलोवाली" is now understood as Dolo (joined words), so it no longer reaches the AI; the test is about what is sent to the AI |
 
