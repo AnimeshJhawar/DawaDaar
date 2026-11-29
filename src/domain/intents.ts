@@ -5,7 +5,7 @@ export { canon } from './vocabulary';
 export { numbersSaid } from './line';
 import type { Period } from './periods';
 import type { Medicine, SaleUnit, Screen } from './types';
-import { ASKED, BARE_WORDS, CAN_DO, GENERIC, GENERIC_SUPPLIER, GIVE, HAVE, HONORIFIC_WORDS, LETTERS, GO_AHEAD, LYING, MAKE_BILL, MEANING, MONTHS, N, NAME_JOIN, NEGATION, NEW_CUSTOMER, NEW_MEDICINE, NEW_SUPPLIER, NOT_A_NAME, NOT_SALE, OPTION_WORDS, RECORD_WORDS, TELL, UDHAAR, W, WHATSAPP } from './vocabulary';
+import { ASKED, BARE_WORDS, CAN_DO, GENERIC, GENERIC_SUPPLIER, GIVE, HAVE, HONORIFIC_WORDS, LETTERS, GO_AHEAD, LYING, MAKE_BILL, MEANING, MONTHS, N, NOT_A_PERSON, NAME_JOIN, NEGATION, NEW_CUSTOMER, NEW_MEDICINE, NEW_SUPPLIER, NOT_A_NAME, NOT_SALE, OPTION_WORDS, RECORD_WORDS, TELL, UDHAAR, W, WHATSAPP } from './vocabulary';
 import { defaultUnit, firstNumber, Line, one, unitOf, verbDo } from './line';
 import { askedIfArrived, bulkWipe, creditQuestion, customerIn, recordsQuestion, stockAll } from './questions';
 
@@ -169,8 +169,9 @@ export function customerName(line: Line): string | null {
   const en = personBefore(line, W.enNameEnd);
   if (en) return en;
   const u = line.indexOf(N(['udhaar', 'udhar', 'उधार']));
-  if (u >= 0 && u < t.length - 1) return t.slice(u + 1).join(' ');
-  return null;
+  // "udhaar ramesh" names him; "udhaar mein likh do" names no one.
+  const after = u >= 0 ? t.slice(u + 1).filter((x) => !NOT_A_PERSON.includes(x)) : [];
+  return after.length ? after.join(' ') : null;
 }
 
 /** Number words in a code become digits: "डी एक सौ" is D 100. */

@@ -51,3 +51,14 @@ describe('small talk sounds like a person', () => {
     expect(r.text).toBe('मैं बढ़िया हूँ, शुक्रिया! बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?');
   });
 });
+
+describe('"udhaar mein" puts the bill on its own customer, never on a customer named "mein"', () => {
+  for (const line of ['udhaar mein', 'उधार में', 'udhaar pe likh do', 'उधार में लिख दो']) {
+    it(line, async () => {
+      await say('ramesh verma ka bill, do patte dolo', 'hi');
+      const r = await say(line, 'hi');
+      expect(r.text).not.toMatch(/नया ग्राहक/);
+      expect(r.text).toContain('रमेश वर्मा');
+    });
+  }
+});

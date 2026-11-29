@@ -150,6 +150,8 @@ export const MEANING = N(['what does that mean', 'what does it mean', 'what does
 export const GO_AHEAD = N(['go', 'ahead', 'go ahead', 'proceed', 'bolo', 'boliye', 'बोलो', 'बोलिए', 'batao', 'bataiye', 'बताओ', 'बताइए', 'chalo', 'चलो', 'ji', 'जी', 'please']);
 /** "I need to make a bill", "बिल बनाना है": open the bill (no medicine said yet). */
 export const MAKE_BILL = N(['make a bill', 'make bill', 'create a bill', 'create bill', 'start a bill', 'bill banana', 'bill banao', 'bill bana do', 'बिल बनाना', 'बिल बनाओ', 'बिल बना दो', 'बिल बनाइए']);
+/** Words around "उधार" that are never a person: "udhaar mein likh do". */
+export const NOT_A_PERSON = N(['में', 'mein', 'me', 'mai', 'पे', 'pe', 'पर', 'par', 'खाते', 'khate', 'khata', 'खाता', 'account', 'लिख', 'likh', 'लिखो', 'likho', 'दो', 'do', 'दें', 'den', 'कर', 'kar', 'करो', 'karo', 'डाल', 'daal', 'डालो', 'daalo', 'dalo', 'है', 'hai', 'ही', 'hi', 'on', 'credit', 'please']);
 export const NEGATION = N(['नहीं', 'नही', 'nahi', 'nahin', 'मत', 'mat', 'not', 'no', "don't", 'dont']);
 export const GIVE = N(['दे दो', 'दे दीजिए', 'दो', 'दे', 'de do', 'de', 'give', 'dena', 'देना', 'chahiye', 'चाहिए']);
 export const SALE_W = N(['सेल', 'sale', 'sales', 'बिक्री', 'bikri', 'कमाई', 'kamai', 'धंधा', 'धन्धा', 'dhandha', 'dhanda', 'collection', 'कलेक्शन', 'गल्ला', 'galla', 'बिका', 'bika', 'बिकी', 'biki', 'बिके', 'bike', 'बिकता', 'bikta', 'बिकती', 'bikti', 'sold', 'sell', 'sells', 'selling', 'business', 'बिज़नेस', 'पैसे आए', 'पैसे आये', 'paise aaye', 'paisa aaya', 'earning', 'earnings', 'कमाया', 'kamaya', 'गल्ले', 'galle', 'बिक', 'bik', 'बिकने', 'bikne']);
