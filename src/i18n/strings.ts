@@ -8,6 +8,7 @@ const S = {
   help: ['मदद', 'Help'], talk: ['बोलिए', 'Talk'], talkHint: ['यहाँ दबाइए और बोलिए: बिल, स्टॉक, उधार, रिपोर्ट', 'Tap here and talk: bills, stock, udhaar, reports'],
   stListening: ['सुन रहा हूँ...', 'Listening...'], stSpeaking: ['बोल रहा हूँ...', 'Speaking...'], stThinking: ['समझ रहा हूँ...', 'Working on it...'],
   stTyping: ['लिखकर बताइए', 'Type your request'], stDone: ['हो गया', 'Done'],
+  savedUndo: ['सेव हुआ · वापस लें', 'Saved · Undo'], showConversation: ['पूरी बातचीत दिखाएं', 'Show the conversation'],
   tapToStop: ['बोल लिया? दबाइए', 'Done? Tap'], tapToSkip: ['बीच में बोलने के लिए दबाइए', 'Tap to interrupt'], tapToTalk: ['फिर बोलने के लिए दबाइए', 'Tap to talk'], write: ['लिखें', 'Type'], listening: ['सुन रहा है...', 'Listening...'], heard: ['सुना', 'Heard'],
   hintFirst: ['बोलिए, जैसे "दो पत्ते डोलो, एक क्रोसिन"', 'Say something like "two strips dolo and one crocin"'],
   typeCommand: ['लिखकर बोलें', 'Type a command'], send: ['भेजें', 'Send'],
