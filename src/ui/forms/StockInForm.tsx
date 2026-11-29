@@ -5,6 +5,7 @@ import { t } from '../../i18n/strings';
 import { addSupplier, getState, stockIn, useAppState } from '../../store/store';
 import { qtyLabel } from '../../voice/conversation';
 import { applyReply, closeForm } from '../ui';
+import { Select } from '../Select';
 import { Field, inputCls } from './Field';
 
 const nextYear = () => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -47,16 +48,13 @@ export default function StockInForm({ prefill }: { prefill: Record<string, strin
       <h2 className="text-lg font-bold">{t('stockIn', lang)}</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t('medicine', lang)}>
-          <select value={medId} onChange={(e) => pick(e.target.value)} className={inputCls}>
-            {s.meds.map((m) => <option key={m.id} value={m.id}>{lang === 'hi' ? m.nameHi : m.name}</option>)}
-          </select>
+          <Select value={medId} onChange={pick} label={t('medicine', lang)} options={s.meds.map((m) => ({ value: m.id, label: lang === 'hi' ? m.nameHi : m.name }))} />
         </Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label={t('qty', lang)}><input type="number" min={1} value={qty} onChange={(e) => setQty(Number(e.target.value))} className={inputCls} /></Field>
           <Field label={t('unit', lang)}>
-            <select value={unit} onChange={(e) => setUnit(e.target.value as SaleUnit)} className={inputCls}>
-              {med.unit === 'strip' ? <><option value="strip">{t('unitStrip', lang)}</option><option value="tablet">{t('unitTablet', lang)}</option></> : <option value="piece">{t('unitPiece', lang)}</option>}
-            </select>
+            <Select value={unit} onChange={(v) => setUnit(v as SaleUnit)} label={t('unit', lang)}
+              options={med.unit === 'strip' ? [{ value: 'strip', label: t('unitStrip', lang) }, { value: 'tablet', label: t('unitTablet', lang) }] : [{ value: 'piece', label: t('unitPiece', lang) }]} />
           </Field>
         </div>
         <Field label={t('batch', lang)}><input value={batchNo} onChange={(e) => setBatchNo(e.target.value)} className={inputCls} placeholder="AB12" /></Field>
@@ -67,11 +65,8 @@ export default function StockInForm({ prefill }: { prefill: Record<string, strin
         </Field>
         <Field label={`${t('mrp', lang)} (₹)`}><input type="number" min={0} step="0.01" value={mrp || ''} onChange={(e) => setMrp(Number(e.target.value))} className={inputCls} /></Field>
         <Field label={t('supplier', lang)}>
-          <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className={inputCls}>
-            <option value="">{t('none', lang)}</option>
-            {s.suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-            <option value="__new">+ {lang === 'hi' ? 'नया सप्लायर' : 'New supplier'}</option>
-          </select>
+          <Select value={supplierId} onChange={setSupplierId} label={t('supplier', lang)}
+            options={[{ value: '', label: t('none', lang) }, ...s.suppliers.map((x) => ({ value: x.id, label: x.name })), { value: '__new', label: `+ ${lang === 'hi' ? 'नया सप्लायर' : 'New supplier'}` }]} />
         </Field>
         {supplierId === '__new' && <Field label={t('supplier', lang)}><input value={newSupplier} onChange={(e) => setNewSupplier(e.target.value)} className={inputCls} /></Field>}
       </div>

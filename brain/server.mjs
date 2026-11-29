@@ -180,8 +180,8 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
   }
 
   const audioOut = (buf) => ({ status: 200, headers: { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' }, body: buf });
-  /** Text to speech with Sarvam Bulbul in a female voice (priya for Hindi, ishita for English: Sarvam's recommended female
-   *  voices); the same line again comes from memory. 503 means the browser speaks instead. */
+  /** Text to speech with Sarvam Bulbul in one male voice for both languages (shubh, Bulbul's default); the same
+   *  line again comes from memory. 503 means the browser speaks instead. */
   async function speak(body, ip) {
     let req;
     try { req = JSON.parse(body); } catch { return json(400, { error: 'bad json' }); }
@@ -193,7 +193,7 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     const kept = voices.get(cacheKey);
     if (kept) return audioOut(kept);
     if (voiceLimited(ip)) return json(429, { error: 'too many lines, wait a minute' });
-    const voice = { model: 'bulbul:v3', speaker: lang === 'hi' ? env.SARVAM_SPEAKER_HI || 'priya' : env.SARVAM_SPEAKER_EN || 'ishita', pace: 1.0, output_audio_codec: 'mp3' };
+    const voice = { model: 'bulbul:v3', speaker: (lang === 'hi' ? env.SARVAM_SPEAKER_HI : env.SARVAM_SPEAKER_EN) || 'shubh', pace: 1.0, output_audio_codec: 'mp3' };
     const keep = (buf) => { voices.set(cacheKey, buf); while (voices.size > 200) voices.delete(voices.keys().next().value); };
     // Streamed: the audio is passed on as Sarvam makes it, so playback starts before the clip is finished.
     if (req.stream === true) {

@@ -5,7 +5,7 @@ export { canon } from './vocabulary';
 export { numbersSaid } from './line';
 import type { Period } from './periods';
 import type { Medicine, SaleUnit, Screen } from './types';
-import { ASKED, BARE_WORDS, CAN_DO, GENERIC, GENERIC_SUPPLIER, GIVE, HAVE, HONORIFIC_WORDS, LETTERS, LYING, MEANING, MONTHS, N, NAME_JOIN, NEGATION, NEW_CUSTOMER, NEW_MEDICINE, NEW_SUPPLIER, NOT_A_NAME, NOT_SALE, OPTION_WORDS, RECORD_WORDS, TELL, UDHAAR, W, WHATSAPP } from './vocabulary';
+import { ASKED, BARE_WORDS, CAN_DO, GENERIC, GENERIC_SUPPLIER, GIVE, HAVE, HONORIFIC_WORDS, LETTERS, GO_AHEAD, LYING, MAKE_BILL, MEANING, MONTHS, N, NOT_A_PERSON, NAME_JOIN, NEGATION, NEW_CUSTOMER, NEW_MEDICINE, NEW_SUPPLIER, NOT_A_NAME, NOT_SALE, OPTION_WORDS, RECORD_WORDS, TELL, UDHAAR, W, WHATSAPP } from './vocabulary';
 import { defaultUnit, firstNumber, Line, one, unitOf, verbDo } from './line';
 import { askedIfArrived, bulkWipe, creditQuestion, customerIn, recordsQuestion, stockAll } from './questions';
 
@@ -169,8 +169,9 @@ export function customerName(line: Line): string | null {
   const en = personBefore(line, W.enNameEnd);
   if (en) return en;
   const u = line.indexOf(N(['udhaar', 'udhar', 'उधार']));
-  if (u >= 0 && u < t.length - 1) return t.slice(u + 1).join(' ');
-  return null;
+  // "udhaar ramesh" names him; "udhaar mein likh do" names no one.
+  const after = u >= 0 ? t.slice(u + 1).filter((x) => !NOT_A_PERSON.includes(x)) : [];
+  return after.length ? after.join(' ') : null;
 }
 
 /** Number words in a code become digits: "डी एक सौ" is D 100. */
@@ -432,6 +433,12 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
     const who = line.has(W.bill) ? customerIn(line, ctx.customers) : null;
     if (who) intent = { ...intent, customerName: who };
   }
+  // The same when one medicine needs a "which one?" first: the customer waits with the rest of the line.
+  if (!ctx.pending && intent.type === 'ambiguous' && intent.then.type === 'bill.add' && !intent.then.customerName) {
+    const line = new Line(text);
+    const who = line.has(W.bill) ? customerIn(line, ctx.customers) : null;
+    if (who) intent = { ...intent, then: { ...intent.then, customerName: who } };
+  }
   // "loser hai tu", "okay set kar do AC ko": a sale with no quantity and no medicine words around it is only a guess.
   if (!ctx.pending && intent.type === 'bill.add' && intent.items.some((i) => i.sure)) {
     const line = new Line(text);
@@ -444,6 +451,8 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
   const line = new Line(ctx.pending ? text : dropCorrections(text));
   if (!line.size) return { type: 'unclear', guesses: [] };
   if (ctx.pending) return answer(line, ctx.pending, ctx);
+  // "yes go ahead", "haan bolo" with nothing asked: just a yes.
+  if (line.tokens.every((t) => W.yes.includes(t) || GO_AHEAD.includes(t)) && !line.has(W.no)) return { type: 'yes' };
   const wipe = bulkWipe(line, ctx);
   if (wipe) return wipe;
   // "शर्मा जी को उधार मत देना", "combiflam nahi chahiye": a rule or a refusal, never an action.
@@ -457,6 +466,8 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
 
   // Navigation and whole-shop commands.
   if (line.has(N(['नया बिल', 'naya bill', 'new bill']))) return { type: 'nav', screen: 'bill' };
+  // "ek bill banao": "one" bill, not a quantity.
+  if (line.has(MAKE_BILL) && (firstNumber(line)?.value ?? 1) === 1 && !firstNumber(line)?.unit && findMedicine(line.tokens, ctx.meds).status === 'none') return { type: 'nav', screen: 'bill' };
   // Asking for help needs no "open" word: "मदद", "help", "how to use".
   if (line.size <= 3 && line.has(N(['मदद', 'madad', 'help', 'guide', 'गाइड', 'how to use']))) return { type: 'nav', screen: 'help' };
   if (line.has(N(['मदद चाहिए', 'madad chahiye', 'कैसे चलाते', 'कैसे चलाएं', 'kaise chalate', 'how do i use', 'how to use', 'kaise use', 'use kaise', 'कैसे यूज़', 'यूज़ कैसे', 'how does this work', 'how does it work', 'kaise kaam karta', 'कैसे काम करता']))) return { type: 'nav', screen: 'help' };

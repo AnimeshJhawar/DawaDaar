@@ -8,6 +8,7 @@ import type { Medicine } from '../../domain/types';
 import { useAppState } from '../../store/store';
 import { money, startOfDay } from '../format';
 import { setScreen } from '../ui';
+import { HOME_EXAMPLES } from '../examples';
 import { openAssistant, tryLine } from '../voiceSession';
 
 type Row = { key: string; count: number; title: string; sub: string; action: string; tone: string; go: () => void };
@@ -32,7 +33,7 @@ export default function Home() {
     { key: 'orders', count: open.length, title: L('खुले ऑर्डर', 'Open orders'), sub: L(`${suppliers} सप्लायर से`, `From ${suppliers} ${suppliers === 1 ? 'supplier' : 'suppliers'}`), action: L('देखें', 'Track'), tone: 'bg-blue/10 text-blue', go: () => setScreen('orders') },
   ].filter((r) => r.count > 0);
   const [allRows, setAllRows] = useState(false);
-  const examples = hi ? ['दो पत्ते डोलो, एक क्रोसिन', 'ज़िंकोविट नहीं है', 'शर्मा जी का दो सौ उधार'] : ['two strips dolo and one crocin', 'no zincovit', 'sharma owes two hundred'];
+  const examples = HOME_EXAMPLES.map((e) => (hi ? e.hi : e.en));
   const recent = s.bills.slice(-6).reverse();
   const time = (at: number) => new Date(at).toLocaleTimeString(hi ? 'hi-IN' : 'en-IN', { hour: 'numeric', minute: '2-digit' });
   const pay = { cash: [L('नकद', 'Cash'), 'bg-line text-ink'], upi: ['UPI', 'bg-green/10 text-green'], udhaar: [L('उधार', 'Credit'), 'bg-blue/10 text-blue'] } as const;
@@ -46,7 +47,7 @@ export default function Home() {
           <div className="min-w-0 flex-1">
             <p className="text-lg font-bold leading-tight">{L('बोलकर काम करें', 'Talk to DawaDaar')}</p>
             <p className="text-sm text-muted md:hidden">{L('बिल, स्टॉक या उधार। हिंदी या अंग्रेज़ी।', 'Bill, stock or credit. Hindi or English.')}</p>
-            <p className="hidden text-sm text-muted md:block">{L('माइक दबाएं, या Space दबाए रखें (दो बार दबाएं तो सुनती रहूँगी, एक बार दबाएं तो बंद)। हिंदी, अंग्रेज़ी या दोनों मिलाकर। सेव से पहले पढ़कर सुनाऊँगी।', 'Tap the mic, or hold Space to talk (tap it twice to keep listening, once to stop). Hindi, English or both mixed. I read it back before saving.')}</p>
+            <p className="hidden text-sm text-muted md:block">{L('माइक दबाएं, या Space दबाए रखें (दो बार दबाएं तो सुनता रहूँगा, एक बार दबाएं तो बंद)। हिंदी, अंग्रेज़ी या दोनों मिलाकर। सेव से पहले पढ़कर सुनाऊँगा।', 'Tap the mic, or hold Space to talk (tap it twice to keep listening, once to stop). Hindi, English or both mixed. I read it back before saving.')}</p>
           </div>
           <button onClick={() => tryLine(hi ? 'आज का हिसाब' : "today's summary")} aria-label={L('हिसाब सुनिए', 'Hear summary')} title={L('हिसाब सुनिए', 'Hear summary')} className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-card px-3 font-semibold md:px-4">
             <Volume2 size={18} /><span className="text-sm md:hidden">{L('हिसाब', 'Summary')}</span><span className="hidden md:inline">{L('हिसाब सुनिए', 'Hear summary')}</span>

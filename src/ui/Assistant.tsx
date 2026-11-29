@@ -1,9 +1,8 @@
-import { Check, ChevronDown, ChevronUp, Keyboard, Mic, Share2, Trash2, X } from 'lucide-react';
+import { Check, Keyboard, Maximize2, Mic, Minus, Share2, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { t, type Key } from '../i18n/strings';
 import { undo, useAppState } from '../store/store';
 import { undoReasonReply } from './format';
-import { chunks } from '../voice/cloud';
 import { ChatCard } from './cards';
 import { useTheme } from './theme';
 import { assistant } from './voiceSession';
@@ -59,7 +58,7 @@ export default function Assistant() {
         <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${listening ? 'animate-pulse bg-danger' : ui.status === 'speaking' ? 'animate-pulse bg-green' : 'bg-muted'}`} />
         <button onClick={expand} aria-label={t('showConversation', lang)} className="min-w-0 flex-1 truncate text-left font-semibold">{ui.interim || lastSaid}</button>
         {savedChip}
-        <button onClick={expand} aria-label={t('showConversation', lang)} title={t('showConversation', lang)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line"><ChevronUp size={20} /></button>
+        <button onClick={expand} aria-label={t('showConversation', lang)} title={t('showConversation', lang)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line"><Maximize2 size={18} /></button>
         <button onClick={() => assistant.talk()} aria-label={listening ? t('tapToStop', lang) : t('tapToTalk', lang)} title={listening ? t('tapToStop', lang) : t('tapToTalk', lang)} className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${listening ? 'bg-danger text-white' : 'bg-saffron text-saffron-ink'}`}><Mic size={20} /></button>
         <button onClick={() => assistant.close()} aria-label={t('close', lang)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line"><X size={18} /></button>
       </section>
@@ -82,7 +81,7 @@ export default function Assistant() {
           </span>
         </span>
         {ui.turns.length > 0 && <button onClick={clearChat} aria-label={t('clearChat', lang)} title={t('clearChat', lang)} className="grid h-11 w-11 place-items-center rounded-full border border-line text-muted"><Trash2 size={18} /></button>}
-        <button onClick={collapse} aria-label={t('collapse', lang)} title={t('collapse', lang)} className="grid h-11 w-11 place-items-center rounded-full border border-line"><ChevronDown size={20} /></button>
+        <button onClick={collapse} aria-label={t('collapse', lang)} title={t('collapse', lang)} className="grid h-11 w-11 place-items-center rounded-full border border-line"><Minus size={20} /></button>
         <button onClick={() => assistant.close()} aria-label={t('close', lang)} title={t('close', lang)} className="grid h-11 w-11 place-items-center rounded-full border border-line"><X size={20} /></button>
       </header>
 
@@ -93,9 +92,8 @@ export default function Assistant() {
           const app = turn.who === 'app';
           // The name shows once per run of lines from the same person, as in a chat.
           const first = i === 0 || ui.turns[i - 1].who !== turn.who || !!turn.first;
-          // The line being spoken: its current sentence is highlighted.
+          // The reply is narrated; the chat text itself is not highlighted.
           const live = app && speaking && i === lastApp;
-          const parts = live && ui.spokenPart !== null ? chunks(turn.text) : null;
           return (
             <div key={i}>
             {turn.first && <p className="my-2 text-center text-xs text-muted"><span className="rounded-full bg-bg px-3 py-1">{t('conversation', lang)}, {new Date(turn.first).toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></p>}
@@ -103,8 +101,8 @@ export default function Assistant() {
               {app && <img src={theme === 'dark' ? '/brand/mark-dark.png' : '/brand/mark-light.png'} alt="" width={28} height={28} className={`h-7 w-7 shrink-0 rounded-full border border-line ${first ? '' : 'invisible'}`} />}
               <div className={`min-w-0 max-w-[85%] ${app ? '' : 'text-right'}`}>
                 {first && <p className="mb-0.5 px-1 text-xs font-semibold text-muted">{app ? t('assistantName', lang) : t('you', lang)}</p>}
-                <div className={`rounded-2xl px-3 py-2 text-left leading-snug ${app ? 'rounded-bl-md bg-green/10 text-lg font-semibold' : 'ml-auto inline-block rounded-br-md bg-saffron/20'} ${live ? 'ring-2 ring-green/40' : ''}`}>
-                  <p aria-live={live ? 'polite' : undefined}>{parts ? parts.map((p, k) => <span key={k} className={k === ui.spokenPart ? 'rounded bg-green/25' : k < ui.spokenPart! ? '' : 'opacity-60'}>{p}{k < parts.length - 1 ? ' ' : ''}</span>) : turn.text}</p>
+                <div className={`rounded-2xl px-3 py-2 text-left leading-snug ${app ? 'rounded-bl-md bg-green/10 text-lg font-semibold' : 'ml-auto inline-block rounded-br-md bg-saffron/20'}`}>
+                  <p aria-live={live ? 'polite' : undefined}>{turn.text}</p>
                   {turn.card && <ChatCard card={turn.card} lang={lang} />}
                 </div>
               </div>

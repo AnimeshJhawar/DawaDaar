@@ -22,7 +22,7 @@ export function TodayBills({ s }: { s: AppState }) {
             <li key={b.id} className="flex items-center gap-3 rounded-2xl border border-line bg-card px-3 py-2">
               <PersonIcon size={36} tone={who ? 'bg-green/10 text-green' : 'bg-line text-muted'} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">{who ?? L('बिना नाम का ग्राहक', 'Walk-in customer')}</span>
+                <span className="block truncate font-semibold">{who ?? L('बिना नाम', 'No name')}</span>
                 <span className="block truncate text-xs text-muted">
                   {L('बिल नं.', 'Bill no.')} {s.bills.indexOf(b) + 1}, {new Date(b.at).toLocaleTimeString(lang === 'hi' ? 'hi-IN' : 'en-IN', { hour: 'numeric', minute: '2-digit' })}, {names.join(', ')}
                 </span>

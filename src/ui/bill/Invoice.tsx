@@ -7,6 +7,7 @@ import { qtyLabel } from '../../voice/conversation';
 import { money } from '../format';
 import { PersonIcon, phoneText } from '../Person';
 import { JustNow, useSpot } from '../Spot';
+import { Select } from '../Select';
 import { tap } from '../ui';
 
 const lFor = (lang: Lang) => (hi: string, en: string) => (lang === 'hi' ? hi : en);
@@ -44,16 +45,14 @@ export function Invoice({ s }: { s: AppState }) {
         <PersonIcon size={40} tone={s.billFor ? 'bg-green/10 text-green' : 'bg-line text-muted'} />
         <div className="min-w-0 flex-1 basis-40">
           <p className="text-xs font-semibold text-muted">{L('ग्राहक', 'Bill to')}</p>
-          <p className="truncate font-bold">{s.billFor ?? L('बिना नाम का ग्राहक', 'Walk-in customer')}</p>
+          <p className={`truncate font-bold ${s.billFor ? '' : 'text-muted'}`}>{s.billFor ?? L('नाम नहीं जोड़ा', 'No name added')}</p>
           {known?.phone && <p className="whitespace-nowrap text-sm text-muted">{phoneText(known.phone)}</p>}
           {s.billFor && !known && <p className="text-sm text-muted">{L('नया ग्राहक', 'New customer')}</p>}
         </div>
-        <select value={s.billFor ?? ''} onChange={(e) => setBillFor(e.target.value || null)} aria-label={L('ग्राहक चुनें', 'Pick customer')} title={L('ग्राहक चुनें', 'Pick customer')}
-          className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm @md:w-auto @md:max-w-[14rem]">
-          <option value="">{L('बिना नाम का ग्राहक', 'Walk-in customer')}</option>
-          {s.billFor && !known && <option value={s.billFor}>{s.billFor}</option>}
-          {s.customers.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
-        </select>
+        <Select value={s.billFor ?? ''} onChange={(v) => setBillFor(v || null)} label={L('ग्राहक चुनें', 'Pick customer')} className="w-full text-sm @md:w-56"
+          placeholder={L('ग्राहक का नाम जोड़ें', 'Add customer name')}
+          onAdd={{ prompt: L('नाम लिखें या खोजें', 'Type or search a name'), label: (n) => L(`"${n}" जोड़ें`, `Add "${n}"`), add: (n) => setBillFor(n) }}
+          options={[{ value: '', label: L('बिना नाम', 'No name') }, ...(s.billFor && !known ? [{ value: s.billFor, label: s.billFor }] : []), ...s.customers.map((c) => ({ value: c.name, label: c.name }))]} />
       </div>
 
       <div role="table" aria-label={t('openBill', lang)}>

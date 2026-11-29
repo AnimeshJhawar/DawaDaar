@@ -79,19 +79,13 @@ export default function App() {
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-card p-4 lg:flex">
         <Brand lang={lang} />
         {/* Talking works from every page; Space is its keyboard shortcut (hold to talk, double-press for hands-free). */}
-        <button onClick={openAssistant} className="mt-5 w-full rounded-2xl bg-saffron p-3 text-left text-saffron-ink shadow-sm">
+        <button onClick={openAssistant} title={SPACE_HELP.map((h) => (hi ? h.hi : `${h.keys} Space ${h.en}`)).join('\n')} className="mt-5 w-full rounded-2xl bg-saffron p-3 text-left text-saffron-ink shadow-sm">
           <span className="flex items-center gap-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-card text-saffron shadow-sm"><Mic size={22} /></span>
             <span className="font-bold leading-tight">{t('talkTo', lang)}</span>
           </span>
-          {/* The keyboard way, all three presses. */}
-          <span className="mt-2 block space-y-0.5 text-xs font-semibold leading-snug">
-            {SPACE_HELP.map((h) => (
-              <span key={h.keys} className="block">
-                {hi ? h.hi : <><kbd className="rounded bg-card px-1 font-sans text-ink">{h.keys} Space</kbd> {h.en}</>}
-              </span>
-            ))}
-          </span>
+          {/* One line on the card; the three presses are in the tooltip and on Help. */}
+          <span className="mt-2 block text-xs font-semibold opacity-90">{SPACE_SHORT[lang]}</span>
         </button>
         <nav className="mt-4 flex-1 space-y-1">{NAV.map(navButton)}</nav>
         <button onClick={() => setScreen('help')} className={`flex items-center gap-3 rounded-xl px-3 py-2 font-semibold ${ui.screen === 'help' ? 'bg-green/10 text-green' : 'text-muted hover:bg-bg'}`}><CircleHelp size={20} />{t('help', lang)}</button>

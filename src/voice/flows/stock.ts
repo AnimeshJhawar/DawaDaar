@@ -79,13 +79,16 @@ function stockInSteps(d: StockInDraft): Reply {
       `This stock expired in ${monthText(d.expiry)}, so it was not added. Please return it to the supplier.`);
   }
   const qty = qtyLabel(m, d.qtyBase);
-  const batch = d.batchNo ?? '-';
-  const from = d.supplierName ?? '-';
+  // Only what was said is read back: no batch or supplier means nothing about them.
+  const batchHi = d.batchNo ? ` बैच ${d.batchNo},` : '';
+  const batchEn = d.batchNo ? ` batch ${d.batchNo},` : '';
+  const fromHi = d.supplierName ? `, ${d.supplierName} से` : '';
+  const fromEn = d.supplierName ? `, from ${d.supplierName}` : '';
   const soon = problem === 'soon' ? L(' ध्यान दें: एक्सपायरी में 3 महीने से कम बचे हैं।', ' Note: less than 3 months to expiry.') : '';
   const mrpJump = m.mrp > 0 && Math.abs(d.mrp - m.mrp) / m.mrp > 0.25 ? L(` पहले MRP ${money(m.mrp)} था।`, ` The MRP was ${money(m.mrp)} before.`) : '';
   return confirm(
-    () => L(`${m.nameHi}, ${qty}, बैच ${batch}, एक्सपायरी ${monthText(d.expiry!)}, MRP ${money(d.mrp)}, ${from} से।${soon}${mrpJump} सही है?`,
-      `${m.name}, ${qty}, batch ${batch}, expiry ${monthText(d.expiry!)}, MRP ${money(d.mrp)}, from ${from}.${soon}${mrpJump} Correct?`),
+    () => L(`${m.nameHi}, ${qty},${batchHi} एक्सपायरी ${monthText(d.expiry!)}, MRP ${money(d.mrp)}${fromHi}।${soon}${mrpJump} सही है?`,
+      `${m.name}, ${qty},${batchEn} expiry ${monthText(d.expiry!)}, MRP ${money(d.mrp)}${fromEn}.${soon}${mrpJump} Correct?`),
     () => {
       store.stockIn({ medicineId: m.id, qtyBase: d.qtyBase!, batchNo: d.batchNo, expiry: d.expiry!, mrp: d.mrp, supplierId: d.supplierId });
       const total = stockOf(m.id, store.getState().batches);

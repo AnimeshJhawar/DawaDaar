@@ -14,13 +14,13 @@ let greeted = false;
 const lang = () => getState().lang;
 const L = (hi: string, en: string) => (lang() === 'hi' ? hi : en);
 
-/** First open: one useful line about the shop. Later opens: just "बोलिए". */
+/** First open: a greeting by name. Later opens: "जी, बताइए, क्या करना है?". */
 function greeting(): string {
-  if (greeted) return L('जी, बोलिए।', 'Yes, go ahead.');
+  if (greeted) return L('जी, बताइए, क्या करना है?', 'Yes, how can I help you?');
   greeted = true;
   const s = getState();
   const waiting = s.requests.reduce((n, r) => n + r.items.filter((i) => i.status === 'pending').length, 0);
-  // By name: "नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?"
+  // By name: "नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?"
   return greetingText(getOwner()?.name ?? null, lang(), waiting);
 }
 
@@ -28,8 +28,8 @@ function greeting(): string {
 // Lines said often are made ready once, so they play at once. If a line here
 // drifts from its source it is simply fetched when said, as any other line.
 const OFTEN = {
-  hi: ['जी, बोलिए।', 'ठीक है।', 'दवा, बिल, स्टॉक, ऑर्डर या उधार, किस बारे में?', 'कुछ सुनाई नहीं दिया, फिर से बोलिए।'],
-  en: ['Yes, go ahead.', 'OK.', 'Medicines, bills, stock, orders or credit: which one?', "I didn't hear anything, please say it again."],
+  hi: ['जी, बताइए, क्या करना है?', 'ठीक है।', 'दवा, बिल, स्टॉक, ऑर्डर या उधार, किस बारे में?', 'कुछ सुनाई नहीं दिया, फिर से बोलिए।'],
+  en: ['Yes, how can I help you?', 'OK.', 'Medicines, bills, stock, orders or credit: which one?', "I didn't hear anything, please say it again."],
 };
 void loadEngines().then((e) => { if (e.tts) void warmSpeech(OFTEN[lang()], lang()); });
 const useCloudEars = () => voiceEngines().stt !== null && canRecord();

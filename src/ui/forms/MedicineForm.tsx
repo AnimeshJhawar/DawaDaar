@@ -5,6 +5,7 @@ import { t } from '../../i18n/strings';
 import { addMedicine, useAppState } from '../../store/store';
 import { checkName } from '../../voice/catalogueLoader';
 import { applyReply, closeForm, openForm } from '../ui';
+import { Select } from '../Select';
 import { Field, inputCls } from './Field';
 
 /** Adds a new medicine to the shop's list. */
@@ -18,6 +19,7 @@ export default function MedicineForm({ prefill }: { prefill: Record<string, stri
     setF({ ...f, [k]: e.target.type === 'number' ? Number(e.target.value) : e.target.value });
     setEdited((x) => new Set(x).add(k));
   };
+  const choose = (k: keyof typeof f) => (v: string) => { setF({ ...f, [k]: v }); setEdited((x) => new Set(x).add(k)); };
   // The name is checked against the medicine catalogue as it is typed.
   type Check = { status: 'idle' | 'checking' | 'found' | 'brand' | 'unknown' | 'offline'; found?: Product; close: string[] };
   const [check, setCheck] = useState<Check>({ status: 'idle', close: [] });
@@ -90,18 +92,15 @@ export default function MedicineForm({ prefill }: { prefill: Record<string, stri
         <Field label={t('salt', lang)}><input required value={f.salt} onChange={set('salt')} className={inputCls} placeholder="paracetamol 650mg" /></Field>
         <Field label={t('saltHi', lang)}><input value={f.saltHi} onChange={set('saltHi')} className={inputCls} placeholder="पेरासिटामोल" /></Field>
         <Field label={t('unit', lang)}>
-          <select value={f.unit} onChange={set('unit')} className={inputCls}>
-            <option value="strip">{t('unitStrip', lang)}</option><option value="bottle">{t('unitBottle', lang)}</option><option value="tube">{t('unitTube', lang)}</option>
-          </select>
+          <Select value={f.unit} onChange={choose('unit')} label={t('unit', lang)}
+            options={[{ value: 'strip', label: t('unitStrip', lang) }, { value: 'bottle', label: t('unitBottle', lang) }, { value: 'tube', label: t('unitTube', lang) }]} />
         </Field>
         {f.unit === 'strip' && <Field label={t('packSize', lang)}><input type="number" min={1} value={f.packSize} onChange={set('packSize')} className={inputCls} /></Field>}
         <Field label={`${t('mrp', lang)} (₹)`}><input type="number" min={0} step="0.01" required value={f.mrp || ''} onChange={set('mrp')} className={inputCls} /></Field>
         <Field label={t('reorderLevel', lang)}><input type="number" min={0} value={f.reorderLevel} onChange={set('reorderLevel')} className={inputCls} /></Field>
         <Field label={t('supplier', lang)}>
-          <select value={f.supplierId} onChange={set('supplierId')} className={inputCls}>
-            <option value="">{t('none', lang)}</option>
-            {s.suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
+          <Select value={f.supplierId} onChange={choose('supplierId')} label={t('supplier', lang)}
+            options={[{ value: '', label: t('none', lang) }, ...s.suppliers.map((x) => ({ value: x.id, label: x.name }))]} />
         </Field>
       </div>
       <div className="flex gap-2">

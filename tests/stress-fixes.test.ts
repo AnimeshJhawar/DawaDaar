@@ -92,11 +92,11 @@ describe('final stress run', () => {
     const r = await conv.handleAsync('नई दवा जोड़ो मेफ्टाल स्पास');
     expect(r.text).not.toContain('पहले से लिस्ट में');
   });
-  it('a bare "हाँ" with no question says so, and the AI is not asked', async () => {
+  it('a bare "हाँ" with no question invites the next request, and the AI is not asked', async () => {
     const ask = vi.fn(async () => ({ kind: 'not_shop' as const }));
     const r = await conv.handleAsync('हाँ', ask);
     expect(ask).not.toHaveBeenCalled();
-    expect(r.text).toContain('सवाल');
+    expect(r.text).toBe('जी, बताइए, क्या करना है?');
   });
   it('"नमस्ते" is greeted back', async () => {
     expect((await conv.handleAsync('नमस्ते')).text).toMatch(/^नमस्ते/);
