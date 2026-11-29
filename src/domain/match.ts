@@ -17,7 +17,7 @@ export function normalize(text: string): string {
 }
 
 const CONS: Record<string, string> = { 'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n', 'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n', 'प': 'p', 'फ': 'f', 'ब': 'b', 'भ': 'bh', 'म': 'm', 'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v', 'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h' };
-const VOW: Record<string, string> = { 'अ': 'a', 'आ': 'a', 'इ': 'i', 'ई': 'i', 'उ': 'u', 'ऊ': 'u', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऋ': 'ri' };
+const VOW: Record<string, string> = { 'ऑ': 'o', 'अ': 'a', 'आ': 'a', 'इ': 'i', 'ई': 'i', 'उ': 'u', 'ऊ': 'u', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऋ': 'ri' };
 const MATRA: Record<string, string> = { 'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ृ': 'ri' };
 
 /** Rough Devanagari to Latin, only so a Hindi transcript can be compared with Latin names. */
@@ -84,6 +84,10 @@ export type MedMatch =
 /** Words that are never a medicine's name (number words, common verbs). Filled in by numbers.ts and intents.ts. */
 const SKIP = new Set<string>();
 export function neverMedicine(words: Iterable<string>) { for (const w of words) SKIP.add(normalize(w)); }
+/** True for a word that is never a medicine's name (a number word, a common verb). */
+export const isNeverMedicine = (normalizedWord: string) => SKIP.has(normalizedWord);
+/** A word in Latin letters, transliterating Devanagari. */
+export const asLatin = (w: string) => latin(w);
 /** Reads a single spoken number ("10", "ten", "टेन", "दस"). Supplied by numbers.ts. */
 let numberOf: (t: string) => number | null = (t) => (/^\d+$/.test(t) ? Number(t) : null);
 export function useNumberReader(fn: (t: string) => number | null) { numberOf = fn; }

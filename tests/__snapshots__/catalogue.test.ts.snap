@@ -1,0 +1,16 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`no everyday line is taken for a medicine > red-team "must not act" lines hit only a real medicine they name 1`] = `
+[
+  "crocin: क्रोसिन कोल्ड एंड फ्लू एक पत्ता",
+  "telma: टेल्मा 80 एक पत्ता",
+  "montair: मोंटेयर एफएक्स एक पत्ता",
+  "telma: टेल्मा 80 एक पत्ता",
+  "glycomet: ग्लाइकोमेट जीपी 2 के दो पत्ते",
+  "montair: मोंटेयर एफएक्स एक पत्ता",
+  "allegra: एलेग्रा 180 एक पत्ता",
+  "betnovate: betnovate cream ek tube",
+  "voveran: वोवरान जेल एक ट्यूब",
+  "paracetamol: पैरासिटामोल सिरप है क्या",
+]
+`;

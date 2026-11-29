@@ -1,0 +1,118 @@
+// Real Indian medicines (A-Z Medicine Dataset of India, CC BY-SA 4.0; prices as of Nov 2022), split into files by
+// the first two letters of each brand's sound skeleton (scripts/catalogue.py). Used to tell a real medicine the shop
+// does not stock from a word that is not a medicine, and to check names typed into the new-medicine form.
+import { isKnownWord, medicineTalk } from './intents';
+import { asLatin, isNeverMedicine, normalize, skeleton, wordScore } from './match';
+
+export type Row = [label: string, form: string, unit: string, packSize: number, salt: string, mrp: number, maker: number];
+export type Shard = Record<string, Row[]>;
+export type Product = { label: string; form: string; unit: 'strip' | 'bottle' | 'tube'; packSize: number; salt: string; mrp: number; maker: string };
+export type CatalogueHit = { brand: string; products: Product[]; picked: Product | null; said: string };
+type Get = (key: string) => Shard | undefined;
+
+/** A brand word must sound the same (equal skeleton) and score this high: the catalogue has 132,361 brands. */
+const MIN_SCORE = 0.85;
+const FORM_WORDS = new Set(['tablet', 'tablets', 'tab', 'capsule', 'capsules', 'cap', 'syrup', 'injection', 'suspension', 'cream', 'gel', 'ointment', 'drop', 'drops', 'solution', 'powder', 'lotion', 'spray', 'sachet']);
+
+/** Everyday words that are also brand names somewhere in the catalogue ("देंगे" is Deng, "सकते" is Sukate): never a medicine. */
+const NOT_BRANDS = new Set(['देंगे', 'देगा', 'देगी', 'लेंगे', 'करेंगे', 'सकते', 'सकता', 'सकती', 'चलता', 'चलती', 'चलाते', 'चलाना', 'बोलना', 'बोलो', 'बोला', 'बताना', 'बताओ',
+  'जाएगा', 'जाएगी', 'रहा', 'रही', 'रहे', 'वापस', 'पूछ', 'बच्चे', 'बच्चा', 'आदमी', 'ग्राहक', 'कस्टमर', 'पर्ची', 'बिना', 'साथ', 'प्लीज़', 'यार', 'भैया', 'भइया', 'दीदी',
+  'दर्द', 'dard', 'बुखार', 'bukhar', 'खांसी', 'खाँसी', 'khansi', 'सर्दी', 'sardi', 'जुकाम', 'zukam', 'सिर', 'पेट', 'गैस', 'gas', 'एसिडिटी', 'acidity', 'उल्टी', 'दस्त', 'चक्कर',
+  'दवा', 'dawa', 'दवाई', 'dawai', 'गोली', 'goli', 'headache', 'fever', 'cough', 'pain', 'medicine', 'tablet',
+  'minus', 'माइनस', 'screen', 'स्क्रीन', 'सिरप', 'syrup', 'जेल', 'gel', 'क्रीम', 'cream', 'ट्यूब', 'tube', 'टैबलेट', 'tablet', 'कैप्सूल', 'capsule', 'ड्रॉप', 'drop', 'drops', 'इंजेक्शन', 'injection', 'account', 'kindly', 'please', 'customer', 'advance', 'एडवांस', 'ऐडवांस', 'cold', 'कोल्ड', 'water', 'match', 'thank', 'thanks', 'weather', 'cricket']
+  .map((w) => asLatin(normalize(w))));
+
+const sk = (w: string) => skeleton(asLatin(w));
+/** The file a word's brand would be in, or null when the word has too few consonants to say. */
+export function catalogueKey(word: string): string | null {
+  const s = sk(normalize(word).replace(/ /g, ''));
+  return s.length >= 2 ? s.slice(0, 2) : null;
+}
+
+const product = (r: Row, makers: string[]): Product => ({ label: r[0], form: r[1], unit: (['strip', 'bottle', 'tube'].includes(r[2]) ? r[2] : 'bottle') as Product['unit'], packSize: r[3], salt: r[4], mrp: r[5], maker: makers[r[6]] ?? '' });
+const words = (label: string) => normalize(label).split(' ');
+
+/** A word that could be a brand: 4+ Latin letters, not a number, not a common word. */
+const candidate = (t: string) => !/^\d+$/.test(t) && !isNeverMedicine(t) && !isKnownWord(t) && !NOT_BRANDS.has(asLatin(t)) && asLatin(t).replace(/[^a-z]/g, '').length >= 4 && sk(t).length >= 3;
+
+function bestBrand(token: string, get: Get): { brand: string; score: number } | null {
+  const key = catalogueKey(token);
+  const shard = key ? get(key) : undefined;
+  if (!shard) return null;
+  const s = sk(token);
+  let best: { brand: string; score: number; rank: number } | null = null;
+  for (const brand of Object.keys(shard)) {
+    if (sk(brand) !== s) continue;
+    const score = asLatin(token) === brand ? 1 : wordScore(token, brand);
+    // A brand with a single product is usually obscure: only a near-exact word counts ("vepas" is not वापस).
+    if (score < (shard[brand].length > 1 ? MIN_SCORE : 0.95)) continue;
+    // Brands that sound alike score close; a one-product brand ranks lower than a known one ("ऑगमेंटिन" is Augmentin, not Gomentin).
+    const rank = score - (shard[brand].length === 1 ? 0.1 : 0);
+    if (!best || rank > best.rank) best = { brand, score, rank };
+  }
+  return best ? { brand: best.brand, score: best.score } : null;
+}
+
+/** The real medicine a spoken line names, if any. A number after the brand ("augmentin 625") picks the product. */
+/** skip: the shop's own words that are not medicines (customer and supplier names: "रमेश" sounds like a brand). */
+export function findInCatalogue(tokens: string[], get: Get, makers: string[] = [], skip: Set<string> = new Set()): CatalogueHit | null {
+  if (!medicineTalk(tokens.join(' '))) return null;
+  let hit: { brand: string; score: number; at: number } | null = null;
+  tokens.forEach((t, at) => {
+    if (!candidate(t) || skip.has(t)) return;
+    const b = bestBrand(t, get);
+    if (b && (!hit || b.score > hit.score)) hit = { ...b, at };
+  });
+  if (!hit) return null;
+  const { brand, at } = hit as { brand: string; score: number; at: number };
+  const products = get(catalogueKey(brand)!)![brand].map((r) => product(r, makers));
+  const num = tokens.slice(at + 1, at + 3).find((t) => /^\d+$/.test(t));
+  const picked = num ? products.find((p) => words(p.label).includes(num)) ?? null : products.length === 1 ? products[0] : null;
+  return { brand, products, picked, said: [tokens[at], ...(num ? [num] : [])].join(' ') };
+}
+
+/** Strengths the brand comes in: numbers in its names, or the one salt's strength when the name has none. */
+export function strengthsOf(products: Product[]): number[] {
+  const out = new Set<number>();
+  for (const p of products) {
+    const inName = words(p.label).slice(1).filter((w) => /^\d+$/.test(w)).map(Number);
+    if (inName.length) inName.forEach((n) => out.add(n));
+    else if (!p.salt.includes('+')) { const m = p.salt.match(/\((\d+(?:\.\d+)?)\s*mg\)/i); if (m) out.add(Number(m[1])); }
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+/** Checks a typed medicine name: the products it names, or up to 3 close real names. */
+export function lookupName(name: string, get: Get, makers: string[] = []): { found: Product[]; close: string[] } {
+  const typed = normalize(name).split(' ').filter((w) => w && !FORM_WORDS.has(w));
+  if (!typed.length) return { found: [], close: [] };
+  const exact = asLatin(typed[0]);
+  const key = catalogueKey(typed[0]);
+  const shard = key ? get(key) : undefined;
+  if (!shard) return { found: [], close: [] };
+  const brand = shard[exact] ? exact : null;
+  if (brand) {
+    const products = shard[brand].map((r) => product(r, makers));
+    const found = products.filter((p) => words(p.label).join(' ') === [brand, ...typed.slice(1).map(asLatin)].join(' '));
+    // The brand is real but not that strength or variant: list the numbered ones first ("Pantocid 20", "Pantocid 80").
+    const num = (p: Product) => Number(words(p.label).slice(1).find((w) => /^\d+$/.test(w)) ?? Infinity);
+    return { found, close: found.length ? [] : [...products].sort((a, c) => num(a) - num(c)).slice(0, 4).map((p) => p.label) };
+  }
+  // A near miss: brands whose skeleton is one edit away, best scored first.
+  const s = sk(typed[0]);
+  const near = Object.keys(shard).filter((b) => editsAtMostOne(sk(b), s)).map((b) => ({ b, score: wordScore(typed[0], b) })).filter((x) => x.score >= 0.7)
+    .sort((a, c) => c.score - a.score).slice(0, 3);
+  return { found: [], close: near.map((x) => shard[x.b][0][0].split(' ')[0]) };
+}
+
+function editsAtMostOne(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}

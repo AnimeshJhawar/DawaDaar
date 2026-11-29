@@ -536,3 +536,24 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
   }
   return intent;
 }
+
+/** Ways of asking whether the shop has a medicine, or asking for one. */
+const HAVE = N(['है क्या', 'hai kya', 'हैं क्या', 'मिलेगा', 'मिलेगी', 'milega', 'milegi', 'चाहिए', 'chahiye', 'available', 'do you have', 'have you got', 'दे दो', 'de do', 'दीजिए', 'देना', 'give', 'want', 'need', 'रखते हो', 'rakhte ho']);
+/**
+ * Whether a line sounds like talk about a medicine: a quantity or unit, asking for one or whether the shop has it,
+ * missing it, ordering it, or stock arriving. The medicine catalogue is consulted only then, because 132,361 real
+ * brand names include everyday words ("Water", "Match", "Dard").
+ */
+export function medicineTalk(text: string): boolean {
+  const line = new Line(text);
+  // "मत देना", advice questions ("ले सकते हैं क्या"): not a request the shop should act on.
+  if (line.has(N(['मत', 'mat', "don't", 'dont'])) || line.has(NOT_SALE)) return false;
+  return firstNumber(line) !== null || line.tokens.some((t) => unitOf(t) !== null) || line.has(HAVE) || line.has(W.missed) || line.has(W.out) || line.has(W.orderW) || line.has(W.arrived) || line.has(W.stockQ);
+}
+
+/** Every word the parser already knows (units, verbs, question, money, expiry and month words): never a brand name. */
+let known: Set<string> | null = null;
+export function isKnownWord(normalizedWord: string): boolean {
+  known ??= new Set([...Object.values(W).flat(), ...Object.keys(MONTHS), ...HAVE].flatMap((p) => p.split(' ')).filter(Boolean));
+  return known.has(normalizedWord);
+}
