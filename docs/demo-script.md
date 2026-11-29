@@ -6,9 +6,9 @@ Every line below was run through the app on the demo shop on 29 Nov, with the li
 
 - **Use your own voice.** The product is "you talk, it works": speak each line yourself, naturally, as you would at a counter. Do not type and do not use a recorded voice.
 - **Record screen, your voice and the app's voice together.** Easiest: a laptop in Chrome with a screen recorder that records the microphone (Loom or OBS, both free). The app's spoken replies come out of the speakers and the recording microphone picks them up. Keep the volume medium so the replies are clear.
-- **Quit Chrome fully (Cmd+Q) and reopen it** first. Chrome's speech engine had got stuck on your laptop today; a restart fixes it.
+- **The app's voice is Sarvam's now, not Chrome's**, so Chrome's stuck speech engine no longer matters. If brain's Sarvam key is missing, the browser voice is used; then quit Chrome fully (Cmd+Q) once before recording.
 - Open https://dawadaar.up.railway.app, go to **More, Reset demo shop**, allow the microphone once, and choose **हिंदी**.
-- Quiet room, mic close. After the beep, speak; when it is talking, wait (or tap the orb to interrupt).
+- Quiet room, mic close. After the beep, speak naturally, Hindi and English mixed; it waits until you finish (about 1.5 s of quiet). After each answer it listens again by itself, so just say the next command. Say "बस" or stay quiet to end; tap the orb to interrupt while it talks.
 - If a line is misheard, say "नहीं" and say it again. That is the product working: nothing is saved without a yes.
 
 ## Script
