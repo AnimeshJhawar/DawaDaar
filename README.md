@@ -124,6 +124,23 @@ It is optional. `docker compose up` runs without it and without any key. To turn
 
 Measured on the live relay (`openai/gpt-oss-120b` on Groq's free plan, with `gpt-oss-20b` and `qwen3.8-27b` as fallbacks when a model is throttled): 30 of 30 messy Hindi, English and Hinglish lines right, no command ever made from a non-shop or symptom line, median under 1 s. See `docs/qc-report.md`.
 
+### Listening and speaking: Sarvam, with the browser as the fallback
+
+Counter speech mixes Hindi and English in one sentence. Chrome's own recognizer listens in one language at a time, and
+in Hindi mode it writes English words in Devanagari ("टू स्ट्रिप्स", "ऐड करो"). So when brain has a Sarvam key:
+
+- **Listening:** the app records until the speaker has finished (about 1.4 s of quiet, judged against the room's own
+  noise), and brain sends the audio to Sarvam's Saaras v4 in `codemix` mode, with the shop's medicine and customer
+  names as key terms. It writes the way the shopkeeper talks: "Medical store में क्या-क्या stock पड़ा है?". If Sarvam
+  fails, brain asks Groq Whisper with a mixed-language hint; if brain cannot be reached, Chrome's own words (shown live
+  while you speak) are used.
+- **Speaking:** replies are spoken with Sarvam's Bulbul v3 voice (brain returns an MP3, cached per line), so the voice
+  does not depend on the browser's speech engine. Without it, the browser voice speaks.
+- **The conversation stays open:** after every reply the mic opens again for the next command; silence, "बस/रुको" or ✕
+  ends it. The rules also read English words written in Devanagari, so Chrome's Hindi mode works too.
+
+Keys stay in brain (`SARVAM_API_KEY`, optional). Without it, `docker compose up` uses the browser's speech as before.
+
 ### Real medicines: the catalogue verifier
 
 The rules only know the shop's own list. A bundled catalogue of 241,925 real Indian medicines still on sale (132,361 brands) tells a real medicine the shop does not stock from a word that is not a medicine:
@@ -147,7 +164,7 @@ npm test
 
 ## Limits
 
-- Speech recognition uses the browser's Web Speech API. In Chrome this sends audio to Google's speech service and needs an internet connection; offline, use taps or the typed command box. The speech code is isolated in `src/voice/speech.ts` so it can be swapped for Sarvam or Bhashini.
+- Speech needs an internet connection: with brain's Sarvam key the audio goes to Sarvam (processed in India, not used for training, per Sarvam); without it, Chrome's Web Speech API sends it to Google's speech service. Offline, use taps or the typed command box.
 - Recognition accuracy on real counter noise and regional accents has not been measured yet; the tests use typed text.
 - One shop on one device. No sync, GST e-invoicing, Schedule H register, payments, printing or barcode scanning yet.
 - WhatsApp sharing opens a prefilled message; the person still presses send.
