@@ -14,16 +14,20 @@ const EXTRA: Record<string, number> = {
   twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
   twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
 };
-const MULT: Record<string, number> = { 'सौ': 100, sau: 100, hundred: 100, 'हजार': 1000, hazaar: 1000, hazar: 1000, thousand: 1000, 'लाख': 100000, lakh: 100000, lakhs: 100000, lac: 100000 };
+const MULT: Record<string, number> = { 'सौ': 100, sau: 100, hundred: 100, 'हजार': 1000, hazaar: 1000, hazar: 1000, thousand: 1000, 'लाख': 100000, lakh: 100000, lakhs: 100000, lac: 100000, 'करोड': 10000000, crore: 10000000, karod: 10000000 };
 const HALVES: Record<string, number> = { 'डेढ': 1.5, dedh: 1.5, 'ढाई': 2.5, dhai: 2.5, 'आधा': 0.5, 'आधी': 0.5, aadha: 0.5, adha: 0.5, aadhi: 0.5, half: 0.5 };
 // Words that add to the number that follows: साढ़े तीन = 3.5, सवा दो = 2.25.
 const PLUS: Record<string, number> = { 'साढे': 0.5, sadhe: 0.5, saadhe: 0.5, 'सवा': 0.25, sava: 0.25, savva: 0.25, 'पौने': -0.25, paune: -0.25, pone: -0.25 };
 /** Number words a medicine name must never be fuzzy-matched to (पौने is not पैन). */
 export const NUMBER_WORDS = new Set<string>();
 
+// "अट्ठाइस", "अठाईस": the same number spelled a little differently by speech (ई/इ, ऊ/उ, ट्ठ/ठ).
+const loose = (t: string) => t.replace(/ी/g, 'ि').replace(/ई/g, 'इ').replace(/ू/g, 'ु').replace(/ऊ/g, 'उ').replace(/ट्ठ/g, 'ठ').replace(/त्त/g, 'त');
+const LOOSE = new Map<string, number>();
 const WORDS = new Map<string, number>();
 HI.forEach((w, i) => WORDS.set(normalize(w), i + 1));
 for (const [w, v] of Object.entries(EXTRA)) WORDS.set(normalize(w), v);
+for (const [w, v] of WORDS) if (/[ऀ-ॿ]/.test(w) && !LOOSE.has(loose(w))) LOOSE.set(loose(w), v);
 [...WORDS.keys(), ...Object.keys(MULT), ...Object.keys(HALVES), ...Object.keys(PLUS)].forEach((w) => NUMBER_WORDS.add(normalize(w)));
 const isEnglishWord = (t: string) => /^[a-z]+$/.test(t);
 neverMedicine([...NUMBER_WORDS].filter((w) => !/^\d/.test(w)));
@@ -31,6 +35,7 @@ neverMedicine([...NUMBER_WORDS].filter((w) => !/^\d/.test(w)));
 function plain(token: string): number | null {
   if (/^\d+(\.\d+)?$/.test(token)) return Number(token);
   if (WORDS.has(token)) return WORDS.get(token)!;
+  if (/[ऀ-ॿ]/.test(token)) { const v = LOOSE.get(loose(token)); if (v !== undefined) return v; }
   if (token in HALVES) return HALVES[token];
   return null;
 }
@@ -88,6 +93,8 @@ export function readNumber(tokens: string[], i: number): { value: number; len: n
       continue;
     }
     if (t === 'and' && started && lastPlain === null && j + 1 < tokens.length && plain(tokens[j + 1]) !== null) { j++; continue; }
+    // "one and a half": half more.
+    if (t === 'and' && started && tokens[j + 1] === 'a' && tokens[j + 2] === 'half') { current += 0.5; j += 3; continue; }
     break;
   }
   if (!started) return null;

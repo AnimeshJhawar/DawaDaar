@@ -179,8 +179,9 @@ const PAYMENT_JUNK = new Set(N(['उधार', 'उधारी', 'udhaar', 'ud
  * last word stays ("Souvik Kar", "Ravi Do"). Words come off only from the edges, as a run of two or more, or a
  * payment word; a line of nothing but such words is no name.
  */
+const PRONOUN_NAMES = new Set(N(['उसने', 'उन्होंने', 'इसने', 'मैंने', 'वो', 'वह', 'यह', 'ये', 'usne', 'unhone', 'wo', 'woh', 'he', 'she', 'they', 'someone', 'koi', 'कोई', 'actually', 'अच्छा']));
 export function cleanName(tokens: string[]): string[] {
-  if (tokens.every((t) => PERSON_JUNK.has(t))) return [];
+  if (tokens.every((t) => PERSON_JUNK.has(t) || PRONOUN_NAMES.has(t))) return [];
   let a = 0;
   let b = tokens.length;
   const run = (from: number, step: number) => { let n = 0; for (let i = from; i >= 0 && i < tokens.length && PERSON_JUNK.has(tokens[i]); i += step) n++; return n; };

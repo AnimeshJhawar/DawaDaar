@@ -217,7 +217,9 @@ function batchLetters(raw: string): string {
   return out;
 }
 
-export function parseExpiry(tokens: string[]): string | null {
+export function parseExpiry(said: string[]): string | null {
+  // "3.28" is March 2028.
+  const tokens = said.flatMap((t) => (/^\d+\.\d+$/.test(t) ? t.split('.') : [t]));
   let month: number | null = null;
   let year: number | null = null;
   for (let i = 0; i < tokens.length; i++) {
@@ -315,14 +317,19 @@ const JUST_YES = new Set([...W.yes, ...W.send, ...W.filler, ...N(['कर', 'क
   'बना', 'बनाओ', 'bana', 'banao', 'बस', 'bas', 'इतना', 'itna', 'ही', 'hi', 'प्रिंट', 'print', 'सर', 'फिर', 'phir', 'भी', 'bhi',
   'confirm', 'confirmed', 'right', 'record', 'yes', 'sure', 'the', 'thats', 's', 'that', 'its', 'all', 'पैसे', 'paise', 'मिल', 'मिले', 'mil', 'गए', 'gaye', 'बिलकुल', 'please'])].flatMap((w) => w.split(' ')));
 function yesNo(line: Line, ctx: ParseCtx, words?: string[]): Intent | null {
-  if (line.size > 5) return null;
-  if (findMedicine(line.tokens, ctx.meds).status !== 'none') return null;
+  if (line.size > 7) return null;
+  // "हाँ डोलो वाला बिल सेव करो": a yes to saving may name what is on the bill; any other line with a medicine is not a yes.
+  const med = findMedicine(line.tokens, ctx.meds);
+  const saving = line.has(W.yes) && line.has(N(['सेव', 'save']));
+  if (med.status !== 'none' && !saving) return null;
+  if (line.size > 5 && !saving) return null;
+  const medWords = med.status === 'none' ? [] : [...med.used].map((k) => line.tokens[k]);
   // "हाँ सेव कर दो ना": a ना at the end of a yes asks, it does not refuse.
   const tailNa = line.tokens.length > 1 && ['ना', 'na'].map(normalize).includes(line.tokens.at(-1)!) && line.has(W.yes);
   const body = tailNa ? new Line(line.tokens.slice(0, -1).join(' ')) : line;
   if (body.has(W.no)) return { type: 'no' };
   // The question's own words said back are part of the yes ("हाँ उधार लिख दो" to "₹300 उधार लिख दूं?").
-  const echo = new Set(words ?? []);
+  const echo = new Set([...(words ?? []), ...medWords]);
   if ((body.has(W.yes) || body.has(W.send)) && body.tokens.every((t) => JUST_YES.has(t) || echo.has(t))) return { type: 'yes' };
   // Only a yes and nothing more is a yes: "हाँ UPI से", "हाँ 600", "हाँ रुको", "yes but 400" say something else,
   // and run as what they say (or the question is asked again). Saving on half of a sentence saves the wrong thing.
@@ -354,6 +361,7 @@ function answer(line: Line, p: Pending, ctx: ParseCtx): Intent {
     case 'yesno':
       return yesNo(line, ctx, p.words) ?? unclear;
     case 'choose': {
+      if (line.size <= 2 && line.has(W.no)) return { type: 'no' };
       const byVariant = p.candidates.filter((m) => m.variant.some((v) => line.tokens.includes(normalize(v))));
       if (byVariant.length === 1) return { type: 'chose', medicine: byVariant[0] };
       const at = ordinal(line, p.candidates.length);
@@ -627,7 +635,9 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
     const meSe = line.tokens.findIndex((x, i) => (x === normalize('से') || x === 'se') && ['में', 'me', 'mein'].map(normalize).includes(line.tokens[i - 1]));
     const amount = (meSe >= 0 ? firstNumber(line, new Set(Array.from({ length: meSe + 1 }, (_, i) => i))) : null) ?? firstNumber(line);
     // "शर्मा जी 200 उधार": with no का/ने, the person is whatever comes before the amount.
-    const nameBefore = () => customerName(line) ?? (amount && amount.at > 0 ? line.tokens.slice(0, amount.at).join(' ') : null);
+    // "आधा दिया", "500 करोड़": an amount under a rupee or over ten lakh is not a counter payment; it is asked again.
+    if (amount && (amount.value < 1 || amount.value > 1000000) && (line.has(W.paid) || line.has(UDHAAR) || line.has(W.owe))) return { type: 'unclear', guesses: [] };
+    const nameBefore = () => customerName(line) ?? (amount && amount.at > 0 ? cleanName(line.tokens.slice(0, amount.at)).join(' ') || null : null);
     // The person a credit line is about: a known customer if the line names one anywhere ("write 500 in Sunita's
     // account"), else a short name-like phrase. Never a whole sentence ("account me 500 likh do sunita").
     let relation = false;

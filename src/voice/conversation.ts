@@ -157,7 +157,9 @@ function parseLine(raw: string): Intent {
   const asAnswer = interpret(text, { ...ctx, pending: pending.parse });
   const fresh = interpret(text, { ...ctx, pending: null });
   const isName = pending.parse.kind === 'name';
-  const command = COMMANDS.has(fresh.type) && !(isName && (fresh.type === 'ask.udhaar' || fresh.type === 'udhaar.give' || fresh.type === 'udhaar.pay' || fresh.type === 'bill.pay'));
+  // "actually cash" at "whose account?": cash or UPI said there changes the payment; an account named answers it.
+  const switchPay = fresh.type === 'bill.pay' && fresh.payment !== 'udhaar';
+  const command = COMMANDS.has(fresh.type) && !(isName && !switchPay && (fresh.type === 'ask.udhaar' || fresh.type === 'udhaar.give' || fresh.type === 'udhaar.pay' || fresh.type === 'bill.pay'));
   // "लक्ष्मी ट्रेडर्स से आया" answers "which supplier?": a stock-in line with no medicine and no quantity is the answer.
   const justArrived = fresh.type === 'stockin' && !fresh.medicine && fresh.qty === null;
   if (command && (asAnswer.type === 'unclear' || isName) && !(isName && justArrived)) { pending = null; queue = []; return fresh; }
@@ -208,7 +210,7 @@ function swapOnBill(text: string): Reply | null {
 
 // "make it 3", "तीन कर दो", "नहीं, तीन पत्ते": the quantity of what is on the bill is changed, never added to.
 // "show ramesh's old bill", "रमेश की पत्नी के लिए", "ये शर्मा जी का नहीं है": not naming this bill.
-const NOT_NAMING = new Set(['show', 'दिखाओ', 'dikhao', 'old', 'पुराना', 'पुराने', 'purana', 'last', 'पिछला', 'what', 'कब', 'kab', 'क्या', 'kya', 'कितना', 'kitna', 'owe', 'owes', 'pay', 'will', 'खाता', 'खाते', 'account', 'फोन', 'phone', 'call'].map(canon));
+const NOT_NAMING = new Set(['show', 'दिखाओ', 'dikhao', 'old', 'पुराना', 'पुराने', 'purana', 'last', 'पिछला', 'what', 'कब', 'kab', 'क्या', 'kya', 'कितना', 'kitna', 'owe', 'owes', 'pay', 'will', 'खाता', 'खाते', 'account', 'फोन', 'phone', 'call', 'भेजो', 'भेज', 'bhejo', 'send', 'whatsapp', 'व्हाट्सएप'].map(canon));
 function plainNaming(text: string): boolean {
   const line = new Line(text);
   return !/\?/.test(text) && line.size <= 7 && !line.has(NEGATION) && !line.has(RELATIONS) && !canon(text).split(' ').some((w) => NOT_NAMING.has(w));
@@ -228,13 +230,16 @@ const NO_FIRST = new Set(['नहीं', 'नही', 'nahi', 'nahin', 'no', 'n
 const NOT_QTY = new Set(['का', 'ka', 'रुपये', 'रुपए', 'rupaye', 'rupees', 'rs', 'बजे', 'baje', 'फोन', 'phone', 'call', 'कॉल', 'वाला', 'वाली', 'wala', 'wali'].map(canon));
 // A line that changes a quantity says only that: the number, its unit, "कर दो" / "make it" and a few small words.
 const QTY_OK = new Set(['it', 'to', 'बस', 'bas', 'सिर्फ', 'sirf', 'just', 'only', 'दो', 'do', 'दे', 'de', 'दीजिए', 'कीजिए', 'करना', 'है', 'hai', 'ना', 'na', 'ही', 'hi', 'की', 'के', 'ki', 'ke', 'वो', 'wo', 'उसे', 'use', 'उसको', 'please', 'भैया', 'जी', 'ji'].map(canon));
-const qtyWord = (w: string) => QTY_OK.has(w) || SET_QTY.has(w) || NO_FIRST.has(w) || !!readNumber([w], 0) || !!unitOf(w);
+const qtyWord = (w: string) => QTY_OK.has(w) || SET_QTY.has(w) || NO_FIRST.has(w) || LESS.has(w) || !!readNumber([w], 0) || !!unitOf(w);
+/** "एक कम कर दो": take that many off. */
+const LESS = new Set(['कम', 'kam', 'less', 'घटा', 'घटाओ', 'ghata', 'ghatao', 'minus'].map(canon));
 function changeQty(text: string, intent: Intent, allow: Step | null = null): Reply | null {
   const s = store.getState();
   if (!s.openBill.length || (pending && pending.parse.kind !== 'pick' && pending !== allow)) return null;
   const words = canon(text).split(' ').filter(Boolean);
   if (words.some((w) => NOT_SET.has(w) || NOT_QTY.has(w)) || /₹/.test(text)) return null;
-  const setting = words.some((w) => SET_QTY.has(w)) || NO_FIRST.has(words[0]);
+  const less = words.some((w) => LESS.has(w));
+  const setting = less || words.some((w) => SET_QTY.has(w)) || NO_FIRST.has(words[0]);
   if (!setting) return null;
   const onBill = (id: string) => s.openBill.find((l) => l.medicineId === id);
   let rows: { m: Medicine; qty: number; unit: SaleUnit }[] = [];
@@ -261,12 +266,15 @@ function changeQty(text: string, intent: Intent, allow: Step | null = null): Rep
   }
   if (!rows.length || rows.some((r) => !(r.qty > 0))) return null;
   const apply = () => {
-    for (const r of rows) store.setBillQty(r.m.id, toBase(r.m, r.qty, r.unit));
+    for (const r of rows) {
+      const now = onBill(r.m.id)?.qty ?? 0;
+      store.setBillQty(r.m.id, less ? now - toBase(r.m, r.qty, r.unit) : toBase(r.m, r.qty, r.unit));
+    }
     return pickable(billSummary());
   };
   pending = null;
   // A big number is read back first, as a new line would be ("डोलो, 50 पत्ते? सही है?").
-  const big = rows.find((r) => (r.unit === 'tablet' ? r.qty >= 50 : r.qty >= 20));
+  const big = less ? undefined : rows.find((r) => (r.unit === 'tablet' ? r.qty >= 50 : r.qty >= 20));
   if (big) return confirm(() => L(`${name(big.m)}, ${qtyLabel(big.m, toBase(big.m, big.qty, big.unit))} कर दूं?`, `${name(big.m)}, make it ${qtyLabel(big.m, toBase(big.m, big.qty, big.unit))}?`), apply, () => pickable(prefix(L('ठीक है, नहीं बदला।', 'OK, not changed.'), billSummary())));
   return apply();
 }
@@ -288,7 +296,8 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   // The quick edits below answer the line themselves: a question asked before ("which medicine?") is dropped.
   const quick = (r: Reply): Reply => { wanted = null; return r; };
   // A change to this bill ("डोलो 3 पत्ते कर दो", "make it 3") is an edit, not the next customer.
-  const editing = intent.type === 'bill.add' && intent.items.every((it) => s.openBill.some((l) => l.medicineId === it.medicine.id));
+  const said = canon(text).split(' ');
+  const editing = intent.type === 'bill.add' && intent.items.every((it) => s.openBill.some((l) => l.medicineId === it.medicine.id)) && said.some((w) => SET_QTY.has(w) || NO_FIRST.has(w) || LESS.has(w));
   if (saveStep && intent.type === 'bill.add' && !editing && !canon(text).split(' ').some((w) => SAME_BILL.has(w))) {
     const total = store.openBillTotal();
     return quick(confirm(
@@ -327,6 +336,16 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
     ));
   }
   // "this is for sharma ji", "ये बिल शर्मा जी का है": the open bill is in that customer's name, and nothing is added.
+  // "this is not for sharma ji", "ये बिल शर्मा जी का नहीं है": nothing is added; a bill in that name loses it.
+  if (s.openBill.length && (!pending || pending.parse.kind === 'pick') && new Line(text).has(NEGATION) && canon(text).split(' ').some((w) => FOR_BILL.has(w)) && !numbersSaid(text).length) {
+    const raw = new Line(text);
+    const who = findMedicine(raw.tokens, s.meds).status === 'none' ? customerIn(raw, s.customers) : null;
+    if (who) {
+      if (s.billFor === who) setBillFor(null);
+      pending = null;
+      return quick(pickable(prefix(L(`ठीक है, बिल ${who} के नाम पर नहीं है।`, `OK, the bill is not in ${who}'s name.`), billSummary())));
+    }
+  }
   // Only with "bill" or "for" words: "रमेश वर्मा का खाता खोलो" or "शर्मा जी को फोन करना है" are not about this bill.
   const forBill = (intent.type === 'nav' && intent.screen === 'bill') || ((intent.type === 'bill.add' || intent.type === 'unclear') && canon(text).split(' ').some((w) => FOR_BILL.has(w)));
   if (s.openBill.length && (!pending || pending.parse.kind === 'pick') && forBill && !numbersSaid(text).length && plainNaming(text)) {
@@ -334,8 +353,6 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
     const who = findMedicine(raw.tokens, s.meds).status === 'none' ? customerIn(raw, s.customers) : null;
     if (who) { setBillFor(who); pending = null; return quick(pickable(prefix(L(`ठीक है, बिल ${who} के नाम पर।`, `OK, the bill is in ${who}'s name.`), billSummary()))); }
   }
-  // A bill opened in a name that came to nothing does not name the next customer's bill.
-  if (namedFirst && intent.type !== 'bill.add' && intent.type !== 'ambiguous' && !(intent.type === 'nav' && intent.screen === 'bill')) { namedFirst = false; if (!s.openBill.length) store.setBillFor(null); }
   // "रमेश वर्मा के नाम बिल बनाओ" with the medicines still to come: the bill is opened in that name.
   if (!pending && intent.type === 'nav' && intent.screen === 'bill' && plainNaming(text)) {
     const who = customerIn(new Line(text), s.customers);
@@ -345,7 +362,7 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   if (!pending && intent.type === 'unclear' && s.openBill.length && !s.billFor) {
     const c = matchName(text, s.customers);
     const who = c && s.customers.find((x) => x.id === c.id)!.name;
-    if (who) { setBillFor(who); return quick(reply(`ठीक है, बिल ${who} के नाम पर।`, `OK, the bill is in ${who}'s name.`)); }
+    if (who) { setBillFor(who); return quick(pickable(prefix(L(`ठीक है, बिल ${who} के नाम पर।`, `OK, the bill is in ${who}'s name.`), billSummary()))); }
   }
   // The answer to "किस दवा को ऑर्डर बुक में डालूँ?": a medicine named now fills the action that was asked about.
   if (wanted) {

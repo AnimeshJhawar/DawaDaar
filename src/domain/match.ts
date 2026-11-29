@@ -14,10 +14,12 @@ export function normalize(text: string): string {
   t = t.replace(/([a-zऀ-ॿ])(\d)/g, '$1 $2').replace(/(\d)([a-zऀ-ॿ])/g, '$1 $2');
   // "this week's sales", "Ramesh's bill": the possessive is not a word of its own.
   t = t.replace(/['’]s\b/g, '');
+  // "1.5 पत्ते": a decimal stays one number (an expiry like "3.28" is split again where it is read).
+  t = t.replace(/(\d)\.(\d)/g, '$1\u0001$2');
   // "1,200", "1,00,000": speech writes thousands with commas; the number stays one number.
   t = t.replace(/(\d),(?=\d{2,3}(?!\d))/g, '$1');
   t = t.replace(/[.,!?।"'()\-_/:;]/g, ' ');
-  return t.replace(/\s+/g, ' ').trim();
+  return t.replace(/\u0001/g, '.').replace(/\s+/g, ' ').trim();
 }
 
 const CONS: Record<string, string> = { 'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n', 'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n', 'प': 'p', 'फ': 'f', 'ब': 'b', 'भ': 'bh', 'म': 'm', 'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v', 'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h' };

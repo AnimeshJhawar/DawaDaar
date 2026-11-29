@@ -554,3 +554,88 @@ describe('round 2: an expiry said one step early', () => {
     expect(store.getState().suppliers).toHaveLength(3);
   });
 });
+
+describe('round 3: regressions from the sweep', () => {
+  const doloQty = () => store.getState().openBill.find((l) => store.getState().meds.find((m) => m.id === l.medicineId)?.name === 'Dolo 650')?.qty;
+  it('a bill opened in Ramesh\'s name keeps it through the which-Crocin question, and saves on his credit', async () => {
+    const before = store.getState().bills.length;
+    await say('रमेश वर्मा के नाम बिल बनाओ'); await say('दो पत्ते डोलो और एक क्रोसिन'); await say('एडवांस वाला');
+    expect((await say('उधार में')).text).toMatch(/रमेश वर्मा के खाते में/);
+    await say('हाँ');
+    const b = store.getState().bills.at(-1)!;
+    expect(store.getState().bills.length).toBe(before + 1);
+    expect(b.total).toBe(94);
+    expect(b.payment).toBe('udhaar');
+  });
+  it('a named bill keeps its name across a question in between', async () => {
+    await say('रमेश वर्मा का बिल बनाओ'); await say('शर्मा जी का उधार कितना है'); await say('दो पत्ते डोलो');
+    expect(store.getState().billFor).toBe('रमेश वर्मा');
+  });
+  it('"डोलो 3 पत्ते" while the save question waits asks to save first (the next customer)', async () => {
+    await say('डोलो दो पत्ते'); await say('नकद');
+    expect((await say('डोलो 3 पत्ते')).text).toMatch(/सेव नहीं हुआ/);
+  });
+  it.each(['डोलो एक कम कर दो', 'एक कम कर दो', '1 पत्ता कम कर दो', 'डोलो 1 पत्ता कम करो'])('"%s" takes one strip off', async (line) => {
+    await say('डोलो दो पत्ते');
+    await say(line);
+    expect(doloQty()).toBe(15);
+  });
+  it('"this is not for sharma ji" adds nothing and names no one', async () => {
+    store.setLang('en');
+    await say('2 strip dolo');
+    await say('this is not for sharma ji');
+    expect(doloQty()).toBe(30);
+    expect(store.getState().billFor ?? null).toBeNull();
+  });
+  it('"हाँ डोलो वाला बिल सेव करो" saves the bill as it is', async () => {
+    const n = store.getState().bills.length;
+    await say('डोलो दो पत्ते'); await say('नकद');
+    await say('हाँ डोलो वाला बिल सेव करो');
+    expect(store.getState().bills.length).toBe(n + 1);
+    expect(store.getState().bills.at(-1)!.total).toBe(66);
+  });
+  it('"nahi" at a which-one question backs out', async () => {
+    store.setLang('en');
+    await say('glycomet ke 10 patte aaye');
+    expect((await say('nahi')).text).toMatch(/OK/);
+  });
+  it.each(['रमेश वर्मा ने आधा दिया', 'मोदी जी ने 500 करोड़ दिए'])('"%s" offers no odd amount', async (line) => {
+    expect((await say(line)).text).not.toMatch(/₹0\.5|₹500 जमा/);
+  });
+  it('a name said alone reads the bill back with the payment buttons', async () => {
+    await say('डोलो दो पत्ते');
+    const r = await say('रमेश वर्मा');
+    expect(r.text).toMatch(/कुल ₹66/);
+    expect(r.buttons.length).toBeGreaterThan(0);
+  });
+  it.each([['one and a half strip dolo', 23], ['1.5 strips dolo', 23]])('"%s" bills %i tablets', async (line, n) => {
+    store.setLang('en');
+    await say(line);
+    expect(doloQty()).toBe(n);
+  });
+  it('expiry "3.28" is still March 2028', async () => {
+    await say('Meftal Spas के 10 पत्ते आए'); await say('हाँ'); await say('लक्ष्मी ट्रेडर्स');
+    expect((await say('3.28')).text).toMatch(/03\/2028/);
+  });
+  it.each(['मार्च दो हज़ार अट्ठाइस', 'मार्च दो हजार अठाईस'])('expiry "%s" is March 2028', async (line) => {
+    await say('Meftal Spas के 10 पत्ते आए'); await say('हाँ'); await say('लक्ष्मी ट्रेडर्स');
+    expect((await say(line)).text).toMatch(/03\/2028/);
+  });
+  it('"actually cash" at "whose account?" switches to cash, never a customer named "actually"', async () => {
+    store.setLang('en');
+    await say('1 strip dolo'); await say('credit');
+    const r = await say('actually cash');
+    expect(r.text).toMatch(/cash\. Save the bill/);
+    expect(store.getState().customers).toHaveLength(4);
+  });
+  it.each(['उसने 500 दिए', 'UPI से दिया'])('"%s" proposes no new customer', async (line) => {
+    await say('डोलो दो पत्ते');
+    const r = await say(line);
+    expect(r.text).not.toMatch(/नया ग्राहक/);
+  });
+  it('"सुनीता दीदी का बिल भेजो" does not rename the open bill', async () => {
+    await say('डोलो दो पत्ते');
+    await say('सुनीता दीदी का बिल भेजो');
+    expect(store.getState().billFor ?? null).toBeNull();
+  });
+});
