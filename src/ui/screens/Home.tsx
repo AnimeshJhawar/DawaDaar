@@ -53,9 +53,10 @@ export default function Home() {
             <Volume2 size={18} /><span className="text-sm md:hidden">{L('हिसाब', 'Summary')}</span><span className="hidden md:inline">{L('हिसाब सुनिए', 'Hear summary')}</span>
           </button>
         </div>
-        <div className="mt-3 flex flex-wrap gap-2 md:pl-[4.25rem]">
+        {/* On a phone the examples are one row that scrolls sideways, so the voice card stays short. */}
+        <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 md:pl-[4.25rem]">
           {examples.map((x) => (
-            <button key={x} onClick={() => tryLine(x)} className="whitespace-nowrap rounded-full border border-line bg-card px-3 py-1 text-sm">"{x}"</button>
+            <button key={x} onClick={() => tryLine(x)} className="shrink-0 whitespace-nowrap rounded-full border border-line bg-card px-3 py-1 text-sm">"{x}"</button>
           ))}
         </div>
       </section>
