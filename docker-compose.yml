@@ -15,5 +15,8 @@ services:
     environment:
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}
+      BACKUP_API_KEY: ${BACKUP_API_KEY:-}
+      BACKUP_BASE_URL: ${BACKUP_BASE_URL:-}
+      BACKUP_MODEL: ${BACKUP_MODEL:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
     restart: unless-stopped

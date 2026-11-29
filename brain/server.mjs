@@ -28,15 +28,20 @@ function check(content) {
 export function createHandler({ fetchImpl = globalThis.fetch, env = process.env, now = Date.now, log = () => {} } = {}) {
   const key = env.LLM_API_KEY || '';
   // Groq's free plan (checked on its rate-limits page, 29 Nov 2026) offers gpt-oss-120b, gpt-oss-20b and qwen3.8-27b; all three reason before answering.
+  const base = (env.LLM_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
   const model = env.LLM_MODEL || 'openai/gpt-oss-120b';
   // Groq limits each model separately, so when the default is throttled (429) the next free model answers instead.
   const models = env.LLM_MODEL ? [model] : [model, 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
+  // A second provider (any OpenAI-compatible API, e.g. Google Gemini's free tier) answers when every model above fails.
+  const backupKey = env.BACKUP_API_KEY || '';
+  const backup = backupKey ? { base: (env.BACKUP_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/$/, ''), key: backupKey, model: env.BACKUP_MODEL || 'gemini-2.5-flash-lite' } : null;
+  const attempts = [...models.map((m) => ({ base, key, model: m })), ...(backup ? [backup] : [])];
   const settings = (m) => {
-    const reasoning = m.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : m.startsWith('qwen/') ? { reasoning_effort: 'none' } : {};
+    const reasoning = m.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : m.startsWith('qwen/') ? { reasoning_effort: 'none' }
+      : m.startsWith('gemini-2.5') ? { reasoning_effort: 'none' } : m.startsWith('gemini') ? { reasoning_effort: 'minimal' } : {};
     // Thinking tokens count against the limit, so a reasoning model needs room or its answer is cut off.
     return { model: m, max_tokens: 'reasoning_effort' in reasoning ? 600 : 80, ...reasoning };
   };
-  const base = (env.LLM_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
   const seen = new Map();
   let all = [];
   // Answers to identical lines (same words, language and shop names) are kept 30 minutes: a rehearsed demo costs the
@@ -59,7 +64,7 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
   }
 
   return async function handle({ method, path, ip, body }) {
-    if (method === 'GET' && (path === '/health' || path === '/api/health')) return json(200, { ok: true, ai: !!key, model });
+    if (method === 'GET' && (path === '/health' || path === '/api/health')) return json(200, { ok: true, ai: !!key, model, backup: !!backup });
     if (method !== 'POST' || path !== '/api/understand') return json(404, { error: 'not found' });
     let req;
     try { req = JSON.parse(body); } catch { return json(400, { error: 'bad json' }); }
@@ -77,14 +82,23 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
     try {
       const msgs = messages({ text, lang, medicines: strings(req.medicines, 300, 80), customers: strings(req.customers, 100, 40) });
-      for (const m of models) {
-        const res = await fetchImpl(`${base}/chat/completions`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-          body: JSON.stringify({ ...settings(m), temperature: 0, response_format: { type: 'json_object' }, messages: msgs }),
-          signal: ctl.signal,
-        });
-        if (res.status === 429) { log(`model ${m} 429, trying the next`); continue; }
+      for (const a of attempts) {
+        const m = a.model;
+        let res;
+        try {
+          res = await fetchImpl(`${a.base}/chat/completions`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', authorization: `Bearer ${a.key}` },
+            body: JSON.stringify({ ...settings(m), temperature: 0, response_format: { type: 'json_object' }, messages: msgs }),
+            signal: ctl.signal,
+          });
+        } catch (e) {
+          if (ctl.signal.aborted) throw e; // out of time: give up
+          log(`model ${m} unreachable, trying the next`);
+          continue;
+        }
+        // Throttled (429) or the provider's own failure (5xx): the next model or provider may answer.
+        if (res.status === 429 || res.status >= 500) { log(`model ${m} ${res.status}, trying the next`); continue; }
         if (!res.ok) {
           // Only the status and the provider's error code: its message can echo the line or customer names.
           const err = await res.json().catch(() => null);

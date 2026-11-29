@@ -57,7 +57,7 @@ describe('relay', () => {
   });
   it('health says whether the AI is on, without the key', async () => {
     const r = await createHandler({ fetchImpl: modelSays('{}').fetchImpl, env })({ method: 'GET', path: '/health', ip: '1', body: '' });
-    expect(JSON.parse(r.body)).toEqual({ ok: true, ai: true, model: 'test-model' });
+    expect(JSON.parse(r.body)).toEqual({ ok: true, ai: true, model: 'test-model', backup: false });
   });
 });
 
@@ -109,10 +109,14 @@ describe('relay when Groq throttles a model (free plan: 8K tokens a minute, coun
     expect(JSON.parse(r.body)).toEqual({ kind: 'unsure' });
     expect(m.calls).toEqual(['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b']);
   });
-  it('does not retry other errors, and a chosen non-Groq model has no fallbacks', async () => {
-    const m = seq([500, '']);
-    await post(createHandler({ fetchImpl: m.fetchImpl, env: { LLM_API_KEY: 'k' } }), body(good));
-    expect(m.calls).toHaveLength(1);
+  it('a server error also tries the next model; a bad request (400) does not; a chosen non-Groq model has no fallbacks', async () => {
+    const m = seq([500, ''], [200, '{"kind":"not_shop"}']);
+    const r = await post(createHandler({ fetchImpl: m.fetchImpl, env: { LLM_API_KEY: 'k' } }), body(good));
+    expect(JSON.parse(r.body)).toEqual({ kind: 'not_shop' });
+    expect(m.calls).toEqual(['openai/gpt-oss-120b', 'openai/gpt-oss-20b']);
+    const bad = seq([400, '']);
+    await post(createHandler({ fetchImpl: bad.fetchImpl, env: { LLM_API_KEY: 'k' } }), body(good));
+    expect(bad.calls).toHaveLength(1);
     const o = seq([429, '']);
     await post(createHandler({ fetchImpl: o.fetchImpl, env }), body(good));
     expect(o.calls).toEqual(['test-model']);
@@ -154,13 +158,46 @@ describe('saving the free quota (29 Nov)', () => {
     const fetchImpl = (async () => { calls++; return new Response('x', { status: 500 }); }) as unknown as typeof fetch;
     const h = createHandler({ fetchImpl, env: { LLM_API_KEY: 'k' } });
     await post(h, body(good));
+    const first = calls; // each failing request tries all three Groq models
     await post(h, body(good), '2.2.2.2');
-    expect(calls).toBe(2);
+    expect(first).toBe(3);
+    expect(calls).toBe(6);
   });
   it('logs how many requests Groq says are left today', async () => {
     const logs: string[] = [];
     const m = counting('{"kind":"not_shop"}');
     await post(createHandler({ fetchImpl: m.fetchImpl, env: { LLM_API_KEY: 'k' }, log: (x: string) => logs.push(x) }), body(good));
     expect(logs.join(' ')).toContain('left today 987');
+  });
+});
+
+describe('backup provider (Gemini free tier) when every Groq model fails', () => {
+  const backupEnv = { LLM_API_KEY: 'k', BACKUP_API_KEY: 'g', BACKUP_BASE_URL: 'https://backup.example/v1', BACKUP_MODEL: 'backup-model' };
+  const route = (answers: Record<string, [number, string]>) => {
+    const calls: { url: string; model: string; auth: string }[] = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      const model = JSON.parse(String(init.body)).model as string;
+      calls.push({ url, model, auth: String((init.headers as Record<string, string>).authorization) });
+      const [status, content] = answers[model] ?? [429, ''];
+      return new Response(status === 200 ? JSON.stringify({ choices: [{ message: { content } }] }) : '{}', { status });
+    }) as unknown as typeof fetch;
+    return { fetchImpl, calls };
+  };
+  it('answers from the backup with its own URL and key after all three Groq models are throttled', async () => {
+    const m = route({ 'backup-model': [200, '{"kind":"not_shop"}'] });
+    const r = await post(createHandler({ fetchImpl: m.fetchImpl, env: backupEnv }), body(good));
+    expect(JSON.parse(r.body)).toEqual({ kind: 'not_shop' });
+    const last = m.calls[m.calls.length - 1];
+    expect(m.calls).toHaveLength(4);
+    expect(last).toMatchObject({ url: 'https://backup.example/v1/chat/completions', model: 'backup-model', auth: 'Bearer g' });
+  });
+  it('never sends the Groq key to the backup, or the backup key to Groq', async () => {
+    const m = route({ 'backup-model': [200, '{"kind":"not_shop"}'] });
+    await post(createHandler({ fetchImpl: m.fetchImpl, env: backupEnv }), body(good));
+    for (const c of m.calls) expect(c.auth).toBe(c.url.startsWith('https://backup.example') ? 'Bearer g' : 'Bearer k');
+  });
+  it('health says a backup is set', async () => {
+    const r = await createHandler({ env: backupEnv })({ method: 'GET', path: '/health', ip: '', body: '' });
+    expect(JSON.parse(r.body)).toMatchObject({ backup: true });
   });
 });
