@@ -353,6 +353,50 @@ describe('text to speech: Sarvam Bulbul', () => {
   });
 });
 
+describe('text to speech, streamed: playback starts before the clip is finished', () => {
+  const streamReq = (h: ReturnType<typeof createHandler>, text = 'जी, बोलिए।') =>
+    h({ method: 'POST', path: '/api/speak', ip: '1.1.1.1', body: JSON.stringify({ text, lang: 'hi', stream: true }) });
+  const piece = (s: string) => new TextEncoder().encode(s);
+  const streaming = (status = 200) => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      if (url.endsWith('/stream')) {
+        if (status !== 200) return new Response('{"error":{}}', { status });
+        return new Response(new ReadableStream({ start(c) { c.enqueue(piece('ID3a')); c.enqueue(piece('-b')); c.close(); } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ audios: [Buffer.from('ID3whole').toString('base64')] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    return { fetchImpl, calls };
+  };
+  const read = async (body: unknown) => { const out: number[] = []; for await (const c of body as AsyncIterable<Uint8Array>) out.push(...c); return Buffer.from(out).toString(); };
+  it('asks the Sarvam stream endpoint and passes the audio through as it comes', async () => {
+    const m = streaming();
+    const r = await streamReq(createHandler({ fetchImpl: m.fetchImpl, env: { SARVAM_API_KEY: 'sv' } }));
+    expect(r.status).toBe(200);
+    expect(r.stream).toBe(true);
+    expect(r.headers['content-type']).toBe('audio/mpeg');
+    expect(await read(r.body)).toBe('ID3a-b');
+    expect(m.calls[0].url).toBe('https://api.sarvam.ai/text-to-speech/stream');
+    expect(JSON.parse(String(m.calls[0].init.body))).toMatchObject({ model: 'bulbul:v3', language_code: 'hi-IN', output_audio_codec: 'mp3', pace: 1 });
+  });
+  it('the finished clip is kept, so the same line again costs nothing', async () => {
+    const m = streaming();
+    const h = createHandler({ fetchImpl: m.fetchImpl, env: { SARVAM_API_KEY: 'sv' } });
+    await read((await streamReq(h)).body);
+    const again = await streamReq(h);
+    expect(m.calls).toHaveLength(1);
+    expect(Buffer.from(again.body as unknown as Uint8Array).toString()).toBe('ID3a-b');
+  });
+  it('if the stream fails, the whole clip is fetched instead', async () => {
+    const m = streaming(500);
+    const r = await streamReq(createHandler({ fetchImpl: m.fetchImpl, env: { SARVAM_API_KEY: 'sv' } }));
+    expect(r.status).toBe(200);
+    expect(Buffer.from(r.body as unknown as Uint8Array).toString()).toBe('ID3whole');
+    expect(m.calls.map((c) => c.url)).toEqual(['https://api.sarvam.ai/text-to-speech/stream', 'https://api.sarvam.ai/text-to-speech']);
+  });
+});
+
 describe('brain speech after the review', () => {
   const audio = Buffer.from('fake-webm-audio');
   const req = (type = 'audio/webm') => ({ method: 'POST', path: '/api/transcribe', ip: '1', body: '', raw: audio, query: 'lang=hi', type, terms: '' });
