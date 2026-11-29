@@ -1,4 +1,4 @@
-// The space bar on a PC (founder, 29 Nov): hold to talk (the turn ends on release), double-press for hands-free,
+// The space bar on a PC: hold to talk (the turn ends on release), double-press for hands-free,
 // a single press while open ends the session, Escape closes it. Never while typing in a field.
 import type { SessionStatus } from '../voice/session';
 

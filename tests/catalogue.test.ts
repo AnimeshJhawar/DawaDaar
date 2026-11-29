@@ -76,7 +76,7 @@ describe('a real medicine named in a line', () => {
 const NON_SHOP = ['आज बारिश होगी क्या', 'भारत का मैच कौन जीता', 'एक चुटकुला सुनाओ', 'मेरी बेटी का होमवर्क करा दो', 'बुखार के लिए कोई अच्छी दवा दे दो',
   'सिर दर्द में क्या देना चाहिए', "what's the weather tomorrow", 'who won the cricket match', 'give me something for a headache', 'Hey how are you',
   'नमस्ते भैया', 'thank you', 'आई एम वेरी क्रेज़ी अबाउट', 'आई लव यू', 'थोड़ा जल्दी करो', 'कल सुबह आना', 'पैसे बाद में दूंगा', 'ठीक है भाई',
-  // Everyday goods a pharmacy is asked for, which share names with obscure brands (code review, 29 Nov).
+  // Everyday goods a pharmacy is asked for, which share names with obscure brands.
   'मोबाइल रिचार्ज चाहिए', 'बिस्किट है क्या', 'चॉकलेट दे दो', 'डायपर चाहिए', 'शैम्पू है क्या', 'कंडोम है क्या', 'band aid de do', 'biscuit hai kya', 'chocolate de do'];
 type Case = { said: string; expect: unknown };
 const noAction = [...(round1 as Case[]), ...(round2 as Case[])].filter((c) => c.expect === 'no_action').map((c) => c.said);

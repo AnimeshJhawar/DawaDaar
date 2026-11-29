@@ -1,4 +1,4 @@
-// Broken, misheard and slang medicine names, written blind (tests/corpus/broken-names.json, 29 Nov).
+// Broken, misheard and slang medicine names, written blind.
 import { describe, expect, it } from 'vitest';
 import cases from './corpus/broken-names.json';
 import { demoState } from '../src/data/seed';

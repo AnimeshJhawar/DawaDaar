@@ -50,7 +50,7 @@ describe('relay', () => {
     t = 61_000;
     expect((await post(h, body(good))).status).toBe(200);
   });
-  it('caps all visitors together at 25 lines a minute (under the Groq free limit of 30), so a forged address cannot drain the key (review I2)', async () => {
+  it('caps all visitors together at 25 lines a minute (under the Groq free limit of 30), so a forged address cannot drain the key', async () => {
     const h = createHandler({ fetchImpl: modelSays('{"kind":"not_shop"}').fetchImpl, env, now: () => 0 });
     for (let i = 0; i < 25; i++) expect((await post(h, body(good), `9.9.9.${i}`)).status).toBe(200);
     expect((await post(h, body(good), '8.8.8.8')).status).toBe(429);
@@ -61,7 +61,7 @@ describe('relay', () => {
   });
 });
 
-describe('relay model settings (Groq free plan, checked 29 Nov 2026: gpt-oss and qwen are reasoning models)', () => {
+describe('relay model settings', () => {
   const sent = (m: ReturnType<typeof modelSays>) => JSON.parse(String(m.calls[0].init.body));
   it('defaults to openai/gpt-oss-120b with low reasoning and room for its thinking', async () => {
     const m = modelSays('{"kind":"not_shop"}');
@@ -123,7 +123,7 @@ describe('relay when Groq throttles a model (free plan: 8K tokens a minute, coun
   });
 });
 
-describe('relay log (code review, 29 Nov)', () => {
+describe('relay log', () => {
   it("logs the status and error code, never the provider's error text (it can echo the line)", async () => {
     const logs: string[] = [];
     const fetchImpl = (async () => new Response(JSON.stringify({ error: { code: 'json_validate_failed', failed_generation: 'शर्मा जी को दो पत्ते' } }), { status: 400 })) as unknown as typeof fetch;
@@ -134,7 +134,7 @@ describe('relay log (code review, 29 Nov)', () => {
   });
 });
 
-describe('saving the free quota (29 Nov)', () => {
+describe('saving the free quota', () => {
   const counting = (content: string) => {
     let calls = 0;
     const fetchImpl = (async () => { calls++; return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200, headers: { 'x-ratelimit-remaining-requests': '987' } }); }) as unknown as typeof fetch;
@@ -202,7 +202,7 @@ describe('backup provider (Gemini free tier) when every Groq model fails', () =>
   });
 });
 
-describe('OpenRouter free models as the backup, several in order (29 Nov)', () => {
+describe('OpenRouter free models as the backup, several in order', () => {
   const orEnv = { LLM_API_KEY: 'k', BACKUP_API_KEY: 'or', BACKUP_BASE_URL: 'https://openrouter.ai/api/v1', BACKUP_MODEL: 'a/one:free, b/two:free' };
   const route = (answers: Record<string, [number, string]>) => {
     const calls: { url: string; model: string; auth: string; body: Record<string, unknown> }[] = [];
@@ -243,9 +243,9 @@ describe('OpenRouter free models as the backup, several in order (29 Nov)', () =
   });
 });
 
-describe('speech to text: Sarvam first, Groq Whisper when it fails (29 Nov)', () => {
+describe('speech to text: Sarvam first, Groq Whisper when it fails', () => {
   const audio = Buffer.from('fake-webm-audio');
-  // Medicine names come in the x-terms header (review, 29 Nov: never in the address, where logs see it).
+  // Medicine names come in the x-terms header.
   const hear = (h: ReturnType<typeof createHandler>, query = 'lang=hi', raw: Uint8Array = audio, ip = '1.1.1.1', terms = encodeURIComponent('Dolo 650,Crocin')) =>
     h({ method: 'POST', path: '/api/transcribe', ip, body: '', raw, query, type: 'audio/webm', terms });
   type Call = { url: string; init: RequestInit };
@@ -318,7 +318,7 @@ describe('speech to text: Sarvam first, Groq Whisper when it fails (29 Nov)', ()
   });
 });
 
-describe('text to speech: Sarvam Bulbul (29 Nov: Chrome\'s own voice was stuck on the founder\'s Mac)', () => {
+describe('text to speech: Sarvam Bulbul', () => {
   const speakReq = (h: ReturnType<typeof createHandler>, text = 'बिल: Dolo 650, 2 पत्ते। कुल 66 रुपये।', lang = 'hi') =>
     h({ method: 'POST', path: '/api/speak', ip: '1.1.1.1', body: JSON.stringify({ text, lang }) });
   const mp3 = Buffer.from('ID3fake-mp3');
@@ -353,7 +353,7 @@ describe('text to speech: Sarvam Bulbul (29 Nov: Chrome\'s own voice was stuck o
   });
 });
 
-describe('brain speech after the review (29 Nov)', () => {
+describe('brain speech after the review', () => {
   const audio = Buffer.from('fake-webm-audio');
   const req = (type = 'audio/webm') => ({ method: 'POST', path: '/api/transcribe', ip: '1', body: '', raw: audio, query: 'lang=hi', type, terms: '' });
   it('a body that is not audio is refused, not sent to Sarvam', async () => {

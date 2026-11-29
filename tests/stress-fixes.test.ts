@@ -1,4 +1,4 @@
-// Bugs found by the voice stress test on the live site (29 Nov), each a whole conversation by voice.
+// Bugs found by the voice stress test on the live site, each a whole conversation by voice.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -74,7 +74,7 @@ describe('conversations', () => {
   });
 });
 
-describe('final stress run (29 Nov)', () => {
+describe('final stress run', () => {
   type Store = typeof import('../src/store/store');
   type Conv = typeof import('../src/voice/conversation');
   let store: Store;
@@ -103,7 +103,7 @@ describe('final stress run (29 Nov)', () => {
   });
 });
 
-describe('voice run on the live build (29 Nov, third pass)', () => {
+describe('voice run on the live build', () => {
   it.each([['dolo six fifty do patta de do', 'dolo650', 2], ['ग्लाइकोमेट पांच सौ एक पत्ता', 'glycomet500', 1], ['डोलो छह सौ पचास दो पत्ते', 'dolo650', 2], ['dolo six fifty two strips', 'dolo650', 2]])(
     'a strength said as words is not the quantity: "%s"', (line, med, qty) => {
       expect(say(line)).toMatchObject({ type: 'bill.add', items: [{ medicine: { id: med }, qty }] });

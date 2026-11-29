@@ -19,7 +19,7 @@ const MAX_AUDIO = 2_000_000;
 const MAX_SPEAK = 600;
 const SARVAM = 'https://api.sarvam.ai';
 const ARABIC_SCRIPT = /[\u0600-\u06ff]/;
-// One budget for a whole turn of speech to text, under the app's 12 s and nginx's 15 s (review, 29 Nov).
+// One budget for a whole turn of speech to text, under the app's 12 s and nginx's 15 s.
 const STT_BUDGET_MS = 9000;
 const SARVAM_STT_MS = 6000;
 const AUDIO_TYPES = /^(audio\/|video\/webm$|application\/octet-stream$)/;
@@ -88,7 +88,7 @@ export function checkRoute(content, ids) {
 
 export function createHandler({ fetchImpl = globalThis.fetch, env = process.env, now = Date.now, log = () => {} } = {}) {
   const key = env.LLM_API_KEY || '';
-  // Groq's free plan (checked on its rate-limits page, 29 Nov 2026) offers gpt-oss-120b, gpt-oss-20b and qwen3.8-27b; all three reason before answering.
+  // Groq's free plan offers gpt-oss-120b, gpt-oss-20b and qwen3.8-27b; all three reason before answering.
   const base = (env.LLM_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
   const model = env.LLM_MODEL || 'openai/gpt-oss-120b';
   // Groq limits each model separately, so when the default is throttled (429) the next free model answers instead.

@@ -1,4 +1,4 @@
-// Home v3 (Claude Design "DawaDaar Home v3", frames in docs/design/home-v3/): white first, orange only for voice,
+// Home: white first, orange only for voice,
 // the day's numbers, what needs attention, and recent bills with the ones made by voice marked.
 import { ChevronRight, Mic, Plus, Receipt, Volume2 } from 'lucide-react';
 import { useState } from 'react';

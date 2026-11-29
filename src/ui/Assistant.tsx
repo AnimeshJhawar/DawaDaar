@@ -46,7 +46,7 @@ export default function Assistant() {
   const speaking = ui.status === 'speaking';
   const lastApp = ui.turns.map((x) => x.who).lastIndexOf('app');
   const lastSaid = [...ui.turns].reverse().find((x) => x.who === 'app')?.text ?? '';
-  // "Saved" with Undo: the change the last reply made (Home v3 design).
+  // "Saved" with Undo: the change the last reply made.
   const savedChip = ui.saved && (
     <button onClick={() => { const r = undo(ui.saved!); if (!r.ok) applyReply(undoReasonReply(r.reasonKey, lang)); }} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-bg px-3 py-1.5 text-sm font-semibold">
       <Check size={16} className="text-green" />{t('savedUndo', lang)}
@@ -70,7 +70,7 @@ export default function Assistant() {
 
   return (
     <section role="dialog" aria-label={t('talkTo', lang)} className="fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 flex max-h-[62dvh] flex-col rounded-t-3xl border border-line bg-card shadow-[0_-8px_30px_rgba(0,0,0,0.18)] lg:inset-x-auto lg:bottom-6 lg:right-6 lg:max-h-[78vh] lg:w-[420px] lg:rounded-3xl">
-      {/* Two people talking (founder, 29 Nov): DawaDaar, with the logo, on the left; the owner on the right. */}
+      {/* Two people talking: DawaDaar, with the logo, on the left; the owner on the right. */}
       <header className="flex items-center gap-3 border-b border-line px-4 py-2.5">
         <img src={theme === 'dark' ? '/brand/mark-dark.png' : '/brand/mark-light.png'} alt="" width={36} height={36} className="h-9 w-9 shrink-0 rounded-full border border-line" />
         <span className="min-w-0 flex-1">
@@ -91,7 +91,7 @@ export default function Assistant() {
           const app = turn.who === 'app';
           // The name shows once per run of lines from the same person, as in a chat.
           const first = i === 0 || ui.turns[i - 1].who !== turn.who || !!turn.first;
-          // The line being spoken: its current sentence is highlighted (founder, 29 Nov).
+          // The line being spoken: its current sentence is highlighted.
           const live = app && speaking && i === lastApp;
           const parts = live && ui.spokenPart !== null ? chunks(turn.text) : null;
           return (

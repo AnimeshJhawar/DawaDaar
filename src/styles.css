@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* Tailwind 4 resets buttons to the plain arrow: anything clickable shows the hand, a disabled button says so (29 Nov). */
+/* Tailwind 4 resets buttons to the plain arrow: anything clickable shows the hand, a disabled button says so. */
 @layer base {
   button:not(:disabled), [role='button'], a[href], select, summary, label[for], input[type='checkbox'], input[type='radio'] { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
@@ -17,7 +17,7 @@
   --muted: #667069;
   --line: #e3e6e4;
   --danger: #b3261e;
-  /* Small badges only (Home v3): amber for expiring, blue for orders. */
+  /* Small badges only: amber for expiring, blue for orders. */
   --amber: #a15c07;
   /* Text that names voice ("बोलिए" under the phone's mic): orange that reads on white. */
   --voice: #9a4f00;

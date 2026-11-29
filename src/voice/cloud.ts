@@ -1,5 +1,5 @@
-// Voice through brain (29 Nov): Sarvam listens and speaks; Chrome's recognizer and voice are the fallbacks. Keys stay
-// in brain. Chrome's Hindi recognizer wrote English words in Devanagari and its voice got stuck on the founder's Mac.
+// Voice through brain: Sarvam listens and speaks; Chrome's recognizer and voice are the fallbacks. Keys stay
+// in brain. Chrome's Hindi recognizer writes English words in Devanagari, and its voice can stall on some systems.
 import type { Lang } from '../domain/types';
 import { PAUSE_MS } from './spoken';
 import { canListen, forSpeech, listenOnce, NO_SPEECH_MS, QUIET_MS, speakAsync, stopSpeaking, type ListenResult } from './speech';
@@ -22,7 +22,7 @@ type Step = 'wait' | 'end' | 'none';
  * Decides from loudness samples when a turn is over: about 1.4 s after the last words, not at a breath mid-sentence.
  * The first 300 ms set the room's noise level, so a fan or traffic is not taken for speech.
  */
-/** quietMs may be a function: a complete short turn ("हाँ", "नकद") ends sooner than one that may go on (founder, 29 Nov). */
+/** quietMs may be a function: a complete short turn ("हाँ", "नकद") ends sooner than one that may go on. */
 export function endpointer({ quietMs = QUIET_MS as number | (() => number), noSpeechMs = NO_SPEECH_MS, maxMs = 20_000 } = {}) {
   const quiet = () => (typeof quietMs === 'function' ? quietMs() : quietMs);
   let t0: number | null = null;
@@ -35,7 +35,7 @@ export function endpointer({ quietMs = QUIET_MS as number | (() => number), noSp
       if (t0 === null) t0 = t;
       if (t - t0 >= maxMs) return started ? 'end' : 'none';
       // The first 300 ms set the room's noise level from their quietest sample (capped), so words said right after the
-      // beep are not taken for noise (review, 29 Nov); a clearly loud sample there already counts as speech.
+      // beep are not taken for noise; a clearly loud sample there already counts as speech.
       if (calib.length < 6) {
         calib.push(level);
         floor = Math.min(0.03, ...calib);
@@ -51,7 +51,7 @@ export function endpointer({ quietMs = QUIET_MS as number | (() => number), noSp
   };
 }
 
-/** Sarvam's key terms: the shop's medicine names, at most 50 (never customers' names, review 29 Nov). */
+/** Sarvam's key terms: the shop's medicine names, at most 50. */
 export function shopTerms(meds: { name: string }[]): string[] {
   return meds.slice(0, 50).map((m) => m.name.slice(0, 40));
 }
@@ -116,7 +116,7 @@ export async function fetchSpeech(text: string, lang: Lang, fetchImpl: typeof fe
 
 let player: HTMLAudioElement | null = null;
 let speaking = 0;
-/** The piece playing now: stopping ends it at once (pausing fires neither "ended" nor "error", review 29 Nov). */
+/** The piece playing now: stopping ends it at once. */
 let playing: { end(): void } | null = null;
 /** Stops brain's voice (and the browser's) at once. */
 export function stopCloudSpeaking() {
@@ -178,7 +178,7 @@ export async function cloudSpeak(text: string, lang: Lang, onPart: (i: number | 
 }
 
 /**
- * Notices a person talking over DawaDaar's own voice (founder, 29 Nov). The first warmMs learn how loud its own voice
+ * Notices a person talking over DawaDaar's own voice. The first warmMs learn how loud its own voice
  * comes back through the mic; after that, a voice clearly louder than that (ratio, and at least min) for holdMs counts.
  * A cough or a tap is shorter than holdMs and does not.
  */
@@ -232,7 +232,7 @@ export function watchVoice(onVoice: () => void): () => void {
 
 export const canRecord = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
 
-/** What a turn reports: brain's text, else the browser's words; a network failure is said as one (review 29 Nov). */
+/** What a turn reports: brain's text, else the browser's words; a network failure is said as one. */
 export function turnResult(spoke: boolean, heard: ListenResult, transcript: string | null, online: boolean): ListenResult {
   if (transcript && transcript.trim()) return { text: transcript.trim(), error: null };
   if (heard.text) return { text: heard.text, error: null };

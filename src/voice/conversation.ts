@@ -216,7 +216,7 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   if (wanted) {
     const id = wanted;
     wanted = null;
-    // Only a name (with or without a quantity) answers it; any other command runs as itself (final review, item 1).
+    // Only a name (with or without a quantity) answers it; any other command runs as itself.
     const only = intent.type === 'bill.add' && intent.items.length === 1 && !intent.unknown?.length ? intent.items[0] : null;
     if (only) {
       pending = null;
@@ -227,7 +227,7 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
       return pickable(only.sure ? run() : confirm(() => L(`${name(m)}?`, `${name(m)}?`), run, () => reply('ठीक है, दोबारा बोलिए।', 'OK, please say it again.', { again: true })));
     }
   }
-  // "रजिस्टर में लिख लो मोंटेयर एलसी": the order book or the bill? Asked with that medicine, never guessed (round 3).
+  // "रजिस्टर में लिख लो मोंटेयर एलसी": the order book or the bill? Asked with that medicine, never guessed.
   if (!pending && intent.type === 'bill.add' && intent.items.length === 1) {
     const words = canon(text).split(' ');
     if (words.some((w) => AMBIGUOUS_PLACE.has(w)) && !words.some((w) => CLEAR_PLACE.has(w))) {
@@ -270,7 +270,7 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   if (own) return press({ type: 'ask.stock', medicine: own });
   if (hit) return pickable(realNotStocked(hit));
   if (!ask) return press(intent);
-  // No medicine or customer list goes to the AI (founder, 29 Nov): the line, what was just discussed, and the action
+  // No medicine or customer list goes to the AI: the line, what was just discussed, and the action
   // list. The names it returns are checked here, against the shop's own lists.
   const mem = recall();
   const memory = { ...(mem.medicine ? { medicine: mem.medicine.name } : {}), ...(mem.customer ? { customer: mem.customer } : {}) };
@@ -307,7 +307,7 @@ function saidInLine(nameSaid: string, text: string): boolean {
 /** A name the AI heard, checked against the shop's own list. */
 function resolveMedicine(said: string): { medicine: Medicine } | { candidates: Medicine[] } | { guesses: Medicine[] } {
   const r = findMedicine(canon(said).split(' '), store.getState().meds);
-  // A weak match ("Zincold" for Zincovit) is not the shop's medicine: it is offered as a close name (final review, item 4).
+  // A weak match ("Zincold" for Zincovit) is not the shop's medicine: it is offered as a close name.
   if (r.status === 'one') return r.score >= SURE ? { medicine: r.medicine } : { guesses: [r.medicine] };
   if (r.status === 'ambiguous') return { candidates: r.candidates };
   return { guesses: r.status === 'none' ? r.guesses.slice(0, 3) : [] };
@@ -480,7 +480,7 @@ function byExample(id: string): Reply | null {
 
 /** Complete, short turns: an answer, a payment, a screen, a question. Anything that may go on ("दो पत्ते डोलो...") is not. */
 const QUICK = new Set<Intent['type']>(['yes', 'no', 'pick', 'chose', 'qty', 'bill.pay', 'bill.cancel', 'bill.total', 'nav', 'ask.stock', 'ask.stockAll', 'ask.sales', 'ask.expiry', 'ask.udhaar', 'ask.udhaarAll', 'brief', 'order.list', 'chat']);
-/** Whether these words, as heard so far, are a complete short turn, so listening can end sooner (founder, 29 Nov). */
+/** Whether these words, as heard so far, are a complete short turn, so listening can end sooner. */
 export function quickTurn(text: string): boolean {
   if (!text.trim()) return false;
   const s = store.getState();
@@ -680,7 +680,7 @@ function routeOnce(i: Intent): Reply {
     case 'chat':
       if (i.kind === 'thanks') return reply('आपका स्वागत है! और कुछ मदद चाहिए?', "You're welcome! Anything else I can help with?", { again: true });
       if (i.kind === 'can') {
-        // A short line to hear, the whole list to read (founder, 29 Nov): each job with a line to say for it.
+        // A short line to hear, the whole list to read: each job with a line to say for it.
         const jobs: [string, string, string, string][] = [
           ['बिल', 'Bill', 'दो पत्ते डोलो, एक क्रोसिन', 'two strips dolo and one crocin'],
           ['छूटी बिक्री', 'Missed sale', 'ज़िंकोविट नहीं है', 'no zincovit'],
@@ -964,7 +964,7 @@ function offerOrder(m: Medicine, next: () => Reply): Reply {
   );
 }
 
-/** added: the reply to adding something, which says so and asks how it was paid (founder, 29 Nov). */
+/** added: the reply to adding something, which says so and asks how it was paid. */
 function billSummary(added = false): Reply {
   const s = store.getState();
   if (!s.openBill.length) return reply('बिल खाली है।', 'The bill is empty.', { nav: 'bill' });
@@ -1189,7 +1189,7 @@ function orderFlow(m: Medicine, qty: number | null): Reply {
 
 /** "DawaDaar speaks first": the day in one breath, from the shop's own records, ending with the order list. */
 function brief(): Reply {
-  // Said like a person, one thing per sentence (founder, 29 Nov): the screen and the voice share this text.
+  // Said like a person, one thing per sentence: the screen and the voice share this text.
   const s = store.getState();
   const lg = lang();
   const from = startOfDay();

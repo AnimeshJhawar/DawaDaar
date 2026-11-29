@@ -17,13 +17,13 @@ type Status = 'out' | 'low' | 'expiring' | 'ok';
 
 const STATUS_KEY: Record<Status, Key> = { out: 'invOut', low: 'invLow', expiring: 'invExpiring', ok: 'invOk' };
 const STATUS_CLASS: Record<Status, string> = {
-  // Orange is only ever voice (Home v3): low stock and expiry use amber.
+  // Orange is only ever voice: low stock and expiry use amber.
   out: 'bg-danger text-white', low: 'bg-amber/15 text-amber', expiring: 'border border-amber text-ink', ok: 'bg-green/15 text-green',
 };
 
 const ACT = 'inline-flex h-9 items-center gap-1 rounded-lg border border-line px-2 text-xs font-semibold';
 
-/** What the bar and the chips mean (founder, 29 Nov: the "30 पत्ते" chips and green bars were not clear). */
+/** What the bar and the chips mean. */
 function Legend({ lang }: { lang: 'hi' | 'en' }) {
   const L = (hi: string, en: string) => (lang === 'hi' ? hi : en);
   const dot = (tone: string, label: string) => <span className="inline-flex items-center gap-1.5"><span className={`h-2 w-4 rounded-full ${tone}`} />{label}</span>;
@@ -52,7 +52,7 @@ export default function Stock() {
   }));
   const counts = { all: sum.all, low: sum.low.length, out: sum.out.length, expiring: sum.expiring };
   const totalValue = sum.value;
-  // Whole strips on the shelf, across every strip medicine (founder, 29 Nov: the count, not a bar).
+  // Whole strips on the shelf, across every strip medicine.
   const totalStrips = s.meds.filter((m) => m.unit === 'strip').reduce((n, m) => n + Math.floor((sum.each.get(m.id)?.qty ?? 0) / m.packSize), 0);
 
   const query = q.trim().toLowerCase();
@@ -163,7 +163,7 @@ export default function Stock() {
                       </button>
                     </td>
                     <td className="py-2.5">
-                      {/* The count itself, not a bar (founder, 29 Nov). */}
+                      {/* The count itself, not a bar. */}
                       <span className={`block font-bold ${x.qty === 0 ? 'text-danger' : x.status === 'low' ? 'text-amber' : ''}`}>{x.qty === 0 ? t('outOfStock', lang) : qtyLabel(m, x.qty)}</span>
                       <span className="block text-xs text-muted">{t('invReorderAt', lang)}: {qtyLabel(m, x.reorderAt)}</span>
                     </td>

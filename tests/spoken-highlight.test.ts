@@ -1,4 +1,4 @@
-// The sentence being spoken is highlighted in the chat (founder, 29 Nov): the voice reports which piece it is on.
+// The sentence being spoken is highlighted in the chat: the voice reports which piece it is on.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const g = globalThis as Record<string, unknown>;
@@ -34,7 +34,7 @@ describe('cloudSpeak reports the piece it is speaking', () => {
   });
 });
 
-describe('the first sound comes sooner (founder, 29 Nov: voice-to-voice should feel natural)', () => {
+describe('the first sound comes sooner', () => {
   it('a long first sentence is spoken in two halves, split at its first comma', async () => {
     const { chunks } = await import('../src/voice/cloud');
     const long = 'मैं बोलकर दुकान चलाती हूँ: बिल बनाना और व्हाट्सएप पर भेजना, जो दवा नहीं है उसे मिस नोट करना, माल आया तो स्टॉक में चढ़ाना। बोलिए।';

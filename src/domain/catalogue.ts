@@ -131,13 +131,13 @@ export function findInCatalogue(tokens: string[], get: Get, makers: string[] = [
 const NAME_EXTRA = new Set(['ji', 'जी', 'bhaiya', 'भैया', 'please', 'प्लीज़', 'प्लीज', 'wala', 'wali', 'वाला', 'वाली'].map(normalize));
 // "दो" / "do" / "de do" ask for something, but alone they are not enough to make an everyday word a medicine ("change do").
 const GIVE = new Set(['do', 'दो', 'de', 'दे', 'dena', 'देना', 'dijiye', 'दीजिए'].map(normalize));
-// Everyday English heard at a counter or in an app: never fuzzy-matched to a brand (29 Nov: "profile" was Profol).
+// Everyday English heard at a counter or in an app: never fuzzy-matched to a brand.
 const EVERYDAY = new Set(['profile', 'delivery', 'settings', 'setting', 'menu', 'home', 'back', 'next', 'logout', 'login', 'password', 'payment', 'receipt',
   'charger', 'mobile', 'phone', 'battery', 'online', 'offline', 'discount', 'offer', 'price', 'total', 'counter', 'customer', 'shutter', 'light',
   'power', 'scan', 'card', 'change', 'lunch', 'dinner', 'breakfast', 'morning', 'evening', 'night', 'time', 'sugar', 'check', 'courier', 'parcel']);
 
 /**
- * Whether a catalogue hit is believable, given the line around it (29 Nov: 21 of 136 short everyday phrases matched a
+ * Whether a catalogue hit is believable, given the line around it (measured: 21 of 136 short everyday phrases matched a
  * brand, e.g. "light chali gayi" was Alight).
  * - A line taken as a name with no medicine talk must be only that name, plus a number, form or polite word.
  * - A brand that is an ordinary English word (Card, Change, Sugar) needs real medicine talk, not just "दो".

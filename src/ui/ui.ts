@@ -21,7 +21,7 @@ export type UIState = {
   status: SessionStatus;
   turns: Turn[];
   interim: string;
-  /** The screen answered, so the panel is a slim bar (founder, 29 Nov). */
+  /** The screen answered, so the panel is a slim bar. */
   compact: boolean;
   /** Stock opened from Home's "Needs attention" starts on this filter. */
   stockFilter: 'low' | 'expiring' | null;
@@ -33,7 +33,7 @@ export type UIState = {
   spot: (Spot & { at: number }) | null;
 };
 
-// Chat history (founder, 29 Nov): kept across openings and reloads, on this device only, the last 60 lines.
+// Chat history: kept across openings and reloads, on this device only, the last 60 lines.
 const CHAT_KEY = 'dawadar-chat';
 const KEEP = 60;
 function loadChat(): Turn[] {

@@ -1,4 +1,4 @@
-// A spoken name must not land on a different person who shares one word of it (voice stress test, 29 Nov).
+// A spoken name must not land on a different person who shares one word of it.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

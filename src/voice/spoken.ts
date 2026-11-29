@@ -1,4 +1,4 @@
-// How a reply is said aloud (founder, 29 Nov: the summary sounded like a report read out). One place, both voices:
+// How a reply is said aloud. One place, both voices:
 // dates as months, brackets as a pause, symbols as words, lists ending in "और". It never changes a number.
 import type { Lang } from '../domain/types';
 

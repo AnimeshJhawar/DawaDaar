@@ -1,4 +1,4 @@
-// How malformed medicine names fare (founder, 29 Nov: "how will we know?"). Every medicine in the demo shop is said
+// How malformed medicine names fare. Every medicine in the demo shop is said
 // with the damage a speech recognizer does (glued or dropped strength, swapped letters, wrong matra, a doubled or lost
 // vowel), inside a real sale line. Each outcome is one of:
 //   right:  billed as the right medicine          asked: the app asks ("X?" or "X or Y?") naming the right one

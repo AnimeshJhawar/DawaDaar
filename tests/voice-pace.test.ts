@@ -1,4 +1,4 @@
-// Faster turns and talking over DawaDaar (founder, 29 Nov: "it does not feel natural"; "I can talk if I want to
+// Faster turns and talking over DawaDaar ("it does not feel natural"; "I can talk if I want to
 // interrupt").
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';

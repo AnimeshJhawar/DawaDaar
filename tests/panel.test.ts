@@ -1,4 +1,4 @@
-// The panel steps aside when the screen answers, and offers Undo after a save (founder, 29 Nov; Home v3 design).
+// The panel steps aside when the screen answers, and offers Undo after a save.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

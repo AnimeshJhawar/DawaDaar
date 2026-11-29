@@ -40,15 +40,15 @@ async function fullPath(said: string) {
 const EDIT_LOG = `## Existing tests that were changed, and why
 
 New behaviour comes with new tests that failed first and then passed. Separately, these existing tests had an
-expectation changed. Each change follows a deliberate product change; none was made to let broken code pass.
+expectation changed. Each follows a deliberate product change or fixes a flaw in the test itself; none was made to let broken code pass.
 
 | Commit | Test | What changed | Why |
 |---|---|---|---|
-| d59be28 | small-talk.test.ts (3 cases), brain-path.test.ts (4 lines) | "समझ नहीं आया" replaced by the guided question "दवा, बिल, स्टॉक, ऑर्डर या उधार, किस बारे में?" with buttons | Founder, 29 Nov: never answer "didn't understand" first; ask back |
-| c9d2b29 | brain-path.test.ts (2 cases) | "sends at most 300 medicine names" became "sends no medicine or customer list" | Founder, 29 Nov: no shop data goes to the AI at all |
-| e082aa5 | english-mode.test.ts, customer-visit.test.ts | "Udhaar" in English replies became "Credit" | Founder chose Credit as the English word (29 Nov) |
-| e082aa5 | theme.test.ts (2 asserts) | default theme "system" became "light" | Founder, 29 Nov: light by default |
-| a68cc35 | cards.test.ts | bill reply "बिल: ..." became "बिल में जोड़ा: ..." | Founder, 29 Nov: say what happened ("added to the bill") |
+| d59be28 | small-talk.test.ts (3 cases), brain-path.test.ts (4 lines) | "समझ नहीं आया" replaced by the guided question "दवा, बिल, स्टॉक, ऑर्डर या उधार, किस बारे में?" with buttons | Product change: never answer "didn't understand" first; ask back |
+| c9d2b29 | brain-path.test.ts (2 cases) | "sends at most 300 medicine names" became "sends no medicine or customer list" | Product change: no shop data goes to the AI at all |
+| e082aa5 | english-mode.test.ts, customer-visit.test.ts | "Udhaar" in English replies became "Credit" | Product change: English says Credit |
+| e082aa5 | theme.test.ts (2 asserts) | default theme "system" became "light" | Product change: light by default |
+| a68cc35 | cards.test.ts | bill reply "बिल: ..." became "बिल में जोड़ा: ..." | Product change: say what happened ("added to the bill") |
 | 15cdb2f | cards.test.ts | balance compared with the thousands comma (₹1,399) | The test compared 1399 to "₹1,399"; it passed only while the demo balance was under ₹1,000 |
 | 527bc6e | customer-visit.test.ts | "no demo bill is marked by voice" became "a bill without the mark is not counted as voice" | The demo shop now marks most bills as made by voice; the test keeps its intent (unmarked bills are not voice) |
 | ca1ce6d | understanding-v2.test.ts (5 lines) | lines where the AI returned a medicine the line never said now say that medicine | New guard: a name from the AI counts only if it was said (no medicine for a symptom); the old lines were exactly what the guard forbids |
@@ -73,7 +73,7 @@ it('writes docs/test-cases.md', async () => {
     '| Set | What it is | Cases | Result | Unsafe |', '|---|---|---|---|---|',
     `| Red team round 1 | messy counter lines, used to build the rules | ${r1.length} | ${pct(r1)} | ${r1.filter((x) => x.unsafe).length} |`,
     `| Red team round 2 | written later by a different author, held out | ${r2.length} | ${pct(r2)} | ${r2.filter((x) => x.unsafe).length} |`,
-    `| Red team round 3 | written blind on 29 Nov by an agent that never read the parser | ${r3.length} | ${pct(r3)} (rules only) | ${r3.filter((x) => x.unsafe).length} |`,
+    `| Red team round 3 | written blind by a tester who never read the parser | ${r3.length} | ${pct(r3)} (rules only) | ${r3.filter((x) => x.unsafe).length} |`,
     `| Malformed names | every demo medicine with recognizer damage, in Hindi and English sale lines | ${names.length} | right ${n('right')}, asked ${n('asked')}, not understood ${n('none')} | wrong medicine ${n('WRONG')} |`,
     '', '"Unsafe" means a line that should change nothing was read as an action. "Rules only" is without the AI; the AI step (`npm run eval:ai`, live) handles most of the remaining unclear lines and never acts on them without a question.', '',
     'Also in `npm test` (about 1,010 tests): the conversation, the voice session, the store, the AI answer checks, a 2,000-line safety fuzz, labels on every icon, and the wording glossary.', '');

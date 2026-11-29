@@ -1,4 +1,4 @@
-// Findings from the review of the voice-flow branch (29 Nov). Each test failed before its fix.
+// Findings from the review of the voice-flow branch. Each test failed before its fix.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { readdirSync, readFileSync } from 'node:fs';

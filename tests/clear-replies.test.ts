@@ -1,4 +1,4 @@
-// Clear replies (founder, 29 Nov): "Bill: Dolo 650 2 strips" did not say what happened; a bare medicine name should
+// Clear replies: "Bill: Dolo 650 2 strips" did not say what happened; a bare medicine name should
 // ask what to do with it; "what can you do" should be a clear list.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';

@@ -22,7 +22,7 @@ import { openAssistant } from './voiceSession';
 import { toggleTheme, useTheme } from './theme';
 import { ProfileChip } from './Profile';
 
-// Home v3: the desktop menu; the phone bar is Home, Bill, the mic, Stock, Udhaar. Settings and Help sit in the avatar menu.
+// The desktop menu; the phone bar is Home, Bill, the mic, Stock and Credit. Settings and Help sit in the avatar menu.
 const NAV: { screen: Screen; key: Key; icon: ComponentType<{ size?: number }> }[] = [
   { screen: 'home', key: 'home', icon: House },
   { screen: 'bill', key: 'bill', icon: Receipt },
@@ -58,7 +58,7 @@ export default function App() {
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   if (!ready) return <p className="p-6 text-lg">{t('loading', lang)}</p>;
-  // First open: ask the person's name, then greet them by it everywhere (founder, 29 Nov).
+  // First open: ask the person's name, then greet them by it everywhere.
   if (!owner) return <Welcome />;
   const Current = SCREENS[ui.screen];
   const current = NAV.find((n) => n.screen === ui.screen);
@@ -83,7 +83,7 @@ export default function App() {
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-card text-saffron shadow-sm"><Mic size={22} /></span>
             <span className="font-bold leading-tight">{t('talkTo', lang)}</span>
           </span>
-          {/* The keyboard way, said plainly (founder, 29 Nov: judges will mostly try it on a desktop). */}
+          {/* The keyboard way, said plainly. */}
           <span className="mt-2 flex items-center gap-1.5 text-xs font-semibold">
             {hi ? <><kbd className="rounded-md bg-card px-1.5 py-0.5 text-ink">Space</kbd> दबाकर रखें, या दो बार दबाएं</> : <>Hold <kbd className="rounded-md bg-card px-1.5 py-0.5 text-ink">Space</kbd>, or tap it twice</>}
           </span>

@@ -1,4 +1,4 @@
-// "कितनी उधारी है" (founder, 29 Nov): it opened the Bill and said "बिल खाली है". The whole shop's udhaar is its own
+// "कितनी उधारी है": it opened the Bill and said "बिल खाली है". The whole shop's udhaar is its own
 // question: open Udhaar and say the total, the same number Home shows.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';

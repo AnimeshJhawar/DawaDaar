@@ -1,4 +1,4 @@
-// Personal (founder, 29 Nov): the app asks the person's name once, then greets them by it, in the voice too.
+// Personal: the app asks the person's name once, then greets them by it, in the voice too.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { greetingText } from '../src/voice/greeting';
 
@@ -46,7 +46,7 @@ describe('the demo shop', () => {
   });
 });
 
-describe('first visit (founder, 29 Nov: the landing page is English first, Hindi one tap away)', () => {
+describe('first visit', () => {
   it('a new shop starts in English', async () => {
     const { demoState, emptyState } = await import('../src/data/seed');
     expect(demoState(new Date()).lang).toBe('en');

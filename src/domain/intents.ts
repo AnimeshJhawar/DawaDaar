@@ -74,7 +74,7 @@ export type Intent =
   | { type: 'refuse'; what: 'stock' | 'bills' | 'udhaar' | 'customers' | 'everything' };
 
 // Chrome's Hindi recognizer writes English words in Devanagari ("टू स्ट्रिप्स", "ऐड करो", "आज की सेल्स"): read them as the
-// English words the rules know (29 Nov: 8 of 52 mixed lines did the wrong thing without this). Only words that are not
+// English words the rules know. Only words that are not
 // everyday Hindi: "लो" (take), "इस" (this) and "इन" (these) stay Hindi.
 const DEVANAGARI_ENGLISH = new Map<string, string>(([
   ['वन', 'one'], ['टू', 'two'], ['टु', 'two'], ['थ्री', 'three'], ['फोर', 'four'], ['फ़ोर', 'four'], ['फाइव', 'five'], ['फ़ाइव', 'five'], ['सिक्स', 'six'],
@@ -94,7 +94,7 @@ function english(text: string): string {
   const t = text.split(' ');
   const out: string[] = [];
   for (let i = 0; i < t.length; i++) {
-    // Whole words only: "डोलो स्टॉक" must stay Dolo's stock (review, 29 Nov).
+    // Whole words only: "डोलो स्टॉक" must stay Dolo's stock.
     if (t[i] === LOW_STOCK_HI[0] && t[i + 1] === LOW_STOCK_HI[1]) { out.push('low', 'stock'); i++; continue; }
     out.push(DEVANAGARI_ENGLISH.get(t[i]) ?? t[i]);
   }
@@ -106,7 +106,7 @@ export const canon = (text: string) => english(normalize(text));
 const N = (list: string[]) => list.map((w) => english(normalize(w)));
 // Everyday verbs and fillers that must never fuzzy-match a medicine ("डाल" is not डोलो).
 neverMedicine(['पान', 'ना', 'ने', 'नी', 'अपन', 'apan', 'आपो', 'aapo', 'दीजिए', 'dijiye', 'डाल', 'डालो', 'दे', 'देना', 'दीजिए', 'दिया', 'दिए', 'कर', 'करो', 'करना', 'निकाल', 'निकालो', 'भेजो', 'रख', 'रखो', 'लिख', 'लिखो', 'लो', 'ले', 'है', 'हैं', 'था', 'जी', 'भैया', 'दीदी', 'वाली', 'वाला', 'खाते', 'में', 'पे', 'pe', 'dal', 'daal', 'karo', 'kar', 'diya', 'de', 'do', 'lo', 'hai',
-  // Latin "mein" and "total" joined read like "menthol" (Vicks's salt): everyday words never match a medicine (round 3).
+  // Latin "mein" and "total" joined read like "menthol" (Vicks's salt): everyday words never match a medicine.
   'mein', 'me', 'total', 'टोटल', 'kitna', 'कितना', 'kitni', 'कितनी']);
 const W = {
   yes: N(['haan', 'han', 'haa', 'ha', 'हाँ', 'हां', 'हा', 'sahi', 'सही', 'theek', 'ठीक', 'yes', 'ok', 'okay', 'ओके', 'bilkul', 'बिल्कुल', 'kar do', 'कर दो', 'yeah', 'sure', 'correct', 'right', 'done', 'हो गया', 'ho gaya', 'bhej di', 'भेज दी', 'bhej diya', 'भेज दिया', 'sent']),
@@ -134,7 +134,7 @@ const W = {
   list: N(['लिस्ट', 'list', 'सूची', 'suchi']),
   remove: N(['हटाओ', 'hatao', 'हटा', 'hata', 'remove', 'delete', 'निकालो', 'nikalo', 'बिल में से', 'bill mein se', 'bill me se', 'बिल से', 'bill se']),
   subst: N(['कोई और', 'koi aur', 'substitute', 'alternative', 'दूसरी', 'doosri', 'dusri', 'बदले में', 'badle me', 'generic']),
-  // "ka stock", "check stock of", "kitni goli hai", "expiry kab hai": a question about one medicine (round 3).
+  // "ka stock", "check stock of", "kitni goli hai", "expiry kab hai": a question about one medicine.
   stockQ: N(['stock', 'स्टॉक', 'check', 'चेक', 'kitni', 'expiry kab', 'एक्सपायरी कब', 'kab expire', 'कब एक्सपायर', 'कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'बचा', 'bacha', 'बचे', 'बची', 'how much', 'how many', 'left', 'है क्या', 'hai kya', 'milega', 'मिलेगा', 'in stock', 'available', 'is there', 'do you have', 'have you got', 'hai ki nahi', 'है कि नहीं', 'mil jayega', 'मिल जाएगा']),
   arrived: N(['आए', 'आये', 'aaye', 'aaya', 'आया', 'आई', 'aayi', 'received', 'came', 'arrived', 'मिले', 'mile', 'माल', 'स्टॉक में डालो', 'स्टॉक में डाल', 'स्टॉक में जोड़', 'stock me dalo', 'stock mein dalo', 'add to stock', 'maal', 'स्टॉक आ गया', 'स्टॉक आ गए', 'स्टॉक आया', 'stock aa gaya', 'stock aa gaye', 'stock aaya', 'stock arrived']),
   // Not an arrival: a phone call, or something that will come later.
@@ -596,7 +596,7 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
   if (ctx.pending) return answer(line, ctx.pending, ctx);
   const wipe = bulkWipe(line, ctx);
   if (wipe) return wipe;
-  // "शर्मा जी को उधार मत देना", "combiflam nahi chahiye": a rule or a refusal, never an action (red-team round 3).
+  // "शर्मा जी को उधार मत देना", "combiflam nahi chahiye": a rule or a refusal, never an action.
   if (line.has(N(['मत', 'mat', "don't", 'dont'])) && (line.has(UDHAAR) || line.has(W.account))) return { type: 'unclear', guesses: [] };
   if (line.has(N(['नहीं चाहिए', 'नही चाहिए', 'nahi chahiye', 'nahin chahiye', 'nai chahiye', "don't want", 'not needed', 'no need']))) return { type: 'unclear', guesses: [] };
   // Credit asked about, in any of the ways people ask: one customer's, or the whole shop's.
@@ -644,7 +644,7 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
   const match = findMedicine(line.tokens, ctx.meds);
   if (match.status === 'none') {
     if (line.has(W.list) || line.has(W.send)) return { type: 'order.list' };
-    // "कितनी उधारी है", "total udhaar kitna hai": the whole shop's udhaar (founder, 29 Nov: it opened the bill instead).
+    // "कितनी उधारी है", "total udhaar kitna hai": the whole shop's udhaar.
     // A name that is only question words ("कितना है", "is due") is no customer.
     if (line.has(UDHAAR) && !firstNumber(line) && (line.has(W.howMuch) || line.has(W.total))) {
       const who = customerName(line);
@@ -783,7 +783,7 @@ function honorificName(line: Line, customers: { id: string; name: string }[]): s
 const LYING = N(['पड़ा', 'पडा', 'पड़ी', 'पडी', 'पड़े', 'पडे', 'pada', 'padi', 'pade', 'बचा', 'बचे', 'बची', 'bacha', 'bache', 'lying']);
 /** Stock arriving: "माल आया", "dolo ka maal aa gaya 50 strips", not a question about it. */
 function arrivalSaid(line: Line): boolean {
-  // "kitna maal hai" asks about the stock; it does not record any arriving (round 3).
+  // "kitna maal hai" asks about the stock; it does not record any arriving.
   if (line.has(W.howMuch) && !firstNumber(line)) return false;
   return line.has(W.arrived) && !line.has(W.notArrived) && !askedIfArrived(line) && !line.has(LYING);
 }
@@ -810,7 +810,7 @@ function stockAll(line: Line, ctx: ParseCtx): Intent | null {
   return null;
 }
 
-// Wiping many records at once is never done by voice (founder, 29 Nov): one misheard line must not empty a shop.
+// Wiping many records at once is never done by voice: one misheard line must not empty a shop.
 const WIPE = N(['clear', 'delete', 'wipe', 'reset', 'erase', 'khali kar', 'खाली कर', 'empty', 'मिटा', 'मिटाओ', 'मिटा दो', 'mita', 'mitao', 'zero kar', 'ज़ीरो कर', 'जीरो कर', 'saaf kar', 'साफ कर']);
 const TAKE_AWAY = N(['remove', 'hata', 'hatao', 'हटा', 'हटाओ', 'khatam kar', 'खत्म कर', 'nikal do', 'निकाल दो', 'maaf kar', 'माफ कर', 'माफ़ कर', 'band kar', 'बंद कर']);
 const EVERY = N(['all', 'sab', 'सब', 'saara', 'sara', 'saari', 'sari', 'सारा', 'सारी', 'सारे', 'sare', 'poora', 'pura', 'पूरा', 'पूरी', 'everything', 'sab kuch', 'सब कुछ', 'entire', 'whole', 'every']);

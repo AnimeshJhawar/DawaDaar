@@ -1,5 +1,5 @@
 // Understanding v2 (spec docs/superpowers/specs/2026-11-29-understanding-v2-design.md): a short memory, pronouns,
-// the action list's example phrases, and a question back instead of "समझ नहीं आया". The founder's lines from 29 Nov.
+// the action list's example phrases, and a question back instead of "समझ नहीं आया". Lines from real sessions.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,7 +22,7 @@ beforeEach(async () => {
 const say = (t: string) => conv.handleAsync(t);
 const snapshot = () => { const s = store.getState(); return JSON.stringify([s.meds.length, s.batches.map((b) => b.qty), s.bills.length, s.customers.length, s.orders.length, s.openBill.length, s.ledger.length, s.demand.length]); };
 
-describe('the founder\'s lines', () => {
+describe('lines from real sessions', () => {
   it('"तुम और क्या क्या can do?" answers what the app can do', async () => {
     const r = await say('तुम और क्या क्या can do?');
     expect(r.text).toMatch(/बिल/);
@@ -312,7 +312,7 @@ describe('the AI can never pick a medicine for a symptom', () => {
   });
 });
 
-describe('"register" with a medicine name asks order book or bill (round 3)', () => {
+describe('"register" with a medicine name asks order book or bill', () => {
   it('"रजिस्टर में लिख लो मोंटेयर एलसी" asks which, saving nothing', async () => {
     const before = snapshot();
     const r = await say('रजिस्टर में लिख लो मोंटेयर एलसी');

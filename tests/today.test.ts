@@ -1,4 +1,4 @@
-// Home v3's numbers row (29 Nov): today's sales vs yesterday, bills and how many by voice, udhaar due, missed sales.
+// Home's numbers row: today's sales vs yesterday, bills and how many by voice, udhaar due, missed sales.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

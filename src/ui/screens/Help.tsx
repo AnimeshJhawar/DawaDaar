@@ -46,7 +46,7 @@ export default function Help() {
 
   return (
     <div className="space-y-6">
-      {/* Moved from Home (Home v3): what this demo shop is. */}
+      {/* Moved from Home: what this demo shop is. */}
       <p className="rounded-xl border border-line bg-card px-4 py-3 text-sm">{L('यह डेमो दुकान है: बेझिझक आज़माइए। बदलाव सिर्फ़ आपके ब्राउज़र में रहते हैं।', 'This is a demo shop: go ahead and try it. Changes stay in your browser only.')}</p>
       <WhyStrip />
       <section className="rounded-2xl bg-green p-5 text-green-ink">

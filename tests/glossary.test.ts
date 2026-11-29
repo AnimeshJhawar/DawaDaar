@@ -31,7 +31,7 @@ describe('one word per thing', () => {
   });
 });
 
-describe('English says Credit for उधार (founder, 29 Nov)', () => {
+describe('English says Credit for उधार', () => {
   it('no English half of a Hindi/English pair says "udhaar"', () => {
     const pair = /(['"`])((?:\\.|(?!\1).)*?)\1\s*,\s*(['"`])((?:\\.|(?!\3).)*?)\3/gs;
     const bad: string[] = [];

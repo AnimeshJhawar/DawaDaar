@@ -1,4 +1,4 @@
-// Every icon has a name (founder, 29 Nov: "Every icon should have a small description or at least the name"): a
+// Every icon has a name: a
 // button or link that shows an icon also shows text, or at least carries a tooltip (title) and an accessible name.
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';

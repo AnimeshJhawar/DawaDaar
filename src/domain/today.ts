@@ -1,4 +1,4 @@
-// The numbers on Home v3 (29 Nov), from the shop's own records.
+// The numbers on Home, from the shop's own records.
 import { balance } from './ledger';
 import type { AppState } from './types';
 

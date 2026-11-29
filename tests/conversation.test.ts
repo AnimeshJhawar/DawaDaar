@@ -16,7 +16,7 @@ beforeEach(async () => {
   store = await import('../src/store/store');
   conv = await import('../src/voice/conversation');
   await store.init();
-  store.setLang('hi'); // these tests check Hindi replies; a new shop starts in English (29 Nov)
+  store.setLang('hi'); // these tests check Hindi replies; a new shop starts in English
   store.startEmpty();
 });
 
@@ -123,7 +123,7 @@ describe('pending questions', () => {
     conv.handle('डोलो 650 नहीं है');
     // Not read as "नहीं" to "बिल रद्द कर दूं?", and not as "yes": the bill is still there.
     expect(s().openBill).toHaveLength(1);
-    // The new command (a missed sale) ran, and the old question no longer waits (29 Nov: a question swallowed commands).
+    // The new command (a missed sale) ran, and the old question no longer waits.
     expect(s().demand.length).toBeGreaterThan(0);
     expect(conv.getPending()).toBeNull();
   });

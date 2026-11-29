@@ -93,7 +93,7 @@ describe('the AI only helps when the rules miss, and its reading needs a yes', (
   });
 });
 
-describe('a late AI answer never lands on a turn that moved on (review C1, C2)', () => {
+describe('a late AI answer never lands on a turn that moved on', () => {
   const later = (u: Understood) => { let go: () => void = () => {}; const ask = () => new Promise<Understood>((r) => { go = () => r(u); }); return { ask, go: () => go() }; };
   it('a tap or another line during the wait wins; the AI answer is dropped', async () => {
     const ai = later({ kind: 'command', text: 'पाँच पत्ते डोलो 650' });
