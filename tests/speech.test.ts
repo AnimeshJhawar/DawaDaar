@@ -162,3 +162,15 @@ describe('when the browser voice never starts (Chrome stuck)', () => {
     cleanup(); vi.useRealTimers();
   });
 });
+
+describe('when speaking throws (a browser that rejects the voice or the utterance)', () => {
+  it('speakAsync still resolves, so the assistant never hangs on "speaking"', async () => {
+    const g = globalThis as Record<string, unknown>;
+    g.window = { speechSynthesis: { speaking: false, pending: false, getVoices: () => [{ lang: 'hi-IN' }], cancel: () => {}, speak: () => { throw new TypeError('bad voice'); } } };
+    g.SpeechSynthesisUtterance = class { onstart = null; onend = null; onerror = null; constructor(public text: string) {} };
+    vi.resetModules();
+    const { speakAsync } = await import('../src/voice/speech');
+    await expect(speakAsync('जी, बोलिए।', 'hi')).resolves.toBeUndefined();
+    delete g.window; delete g.SpeechSynthesisUtterance;
+  });
+});

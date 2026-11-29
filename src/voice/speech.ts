@@ -123,7 +123,8 @@ function speakOne(text: string, voice: SpeechSynthesisVoice): Promise<'done' | '
     let settled = false;
     let started = false;
     let poll: ReturnType<typeof setInterval> | null = null;
-    const u = new SpeechSynthesisUtterance(text);
+    let u: SpeechSynthesisUtterance;
+    try { u = new SpeechSynthesisUtterance(text); } catch { resolve('done'); return; }
     // Clears only this line's own handler: an interrupted line that reports its end late must not unhook the next one.
     const finish = (r: 'done' | 'stuck') => {
       if (settled) return;
@@ -135,13 +136,14 @@ function speakOne(text: string, voice: SpeechSynthesisVoice): Promise<'done' | '
     const timer = setTimeout(() => { if (!busy()) return finish('done'); poll = setInterval(() => { if (!busy()) finish('done'); }, 250); }, Math.min(15000, 2000 + 90 * text.length));
     const ceiling = setTimeout(() => finish('done'), 60000);
     current = u;
-    u.voice = voice;
+    try { u.voice = voice; } catch { /* the language below still picks a voice */ }
     u.lang = voice.lang;
     u.rate = 0.95;
     u.onstart = () => { started = true; };
     u.onend = () => finish('done');
     u.onerror = () => finish('done');
-    synth.speak(u);
+    // A browser that rejects the voice or the utterance must not leave the assistant "speaking" forever.
+    try { synth.speak(u); } catch { finish('done'); }
   });
 }
 

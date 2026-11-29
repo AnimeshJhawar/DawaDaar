@@ -145,7 +145,9 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
         for (const b of m.base) {
           const nb = latin(normalize(b).replace(/ /g, ''));
           const lj = latin(joined);
-          const s = span === 2 && lj.length >= 4 && nb.startsWith(lj) && nb.length - lj.length <= 2 ? Math.max(0.8, wordScore(joined, b)) : wordScore(joined, b);
+          let s = span === 2 && lj.length >= 4 && nb.startsWith(lj) && nb.length - lj.length <= 2 ? Math.max(0.8, wordScore(joined, b)) : wordScore(joined, b);
+          // Two consonants say little ("rahul" and "oral" are both r-l): such a word must be close to count.
+          if (s < 0.85 && skeleton(lj).length <= 2) s = 0;
           if (s > best) { best = s; at = Array.from({ length: span }, (_, k) => i + k); }
         }
       }
@@ -233,17 +235,20 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
 }
 
 const HONORIFICS = new Set(['ji', 'जी', 'sahab', 'साहब', 'bhai', 'भाई', 'bhaiya', 'भैया', 'ben', 'बेन', 'didi', 'दीदी', 'aunty', 'uncle', 'mr', 'mrs', 'shri', 'श्री', 'sir', 'madam']);
-const nameTokens = (s: string) => normalize(s).split(' ').filter((t) => t && !HONORIFICS.has(t));
+/** Words around a name that are not part of it ("शर्मा जी वाले", "gupta ji ka"). */
+const NAME_FILLER = new Set(['वाले', 'वाला', 'वाली', 'wale', 'wala', 'के', 'का', 'की', 'को', 'से', 'ने', 'ke', 'ka', 'ki', 'ko', 'se', 'ne'].map((w) => normalize(w)));
+const nameTokens = (s: string) => normalize(s).split(' ').filter((t) => t && !HONORIFICS.has(t) && !NAME_FILLER.has(t));
 
 /** Matches a spoken person or supplier name against known names, across scripts. */
 export function matchName(spoken: string, names: { id: string; name: string }[]): { id: string; score: number } | null {
   const said = nameTokens(spoken);
   if (!said.length) return null;
   let best: { id: string; score: number } | null = null;
+  // Every spoken word must be part of the name: "राहुल शर्मा" is not "शर्मा जी", though "शर्मा" alone is.
   for (const n of names) {
     const own = nameTokens(n.name);
-    let score = 0;
-    for (const s of said) for (const o of own) score = Math.max(score, wordScore(s, o));
+    let score = 1;
+    for (const s of said) score = Math.min(score, Math.max(0, ...own.map((o) => wordScore(s, o))));
     if (score >= ACCEPT && (!best || score > best.score)) best = { id: n.id, score };
   }
   return best;
