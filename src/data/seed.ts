@@ -61,8 +61,8 @@ export function emptyState(): AppState {
   return { version: 1, lang: 'en', shopName: 'Balaji Medical Store', meds: [], batches: [], bills: [], demand: [], stockouts: [], orders: [], suppliers: [], customers: [], ledger: [], requests: [], activity: [], openBill: [] };
 }
 
-// Demo phone numbers (not real people): every card on screen has something in it (founder, 29 Nov).
-const SUPPLIERS = [{ id: 's-lakshmi', name: 'Lakshmi Traders', phone: '9810000101' }, { id: 's-aastha', name: 'Aastha Medicos', phone: '9810000102' }, { id: 's-shree', name: 'Shree Pharma Distributors', phone: '9810000103' }];
+// Demo phone numbers (not real people), so every card on screen has something in it.
+const SUPPLIERS = [{ id: 's-lakshmi', name: 'Lakshmi Traders', phone: '9893407215' }, { id: 's-aastha', name: 'Aastha Medicos', phone: '8120654739' }, { id: 's-shree', name: 'Shree Pharma Distributors', phone: '7000948123' }];
 // Stock levels that make the demo interesting: out of stock, low, and a few expiring soon.
 const ZERO = new Set(['crocin650', 'zincovit']);
 const LOW = new Set(['pan40', 'allegra120', 'montairlc', 'electral']);
@@ -87,38 +87,48 @@ export function demoState(today: Date = new Date()): AppState {
   }
   s.batches = batches;
   s.customers = [
-    { id: 'c-sharma', name: 'शर्मा जी', phone: '9820000201' }, { id: 'c-gupta', name: 'गुप्ता जी', phone: '9820000202' },
-    { id: 'c-ramesh', name: 'रमेश वर्मा', phone: '9820000203' }, { id: 'c-sunita', name: 'सुनीता दीदी', phone: '9820000204' },
+    { id: 'c-sharma', name: 'शर्मा जी', phone: '9827145630' }, { id: 'c-gupta', name: 'गुप्ता जी', phone: '8839201746' },
+    { id: 'c-ramesh', name: 'रमेश वर्मा', phone: '7389562014' }, { id: 'c-sunita', name: 'सुनीता दीदी', phone: '9425318867' },
   ];
   const bills: Bill[] = [];
   const ledger: LedgerEntry[] = [];
   const sellable = s.meds.filter((m) => !ZERO.has(m.id));
-  for (let day = 6; day >= 0; day--) {
-    const count = 7 + Math.floor(r() * 7);
+  // One day of bills. The order of random draws matters: the last 7 days use the shop's main stream `r`, and
+  // tests depend on today's bills, so this body must draw exactly as it always has.
+  const addDay = (day: number, count: number, rand: () => number) => {
     for (let b = 0; b < count; b++) {
       // Today's bills fall between midnight and now, so a visitor at any hour has a day to look at.
       const dayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
       const at = day === 0
-        ? dayStart + Math.floor(r() * (today.getTime() - dayStart))
-        : new Date(today.getFullYear(), today.getMonth(), today.getDate() - day, 9 + Math.floor(r() * 12), Math.floor(r() * 60)).getTime();
+        ? dayStart + Math.floor(rand() * (today.getTime() - dayStart))
+        : new Date(today.getFullYear(), today.getMonth(), today.getDate() - day, 9 + Math.floor(rand() * 12), Math.floor(rand() * 60)).getTime();
       if (at > today.getTime()) continue;
-      const lines = Array.from({ length: 1 + Math.floor(r() * 3) }, () => {
-        const m = sellable[Math.floor(r() * sellable.length)];
-        const strips = m.unit === 'strip' ? 1 + Math.floor(r() * 2) : 1;
+      const lines = Array.from({ length: 1 + Math.floor(rand() * 3) }, () => {
+        const m = sellable[Math.floor(rand() * sellable.length)];
+        const strips = m.unit === 'strip' ? 1 + Math.floor(rand() * 2) : 1;
         const qty = strips * m.packSize;
         return { medicineId: m.id, batchId: `b-${m.id}-0`, qty, saleUnit: m.unit === 'strip' ? ('strip' as const) : ('piece' as const), amount: m.mrp * strips };
       });
       const total = lines.reduce((n, l) => n + l.amount, 0);
-      const roll = r();
+      const roll = rand();
       const udhaar = roll > 0.92;
       // Some cash and UPI bills carry a regular's name too, so the bill list shows who each bill was for; the pick
       // uses no random draw, so the rest of the demo shop stays exactly as it was.
-      const customerId = udhaar ? s.customers[Math.floor(r() * 3)].id : (day * 7 + b) % 3 === 0 ? s.customers[(day + b) % 4].id : null;
+      const customerId = udhaar ? s.customers[Math.floor(rand() * 3)].id : (day * 7 + b) % 3 === 0 ? s.customers[(day + b) % 4].id : null;
       const id = `bill-${day}-${b}`;
       // About two in three demo bills were made by voice (no random draw, so the rest of the shop stays the same).
       bills.push({ id, at, lines, total, payment: udhaar ? 'udhaar' : roll > 0.6 ? 'upi' : 'cash', customerId, byVoice: (day * 5 + b) % 3 !== 0 });
       if (udhaar && customerId) ledger.push({ id: `l-${id}`, customerId, at, amount: total, billId: id });
     }
+  };
+  for (let day = 6; day >= 0; day--) addDay(day, 7 + Math.floor(r() * 7), r);
+  // The 23 older days come from their own stream, so the main one (and with it today and the stock) is unchanged.
+  // Sundays are lighter and Saturdays busier. Stock is not taken off for these bills, as for the recent ones.
+  const old = rng(4242);
+  for (let day = 29; day >= 7; day--) {
+    const weekday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - day).getDay();
+    const count = weekday === 0 ? 7 + Math.floor(old() * 3) : weekday === 6 ? 9 + Math.floor(old() * 5) : 7 + Math.floor(old() * 7);
+    addDay(day, count, old);
   }
   s.bills = bills.sort((a, b) => a.at - b.at);
   ledger.push({ id: 'l-sharma-open', customerId: 'c-sharma', at: today.getTime() - 9 * 86400000, amount: 450, billId: null });
