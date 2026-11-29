@@ -85,3 +85,10 @@ it('"Add Dolo 5 items and Pantocid 10" asks once for both medicines, quantities 
   const r = await say('Add Dolo 5 items and Pantocid 40 10');
   expect(r.text).toMatch(/Dolo 650 5 strips and Pantocid 40 10 strips: add to the bill, the order book, or both\?/);
 });
+
+it('"रमेश वर्मा के नाम दो पत्ते डोलो" is Ramesh Verma\'s bill, so "उधार में" needs no name', async () => {
+  store.setLang('hi');
+  await say('रमेश वर्मा के नाम दो पत्ते डोलो');
+  const r = await say('उधार में');
+  expect(r.text).toContain('रमेश वर्मा के खाते में');
+});

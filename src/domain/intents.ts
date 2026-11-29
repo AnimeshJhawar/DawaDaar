@@ -157,6 +157,9 @@ function personBefore(line: Line, ends: string[]): string | null {
   return i > 0 ? line.tokens.slice(0, i).join(' ') : null;
 }
 
+/** "रमेश वर्मा के नाम दो पत्ते डोलो", "two dolo for Ramesh": a sale in a known customer's name, without the word बिल. */
+const FOR_NAME = N(['के नाम', 'ke naam', 'ke nam', 'naam se', 'नाम से', 'for']);
+
 /** Words at the edge of a spoken name that are not part of it: "for ramesh", "sunita ke". */
 const NAME_EDGE = N(['for', 'of', 'to', 'from', 'ka', 'ki', 'ke', 'का', 'की', 'के', 'in', 'me', 'mein', 'में', 'account', 's', 'has', 'also']);
 
@@ -439,13 +442,13 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
   // "रमेश वर्मा का बिल, तीन पत्ते ग्लाइकोमेट": a customer on the list named anywhere in a bill line is the bill's customer.
   if (!ctx.pending && intent.type === 'bill.add' && !intent.customerName) {
     const line = new Line(text);
-    const who = line.has(W.bill) ? customerIn(line, ctx.customers) : null;
+    const who = line.has(W.bill) || line.has(FOR_NAME) ? customerIn(line, ctx.customers) : null;
     if (who) intent = { ...intent, customerName: who };
   }
   // The same when one medicine needs a "which one?" first: the customer waits with the rest of the line.
   if (!ctx.pending && intent.type === 'ambiguous' && intent.then.type === 'bill.add' && !intent.then.customerName) {
     const line = new Line(text);
-    const who = line.has(W.bill) ? customerIn(line, ctx.customers) : null;
+    const who = line.has(W.bill) || line.has(FOR_NAME) ? customerIn(line, ctx.customers) : null;
     if (who) intent = { ...intent, then: { ...intent.then, customerName: who } };
   }
   // "loser hai tu", "okay set kar do AC ko": a sale with no quantity and no medicine words around it is only a guess.
