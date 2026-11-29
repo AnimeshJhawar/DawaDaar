@@ -55,6 +55,7 @@ expectation changed. Each change follows a deliberate product change; none was m
 | 9e95acd | conversation.test.ts, review-fixes.test.ts | \`setLang('hi')\` added in setup | A new shop starts in English; these tests check Hindi replies and relied on Hindi being the default |
 | (this round) | small-talk.test.ts | "thank you" no longer ends the conversation; it gets "You're welcome! Anything else I can help with?" and keeps listening | Product change: thanks invites the next request |
 | (this round) | clear-replies.test.ts | a bare medicine name now offers four choices (stock, bill, order book, missed sale) instead of three | Product change: the medicine menu includes a missed sale |
+| (this round) | spoken-highlight.test.ts | a reply is spoken as a short first piece and then the rest in one piece, instead of one piece per sentence | Sarvam's guidance for voice agents: the voice phrases several sentences naturally; stopping after each sounded mechanical |
 | 4967f57 | brain-path.test.ts | the line "वो डोलोवाली नई" became "वो नई वाली जो कल आई थी" | "डोलोवाली" is now understood as Dolo (joined words), so it no longer reaches the AI; the test is about what is sent to the AI |
 `;
 

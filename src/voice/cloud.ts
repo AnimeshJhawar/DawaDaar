@@ -71,26 +71,29 @@ export async function transcribeAudio(audio: Blob, lang: Lang, terms: string[], 
 
 /** A reply cut into sentences, each at most 500 characters (brain takes 600); a longer sentence is split at spaces. */
 export function chunks(text: string): string[] {
+  const sentences = text.split(/(?<=[।?!.])\s+/).filter(Boolean);
+  if (!sentences.length) return [];
+  // A short first piece starts the voice quickly; a long first sentence is cut at its first comma.
+  let first = sentences[0];
+  let rest = sentences.slice(1).join(' ');
+  const at = first.length > 70 ? first.indexOf(', ', 15) : -1;
+  if (at > 0) { rest = `${first.slice(at + 2)} ${rest}`.trim(); first = first.slice(0, at + 1); }
+  // The rest goes as one piece, so the voice phrases it naturally instead of stopping after every sentence. A piece
+  // longer than the relay takes is split at spaces, never cut short.
+  return [first, rest].filter(Boolean).flatMap(fit);
+}
+
+/** A piece longer than the relay takes (500 characters), split at spaces. */
+function fit(text: string): string[] {
   const out: string[] = [];
-  // One piece per sentence, so each is followed by a short pause (founder, 29 Nov: it should breathe like a person).
-  const add = (piece: string) => { out.push(piece); };
-  for (const s of text.split(/(?<=[।?!.])\s+/).filter(Boolean)) {
-    if (s.length <= 500) { add(s); continue; }
-    // A sentence longer than brain takes is split at spaces, never cut short.
-    let piece = '';
-    for (const w of s.split(' ')) {
-      if (piece && piece.length + 1 + w.length > 500) { add(piece); piece = w; } else piece = piece ? `${piece} ${w}` : w;
-    }
-    if (piece) add(piece);
+  let piece = '';
+  for (const w of text.split(' ').filter(Boolean)) {
+    if (piece && piece.length + 1 + w.length > 500) { out.push(piece); piece = w; } else piece = piece ? `${piece} ${w}` : w;
   }
-  // The first sound comes sooner (founder, 29 Nov): a long first sentence is spoken in two halves, at its first comma.
-  const first = out[0];
-  const at = first && first.length > 70 ? first.indexOf(', ', 15) : -1;
-  if (at > 0) out.splice(0, 1, first.slice(0, at + 1), first.slice(at + 2));
+  if (piece) out.push(piece);
   return out;
 }
 
-/** Asks brain to speak a line; null when it cannot (the browser voice speaks then). */
 /** Lines said often ("जी, बोलिए।", "ठीक है।"), fetched once and kept on the device, so they play at once. */
 const warm = new Map<string, Promise<Blob | null>>();
 export async function warmSpeech(lines: string[], lang: Lang): Promise<void> {

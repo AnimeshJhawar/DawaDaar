@@ -3,7 +3,7 @@
 import type { Lang } from '../domain/types';
 
 /** Pause between spoken sentences, so a reply breathes like a person's. */
-export const PAUSE_MS = 350;
+export const PAUSE_MS = 150;
 
 const MONTHS: Record<Lang, string[]> = {
   hi: ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'],
