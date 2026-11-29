@@ -14,7 +14,7 @@ proves it. If a claim and the code disagree, the code wins; please say so.
   sale, offers a same-salt substitute, keeps the order book, stock and credit, and answers back. Every change is read
   back and saved only after a "yes".
 - **Try it:** https://dawadaar.up.railway.app (Chrome or Edge; typing works everywhere). Locally: `docker compose up`
-  (no keys), then http://localhost:3000. Tests: `npm ci && npm test` (about 965 tests, under 20 s).
+  (no keys), then http://localhost:3000. Tests: `npm ci && npm test` (about 990 tests, under 30 s).
 
 ## Why a pharmacy, and why it is safe to do by voice
 
@@ -84,6 +84,14 @@ docs/           specs and plans for each round of work (docs/superpowers), gloss
 | A-Z Medicine Dataset of India (Kaggle, CC BY-SA 4.0) | the bundled medicine catalogue in `public/catalogue` | offline, in the browser |
 
 `docker compose up` needs none of these keys: the rules, the screens and the browser's speech work on their own.
+
+## How we know it understands (measured 29 Nov)
+| Check | Command | Result |
+|---|---|---|
+| Malformed medicine names: every demo medicine with the damage a recognizer does (glued or dropped strength, joined words, swapped letters, wrong matra, a doubled or lost vowel), in a Hindi and an English sale line | `npm run eval:names` | 792 lines: 714 right, 76 asked "X?" or "X or Y?", 2 not understood, **0 billed as a different medicine** |
+| Red-team round 3: 179 counter lines written blind by a fresh agent that never read the parser | `npm run eval:redteam` | rules alone 155/179, **0 unsafe** (every line that should change nothing changed nothing) |
+| The same round's unclear lines through the live AI | `npm run eval:ai` (free Groq, no speech credit) | 14 more right; the rest end in a question back, never an action; about 169/179 overall |
+| Rounds 1 and 2 (290 lines) | part of `npm test` | at least 97% each, 0 unsafe |
 
 ## How to check things quickly
 

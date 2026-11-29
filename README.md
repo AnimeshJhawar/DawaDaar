@@ -181,13 +181,21 @@ It is checked before the AI, only for lines that sound like medicine talk, and n
 Data: [A-Z Medicine Dataset of India](https://www.kaggle.com/datasets/shudhanshusingh/az-medicine-dataset-of-india) by Shudhanshu Singh, CC BY-SA 4.0. Prices are as of November 2022 and only fill an empty MRP field. The files in `public/catalogue` are derived from it and shared under the same licence.
 
 ## Tests
+| Check | Command | Result |
+|---|---|---|
+| Malformed medicine names: every demo medicine with the damage a recognizer does (glued or dropped strength, joined words, swapped letters, wrong matra, a doubled or lost vowel), in a Hindi and an English sale line | `npm run eval:names` | 792 lines: 714 right, 76 asked "X?" or "X or Y?", 2 not understood, **0 billed as a different medicine** |
+| Red-team round 3: 179 counter lines written blind by a fresh agent that never read the parser | `npm run eval:redteam` | rules alone 155/179, **0 unsafe** (every line that should change nothing changed nothing) |
+| The same round's unclear lines through the live AI | `npm run eval:ai` (free Groq, no speech credit) | 14 more right; the rest end in a question back, never an action; about 169/179 overall |
+| Rounds 1 and 2 (290 lines) | part of `npm test` | at least 97% each, 0 unsafe |
+
+
 
 ```bash
 npm ci
 npm test
 ```
 
-923 tests (Vitest), including 290 red-team counter lines written blind (a second round written afterwards as a held-out check), a 2,000-line safety fuzz and the catalogue's guard against everyday words, over the domain, store and conversation: spoken-style lines in Devanagari, Latin and Hinglish, glued and hyphenated speech, look-alikes, number words, FEFO allocation, loose tablets, partial stock, undo (including refusing to undo a stock-in that has already been sold), the pending-question rules, the voice session's turn-taking (never listening while speaking, silence, stop words, taps mid-turn, mic denied), the AI's answers (unknown actions, invented numbers, names not on the list), a label on every icon button, and one word per thing in both languages ([docs/glossary.md](docs/glossary.md)).
+About 990 tests (Vitest), including 290 red-team counter lines written blind (a second round written afterwards as a held-out check), a 2,000-line safety fuzz and the catalogue's guard against everyday words, over the domain, store and conversation: spoken-style lines in Devanagari, Latin and Hinglish, glued and hyphenated speech, look-alikes, number words, FEFO allocation, loose tablets, partial stock, undo (including refusing to undo a stock-in that has already been sold), the pending-question rules, the voice session's turn-taking (never listening while speaking, silence, stop words, taps mid-turn, mic denied), the AI's answers (unknown actions, invented numbers, names not on the list), a label on every icon button, and one word per thing in both languages ([docs/glossary.md](docs/glossary.md)).
 
 ## Limits
 
