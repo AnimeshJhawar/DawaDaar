@@ -42,12 +42,14 @@ The honest generalisation number is the 85% first pass on round 2. The rest are 
 - A plain `docker run` returns 503 in milliseconds.
 - `--profile brain` starts the relay (AI off without a key).
 
-**Railway:**
-- The relay is live on the founder's free account. `/health` reports `ai: false` until `LLM_API_KEY` is set.
+**Railway and the AI step (30 Nov, live relay, Groq free plan):**
+- `/health` reports `ai: true`, model `openai/gpt-oss-120b`, with `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` as fallbacks when Groq throttles a model (the free plan allows about 8,000 tokens a minute per model, roughly 6 AI lines a minute each).
+- 30 messy lines (`tests/brain-eval.test.ts`, Hindi, English, Hinglish, non-shop and symptom lines): **30/30 right**, **0 commands** made from a non-shop or symptom line, median 965 ms, slowest 1.9 s. The rules alone get 15 of these 30.
+- The first run scored 17/30: every miss was Groq refusing for the per-minute limit, which the fallback models now absorb.
+- The demo line "एलेग्रा वाला माल दस पत्ता कम पड़ जाएगा, बोल देना लक्ष्मी को" becomes "एलेग्रा 120 दस पत्ते मंगवाने हैं", which the rules read as an order for 10 strips of Allegra 120.
 
 **Not verified:**
 - Real microphone accuracy on a phone.
-- The AI step against a real model (no key yet).
 - iOS Safari.
 
 ## Round 1
