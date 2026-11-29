@@ -42,7 +42,8 @@ export function numbersSaid(text: string): number[] {
   for (let i = 0; i < line.size; i++) {
     if (verbDo(line, i)) continue;
     const r = readNumber(line.tokens, i);
-    if (r) out.push(r.value);
+    // A number said in several words counts once: skip the words it used.
+    if (r) { out.push(r.value); i += r.len - 1; }
   }
   return out;
 }

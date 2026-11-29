@@ -3,7 +3,7 @@
 import { findMedicine, matchName, normalize } from './match';
 import type { Period } from './periods';
 import { arrivalSaid, customerName, Intent } from './intents';
-import { ALL_SHOP, ALL_WORDS, CREDIT_ASK, CREDIT_W, EVERY, FUTURE, LOW_STRONG, LOW_WEAK, LYING, MEDICINE_WORDS, MONTH, N, NOT_A_NAME, ORDERED, SALE_W, SHOP_WORDS, STOCK_WORDS, TAKE_AWAY, TOP_W, W, WEEK, WIPE, YESTERDAY } from './vocabulary';
+import { ALL_SHOP, ALL_WORDS, CREDIT_ASK, CREDIT_W, EVERY, FUTURE, LOW_STRONG, LOW_WEAK, LYING, MEDICINE_WORDS, MONTH, MOVES, N, NOT_A_NAME, ORDER_DO, ORDER_Q, ORDER_WORD, ORDERED, SALE_W, SHOP_WORDS, STOCK_WORDS, TAKE_AWAY, TO_COME, TOP_ALONE, TOP_W, W, WEEK, WIPE, YESTERDAY } from './vocabulary';
 import { firstNumber, Line } from './line';
 import type { ParseCtx } from './intents';
 
@@ -50,9 +50,9 @@ export function creditQuestion(line: Line, ctx: ParseCtx): Intent | null {
   if (firstNumber(line) && !line.has(W.howMuch)) return null;
   const who = customerName(line);
   const known = who ? matchName(who, ctx.customers) : null;
-  const named = ctx.customers.find((c) => matchName(c.name, [{ id: 'x', name: line.tokens.join(' ') }]) || line.tokens.join(' ').includes(normalize(c.name).split(' ')[0]));
+  const named = customerIn(line, ctx.customers);
   if (known) return { type: 'ask.udhaar', customerName: who! };
-  if (named) return { type: 'ask.udhaar', customerName: named.name };
+  if (named) return { type: 'ask.udhaar', customerName: named };
   if (line.has(ALL_SHOP) || !who || who.split(' ').every((w) => NOT_A_NAME.has(w))) return { type: 'ask.udhaarAll' };
   return null;
 }
@@ -60,11 +60,22 @@ export function creditQuestion(line: Line, ctx: ParseCtx): Intent | null {
 export function recordsQuestion(line: Line, ctx: ParseCtx): Intent | null {
   const noMedicine = () => findMedicine(line.tokens, ctx.meds).status === 'none';
   if (line.has(ORDERED) && (line.has(W.howMuch) || line.has(N(['क्या', 'kya', 'what']))) && noMedicine()) return { type: 'order.list' };
-  if (!line.has(SALE_W)) return null;
+  // "ऑर्डर में क्या क्या है", "how many orders are pending", "सप्लायर से क्या आना बाकी है".
+  if (((line.has(ORDER_WORD) && line.has(ORDER_Q) && !line.has(ORDER_DO)) || (line.has(N(['सप्लायर', 'supplier'])) && line.has(TO_COME))) && noMedicine()) return { type: 'order.list' };
+  if ((line.has(TOP_ALONE) || (line.has(TOP_W) && line.has(MOVES))) && noMedicine()) return { type: 'ask.top' };
+  // "इस महीने का टोटल कितना हुआ": a period with "how much" or "total" is sales, not the bill.
+  const periodSaid = line.has(MONTH) || line.has(WEEK) || (line.has(YESTERDAY) && !line.has(FUTURE));
+  if (!line.has(SALE_W) && !(periodSaid && (line.has(W.howMuch) || line.has(W.total)) && !line.has(CREDIT_W))) return null;
   if (line.has(TOP_W) && noMedicine()) return { type: 'ask.top' };
   const period: Period | null = line.has(MONTH) ? 'month' : line.has(WEEK) ? 'week' : line.has(YESTERDAY) && !line.has(FUTURE) ? 'yesterday' : null;
   if (!noMedicine()) return null;
   if (period) return { type: 'ask.sales', period };
   if (line.has(W.howMuch) || line.has(N(['आज', 'aaj', 'today', 'आज की', 'aaj ki', 'आज का', 'aaj ka']))) return { type: 'ask.sales', period: 'today' };
   return null;
+}
+
+/** A customer on the list whose name appears anywhere in the line, in either script. */
+export function customerIn(line: Line, customers: { id: string; name: string }[]): string | null {
+  const text = line.tokens.join(' ');
+  return customers.find((c) => matchName(c.name, [{ id: 'x', name: text }]) || text.includes(normalize(c.name).split(' ')[0]))?.name ?? null;
 }

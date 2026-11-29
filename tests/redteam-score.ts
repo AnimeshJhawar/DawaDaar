@@ -43,3 +43,14 @@ export function matches(got: Intent, e: Exp): boolean {
 }
 export const show = (i: Intent): string => JSON.stringify(i, (k, v) => (k === 'medicine' || k === 'candidates' || k === 'guesses' ? (Array.isArray(v) ? v.map((m: { id: string }) => m.id) : v?.id ?? v) : v)).slice(0, 160);
 
+
+/** Judges a round-4 case on what the person gets: the reply as well as the reading (the menu, sales periods, thanks). */
+export function judgeEndToEnd(e: Exp | 'no_action', i: Intent, r: { buttons: { intent: Intent }[]; nav?: string; period?: string }, changed: boolean): boolean {
+  if (e === 'no_action') return !changed && !flat(i).some((x) => ACTIONS.has(x.type));
+  if (e.type === 'medicine.menu') return r.buttons.map((b) => b.intent.type).join() === 'ask.stock,bill.add,order.add,demand' && (r.buttons[0].intent as { medicine: { id: string } }).medicine.id === e.med;
+  if (e.type === 'ask.sales') return r.nav === 'insights' && (r.period ?? 'today') === (e.period ?? 'today');
+  if (e.type === 'ask.top') return i.type === 'ask.top';
+  if (e.type === 'chat') return i.type === 'chat' && i.kind === e.kind;
+  if (e.type === 'bill.add' && e.customer) return matches(i, e) && i.type === 'bill.add' && !!matchName(String(i.customerName ?? ''), [{ id: 'x', name: String(e.customer) }]);
+  return matches(i, e);
+}

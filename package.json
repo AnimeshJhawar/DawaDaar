@@ -11,7 +11,8 @@
     "eval:redteam": "mkdir -p eval-reports && vitest run --config vitest.eval.config.ts evals/redteam-report.eval.ts",
     "eval:ai": "mkdir -p eval-reports && vitest run --config vitest.eval.config.ts evals/redteam-ai.eval.ts",
     "eval:names": "mkdir -p eval-reports && NAMES_REPORT=eval-reports/names.txt vitest run tests/name-robustness.test.ts",
-    "eval:doc": "vitest run --config vitest.eval.config.ts evals/test-doc.eval.ts"
+    "eval:doc": "vitest run --config vitest.eval.config.ts evals/test-doc.eval.ts",
+    "eval:redteam4": "mkdir -p eval-reports && vitest run --config vitest.eval.config.ts evals/redteam4.eval.ts"
   },
   "dependencies": {
     "@fontsource/mukta": "5.3.0",

@@ -17,7 +17,7 @@ import { orderFlow, orderList } from './flows/orders';
 import { brief, salesAnswer, stockAnswer, topAnswer } from './flows/records';
 import { L, cancelButton, example, lang, merge, money, name, prefix, qtyLabel, reply, startOfDay, yesNo } from './say';
 import type { Button, Card, Reply } from './say';
-import { onlyName, PRONOUNS, resolveMedicine, saidInLine, SCREENS, withPronouns } from './understanding';
+import { bareName, PRONOUNS, resolveMedicine, saidInLine, SCREENS, withPronouns } from './understanding';
 
 export type { Button, Card, Reply, Spot } from './say';
 export { qtyLabel } from './say';
@@ -188,7 +188,7 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   }
   // Only a medicine's name ("डोलो 650", "zincovit"): what to do with it is asked, never assumed. Its strength is not
   // a quantity.
-  if (!pending && intent.type === 'bill.add' && intent.items.length === 1 && intent.items[0].sure && onlyName(text, intent.items[0].medicine)) {
+  if (!pending && intent.type === 'bill.add' && intent.items.length === 1 && bareName(text, intent.items[0].medicine)) {
     turn++;
     return pickable(medicineMenu(intent.items[0].medicine));
   }

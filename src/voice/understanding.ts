@@ -6,6 +6,8 @@ import { findMedicine, SURE } from '../domain/match';
 import type { Customer, Medicine, Screen, Supplier } from '../domain/types';
 import * as store from '../store/store';
 import { recall } from './memory';
+import { W } from '../domain/vocabulary';
+import { numbersSaid } from '../domain/line';
 
 export const SCREENS: Record<string, Screen> = { home: 'home', bill: 'bill', stock: 'stock', orders: 'orders', udhaar: 'udhaar', reports: 'insights', settings: 'more', help: 'help' };
 
@@ -64,6 +66,17 @@ export function withPronouns(text: string, ctx: { meds: Medicine[]; customers: C
     if (mentions(i, medicine) && !guess) return t;
   }
   return text;
+}
+
+/** Words that make a line more than a name: a quantity, a verb, a question. */
+const MORE_THAN_A_NAME = new Set([...W.unitStrip, ...W.unitTablet, ...W.unitPiece, ...['दे', 'दो', 'देना', 'दीजिए', 'de', 'do', 'dena', 'give', 'चाहिए', 'chahiye', 'बेच', 'sell', 'add', 'जोड़', 'डाल', 'daal', 'dal', 'निकाल', 'nikal', 'क्या', 'kya', 'कितना', 'kitna', 'कितनी', 'kitni', 'है', 'hai', 'नहीं', 'nahi', 'no', 'not', 'खत्म', 'khatam', 'order', 'ऑर्डर', 'मंगवा', 'mangwa', 'aayi', 'आई', 'aaya', 'आया', 'stock', 'स्टॉक'].map((w) => canon(w))]);
+/** Only a medicine's name, perhaps misheard or with its strength in words ("telma forty"): no quantity, verb or question. */
+export function bareName(text: string, m: Medicine): boolean {
+  if (onlyName(text, m)) return true;
+  const strength = (m.name.match(/\d+/g) ?? []).map(Number);
+  if (numbersSaid(text).some((n) => !strength.includes(n))) return false;
+  const words = canon(text).split(' ').filter(Boolean);
+  return words.length <= 4 && !words.some((w) => MORE_THAN_A_NAME.has(w));
 }
 
 /** The line says nothing but the medicine's name (and politeness). */

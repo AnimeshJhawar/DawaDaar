@@ -7,8 +7,9 @@ import * as fs from 'node:fs';
 import round1 from '../tests/corpus/redteam.json';
 import round2 from '../tests/corpus/redteam2.json';
 import round3 from '../tests/corpus/redteam3.json';
+import round4 from '../tests/corpus/redteam4.json';
 import { interpret } from '../src/domain/intents';
-import { ACTIONS, big, ctx, flat, matches, show, type Case } from '../tests/redteam-score';
+import { ACTIONS, big, ctx, flat, judgeEndToEnd, matches, show, type Case } from '../tests/redteam-score';
 import { kindGroup, sweep, type Outcome } from '../tests/name-sweep';
 
 const cell = (x: string) => x.replace(/\|/g, '\\|').replace(/\n/g, ' ');
@@ -34,7 +35,7 @@ async function fullPath(said: string) {
   const snap = () => { const s = store.getState(); return JSON.stringify([s.bills.length, s.ledger.length, s.orders.length, s.demand.length, s.batches.map((b) => b.qty)]); };
   const before = snap();
   const r = await conv.handleAsync(said);
-  return { text: r.text, saved: snap() !== before, asks: r.buttons.length > 0 };
+  return { text: r.text, saved: snap() !== before, asks: r.buttons.length > 0, reply: r };
 }
 
 const EDIT_LOG = `## Existing tests that were changed, and why
@@ -64,6 +65,12 @@ it('writes docs/test-cases.md', async () => {
   const r2 = score(round2 as Case[]);
   const r3 = score(round3 as Case[]);
   const names = sweep();
+  const r4: { c: Case; ok: boolean; unsafe: boolean; got: string }[] = [];
+  for (const c of round4 as Case[]) {
+    const i = interpret(c.said, ctx);
+    const f = await fullPath(c.said);
+    r4.push({ c, ok: judgeEndToEnd(c.expect, i, f.reply, f.saved), unsafe: c.expect === 'no_action' && f.saved, got: f.text.slice(0, 80) });
+  }
   const n = (o: Outcome) => names.filter((r) => r.outcome === o).length;
   const out: string[] = [];
   const pct = (rows: { pass: boolean }[]) => `${rows.filter((x) => x.pass).length}/${rows.length} (${Math.round((rows.filter((x) => x.pass).length / rows.length) * 100)}%)`;
@@ -74,9 +81,10 @@ it('writes docs/test-cases.md', async () => {
     `| Red team round 1 | messy counter lines, used to build the rules | ${r1.length} | ${pct(r1)} | ${r1.filter((x) => x.unsafe).length} |`,
     `| Red team round 2 | written later by a different author, held out | ${r2.length} | ${pct(r2)} | ${r2.filter((x) => x.unsafe).length} |`,
     `| Red team round 3 | written blind by a tester who never read the parser | ${r3.length} | ${pct(r3)} (rules only) | ${r3.filter((x) => x.unsafe).length} |`,
+    `| Red team round 4 | written blind for sales, best sellers, orders, a name alone, thanks and customer bills; then used for fixes, so no longer held out | ${r4.length} | ${r4.filter((x) => x.ok).length}/${r4.length} (end to end) | ${r4.filter((x) => x.unsafe).length} |`,
     `| Malformed names | every demo medicine with recognizer damage, in Hindi and English sale lines | ${names.length} | right ${n('right')}, asked ${n('asked')}, not understood ${n('none')} | wrong medicine ${n('WRONG')} |`,
     '', '"Unsafe" means a line that should change nothing was read as an action. "Rules only" is without the AI; the AI step (`npm run eval:ai`, live) handles most of the remaining unclear lines and never acts on them without a question.', '',
-    'Also in `npm test` (about 1,010 tests): the conversation, the voice session, the store, the AI answer checks, a 2,000-line safety fuzz, labels on every icon, and the wording glossary.', '');
+    'Also in `npm test` (about 1,090 tests): the conversation, the voice session, the store, the AI answer checks, a 2,000-line safety fuzz, labels on every icon, and the wording glossary.', '');
 
   out.push('## Red team round 3, case by case', '', 'Rules: the parser\'s reading. Gets: what the person at the counter is told, on a fresh demo shop, without the AI (a question back where the rules are unsure).', '',
     '| Case | Said | Expected | Rules | Gets |', '|---|---|---|---|---|');
@@ -91,6 +99,8 @@ it('writes docs/test-cases.md', async () => {
   for (const [k, v] of byKind) out.push(`| ${k} | ${v.right} | ${v.asked} | ${v.none} | ${v.WRONG} |`);
   out.push('', 'Not understood (the app asks what it is about instead):', '', ...names.filter((r) => r.outcome === 'none').map((r) => `- \`${r.line}\` (${r.med}, ${r.kind})`));
 
+  const miss4 = r4.filter((x) => !x.ok);
+  out.push('', '## Red team round 4: the misses', '', miss4.length ? '| Case | Said | Expected | Gets |' : 'None.', ...(miss4.length ? ['|---|---|---|---|'] : []), ...miss4.map((x) => `| ${x.c.id} | ${cell(x.c.said)} | ${cell(want(x.c))} | ${cell(x.got)} |`));
   for (const [title, rows] of [['round 1', r1], ['round 2', r2]] as const) {
     const miss = rows.filter((x) => !x.pass);
     out.push('', `## Red team ${title}: the misses`, '', miss.length ? '| Case | Said | Expected | Got |' : 'None.', ...(miss.length ? ['|---|---|---|---|'] : []), ...miss.map((x) => `| ${x.c.id} | ${cell(x.c.said)} | ${cell(want(x.c))} | ${cell(show(x.got).slice(0, 70))} |`));

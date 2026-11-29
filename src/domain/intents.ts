@@ -5,9 +5,9 @@ export { canon } from './vocabulary';
 export { numbersSaid } from './line';
 import type { Period } from './periods';
 import type { Medicine, SaleUnit, Screen } from './types';
-import { ASKED, BARE_WORDS, CAN_DO, GENERIC, GENERIC_SUPPLIER, HAVE, HONORIFIC_WORDS, LETTERS, LYING, MONTHS, N, NAME_JOIN, NEW_CUSTOMER, NEW_MEDICINE, NEW_SUPPLIER, NOT_A_NAME, NOT_SALE, OPTION_WORDS, RECORD_WORDS, TELL, UDHAAR, W, WHATSAPP } from './vocabulary';
+import { ASKED, BARE_WORDS, CAN_DO, GENERIC, GENERIC_SUPPLIER, GIVE, HAVE, HONORIFIC_WORDS, LETTERS, LYING, MONTHS, N, NAME_JOIN, NEGATION, NEW_CUSTOMER, NEW_MEDICINE, NEW_SUPPLIER, NOT_A_NAME, NOT_SALE, OPTION_WORDS, RECORD_WORDS, TELL, UDHAAR, W, WHATSAPP } from './vocabulary';
 import { defaultUnit, firstNumber, Line, one, unitOf, verbDo } from './line';
-import { askedIfArrived, bulkWipe, creditQuestion, recordsQuestion, stockAll } from './questions';
+import { askedIfArrived, bulkWipe, creditQuestion, customerIn, recordsQuestion, stockAll } from './questions';
 
 export type Pending =
   | { kind: 'yesno' }
@@ -389,6 +389,8 @@ function withMedicine(line: Line, match: MedMatch, supplierSaid = false): Intent
   if (out && line.has(W.askTag)) return each((m) => ({ type: 'ask.stock', medicine: m }));
   if (out) return each((m) => ({ type: 'stockout', medicine: m, sure }));
   // "is dolo available" asks; "dolo not available" is a customer who did not get it (a missed sale).
+  // "zincovit aayi kya": asking whether it came is a stock question, not a missed sale.
+  if (askedIfArrived(line)) return each((m) => ({ type: 'ask.stock', medicine: m }));
   if (line.has(W.stockQ) && !line.has(N(['not available', 'unavailable', 'nahi available', 'available nahi', 'available नहीं']))) return each((m) => ({ type: 'ask.stock', medicine: m }));
   if (line.has(W.missed) || line.tokens[0] === 'no') return each((m) => ({ type: 'demand', medicine: m, sure }));
   const q = quantities(line, match);
@@ -415,7 +417,18 @@ function dropCorrections(text: string): string {
 }
 
 export function interpret(text: string, ctx: ParseCtx): Intent {
-  const intent = interpretLine(text, ctx);
+  // "डोलो नहीं, कैलपोल दे दो", "dolo mat dena, crocin de do": only the part being asked for acts.
+  const parts = text.split(/,|।| but | लेकिन | instead /).map((p) => p.trim()).filter(Boolean);
+  if (!ctx.pending && parts.length >= 2 && parts.slice(0, -1).every((p) => new Line(p).has(NEGATION)) && new Line(parts[parts.length - 1]).has(GIVE)) {
+    return interpret(parts[parts.length - 1], ctx);
+  }
+  let intent = interpretLine(text, ctx);
+  // "रमेश वर्मा का बिल, तीन पत्ते ग्लाइकोमेट": a customer on the list named anywhere in a bill line is the bill's customer.
+  if (!ctx.pending && intent.type === 'bill.add' && !intent.customerName) {
+    const line = new Line(text);
+    const who = line.has(W.bill) ? customerIn(line, ctx.customers) : null;
+    if (who) intent = { ...intent, customerName: who };
+  }
   // "loser hai tu", "okay set kar do AC ko": a sale with no quantity and no medicine words around it is only a guess.
   if (!ctx.pending && intent.type === 'bill.add' && intent.items.some((i) => i.sure)) {
     const line = new Line(text);
