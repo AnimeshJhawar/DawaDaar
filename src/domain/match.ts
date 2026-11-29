@@ -91,6 +91,9 @@ export const asLatin = (w: string) => latin(w);
 /** Reads a single spoken number ("10", "ten", "टेन", "दस"). Supplied by numbers.ts. */
 let numberOf: (t: string) => number | null = (t) => (/^\d+$/.test(t) ? Number(t) : null);
 export function useNumberReader(fn: (t: string) => number | null) { numberOf = fn; }
+/** Reads a spoken number over several tokens ("पांच सौ" is 500). Supplied by numbers.ts. */
+let numbersAt: (tokens: string[], i: number) => { value: number; len: number } | null = () => null;
+export function useNumbersReader(fn: typeof numbersAt) { numbersAt = fn; }
 const UNIT_WORDS = new Set(['पत्ते', 'पत्ता', 'पत्ती', 'patte', 'patta', 'strip', 'strips', 'गोली', 'गोलियां', 'goli', 'tablet', 'tablets', 'बोतल', 'bottle', 'bottles', 'piece', 'pieces', 'ट्यूब', 'tube', 'tubes'].map(normalize));
 const spokenNumber = (t: string | undefined) => (t === undefined ? null : numberOf(t) ?? numberOf(toLatin(t)));
 
@@ -99,7 +102,14 @@ function variantHere(v: string, tokens: string[], k: number): boolean {
   const nv = normalize(v);
   const t = tokens[k];
   if (!t || SKIP.has(t) && !/^\d+$/.test(nv)) return false;
-  if (/^\d+$/.test(nv)) return spokenNumber(t) === Number(nv);
+  if (/^\d+$/.test(nv)) {
+    // "पांच सौ" is the strength 500; but a number followed by a unit is the quantity ("glycomet एक पत्ता" is not GP 1).
+    for (let n = 1; n <= 3; n++) {
+      const value = n === 1 ? spokenNumber(t) : numbersAt(tokens.slice(k, k + n), 0)?.len === n ? numbersAt(tokens.slice(k, k + n), 0)!.value : null;
+      if (value === Number(nv)) return !UNIT_WORDS.has(tokens[k + n] ?? '');
+    }
+    return false;
+  }
   if (t === nv || (/[a-z]/.test(nv) && toLatin(t) === nv)) return true;
   const pair = tokens[k + 1] ? t + tokens[k + 1] : null;
   if (pair && (pair === nv.replace(/ /g, '') || toLatin(pair) === nv.replace(/ /g, ''))) return true;
@@ -107,7 +117,7 @@ function variantHere(v: string, tokens: string[], k: number): boolean {
 }
 
 // Brand suffixes for a different product ("Pan D", "Montair FX", "Crocin Cold"), unless the shop's medicine has that suffix.
-const SUFFIXES = new Set(['z', 'ज़ेड', 'जेड', 'd', 'डी', 'dsr', 'डीएसआर', 'sr', 'एसआर', 'xr', 'एक्सआर', 'cr', 'सीआर', 'plus', 'प्लस', 'fx', 'एफएक्स', 'mr', 'एमआर', 'ds', 'डीएस', 'cv', 'सीवी', 'cold', 'कोल्ड', 'syrup', 'सिरप', 'forte', 'फोर्ट', 'kid', 'kids', 'किड'].map(normalize));
+const SUFFIXES = new Set(['action', 'एक्शन', 'z', 'ज़ेड', 'जेड', 'd', 'डी', 'dsr', 'डीएसआर', 'sr', 'एसआर', 'xr', 'एक्सआर', 'cr', 'सीआर', 'plus', 'प्लस', 'fx', 'एफएक्स', 'mr', 'एमआर', 'ds', 'डीएस', 'cv', 'सीवी', 'cold', 'कोल्ड', 'syrup', 'सिरप', 'forte', 'फोर्ट', 'kid', 'kids', 'किड'].map(normalize));
 
 /** "टेल्मा 80" when the shop has Telma 40, or "पैन डी" when it has Pan 40: a different product was said. */
 function otherStrength(m: Medicine, tokens: string[], at: number[]): boolean {
@@ -130,13 +140,15 @@ function otherStrength(m: Medicine, tokens: string[], at: number[]): boolean {
 /** "डालो" opening a line is Dolo misheard: Hindi puts the verb "put" at the end ("खाते में डालो"), not first. */
 const START_OK = new Set(['डालो', 'dalo', 'daalo'].map((w) => normalize(w)));
 
+const PERSON_AFTER = new Set(['aunty', 'auntie', 'aunti', 'uncle', 'आंटी', 'अंकल', 'भाभी', 'bhabhi', 'ji', 'जी', 'didi', 'दीदी', 'bhaiya', 'भैया', 'sir', 'सर', 'madam', 'मैडम', 'sahab', 'साहब'].map((w) => normalize(w)));
+
 /** Finds which medicine (or medicines) a line of speech names, matching only against the shop's list. */
 export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
   const scored = meds.map((m) => {
     let best = 0;
     let at: number[] = [];
     for (let i = 0; i < tokens.length; i++) {
-      for (const span of [1, 2]) {
+      for (const span of [1, 2, 3]) {
         if (i + span > tokens.length) continue;
         const joined = tokens.slice(i, i + span).join('');
         if (/^\d+$/.test(joined)) continue;
@@ -148,10 +160,14 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
           let s = span === 2 && lj.length >= 4 && nb.startsWith(lj) && nb.length - lj.length <= 2 ? Math.max(0.8, wordScore(joined, b)) : wordScore(joined, b);
           // Two consonants say little ("rahul" and "oral" are both r-l): such a word must be close to count.
           if (s < 0.85 && skeleton(lj).length <= 2) s = 0;
+          // Three spoken pieces ("zinc o vit") count only when they join into the name almost exactly.
+          if (span === 3 && s < 0.9) s = 0;
           if (s > best) { best = s; at = Array.from({ length: span }, (_, k) => i + k); }
         }
       }
     }
+    // "Thelma aunty", "Sharma ji": a word followed by a form of address is a person, not this medicine.
+    if (at.length && PERSON_AFTER.has(tokens[Math.max(...at) + 1] ?? '')) best = 0;
     let other: string | null = null;
     const raw = best;
     if (otherStrength(m, tokens, at)) { if (best >= ACCEPT) other = tokens.slice(Math.min(...at), Math.max(...at) + 2).join(' '); best = 0; }
