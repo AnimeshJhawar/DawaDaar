@@ -57,7 +57,8 @@ function harness(script: ListenResult[], canListen = true) {
     onTurn: (who, text) => turns.push(`${who}:${text}`),
     onInterim: () => {},
     onNotice: (n) => notices.push(n),
-    cancel: () => conv.cancelPending(),
+    // As in the app (voiceSession.ts): closing ends the conversation, memory included.
+    cancel: () => conv.endConversation(),
     wait: async () => {},
   };
   const session = sess.createSession(deps);
@@ -274,5 +275,16 @@ describe('letting go of Space without saying anything', () => {
     expect(h.log.some((l) => l.startsWith('speak:कुछ सुनाई नहीं दिया'))).toBe(false);
     expect(h.listens()).toBe(1);
     expect(['done', 'closed']).toContain(h.session.status());
+  });
+});
+
+describe('the conversation ends when the panel closes by itself (final review, item 3)', () => {
+  it('a finished turn that auto-closes also ends the conversation (memory and questions)', async () => {
+    const h = harness([heard('डोलो कितना बचा है'), silence]);
+    h.session.open();
+    await settle();
+    expect(h.session.status()).toBe('closed');
+    // The memory of Dolo is gone, so "इसको" points at nothing now.
+    expect(conv.handle('इसको order book में डाल दो').text).toMatch(/किस दवा|किस बारे/);
   });
 });

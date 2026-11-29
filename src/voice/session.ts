@@ -72,7 +72,8 @@ export function createSession(d: SessionDeps) {
     set('done');
     if (r.share) return; // keep the panel up so the WhatsApp link can be tapped
     await d.wait(CLOSE_AFTER_MS);
-    if (alive(g) && status === 'done') set('closed');
+    // Closing on its own ends the conversation too (its memory and any half-asked question), as the X does.
+    if (alive(g) && status === 'done') { d.cancel(); set('closed'); }
   }
 
   async function respond(g: number, r: Reply) {

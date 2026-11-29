@@ -215,3 +215,66 @@ describe('the brain in route mode', () => {
     expect(msgs.map((x) => x.content).join('').length - req.actions.join('').length).toBeLessThan(1600);
   });
 });
+
+// ---------- final review fixes ----------
+describe('final review: a pending "which medicine?" only takes a name', () => {
+  it('a stock question after "which medicine ran out?" is answered as a stock question, nothing is written', async () => {
+    await say('stock खत्म हो गया');
+    const before = snapshot();
+    const r = await say('डोलो कितना बचा है');
+    expect(r.text).toMatch(/डोलो/);
+    expect(conv.getPending()).toBeNull();
+    expect(snapshot()).toBe(before);
+  });
+  it('a guessed name as the answer is asked ("X?") before anything is written', async () => {
+    await say('मिस नोट करो');
+    const before = snapshot();
+    const r = await say('सेटजी');
+    expect(r.buttons.map((b) => b.intent.type)).toEqual(['yes', 'no']);
+    expect(snapshot()).toBe(before);
+  });
+  it('a tap drops the pending "which medicine?"', async () => {
+    await say('मिस नोट करो');
+    conv.tapPress({ type: 'nav', screen: 'stock' });
+    const before = snapshot();
+    await say('डोलो कितना बचा है');
+    expect(snapshot()).toBe(before);
+  });
+  it('a quantity said with the name is kept', async () => {
+    await say('इसे order book में डाल दो');
+    await say('दस पत्ते डोलो');
+    expect(conv.getPending()).toBeNull();
+    expect(store.getState().orders.some((o) => o.medicineId === 'dolo650' && o.qty === 10)).toBe(true);
+  });
+});
+
+describe('final review: memory holds only what ran', () => {
+  it('a medicine the owner said "no" to is not remembered', async () => {
+    await say('सेटजी मिस नोट करो');
+    conv.press({ type: 'no' });
+    const r = await say('इसका स्टॉक कितना है');
+    expect(r.text).not.toMatch(/सेटज़ीन|सेटजीन|Cetzine/);
+  });
+  it('a stock answer is remembered', async () => {
+    await say('डोलो कितना बचा है');
+    const r = await say('इसको order book में डाल दो');
+    expect(r.text).toMatch(/डोलो/);
+  });
+});
+
+describe('final review: names from the AI', () => {
+  it('a weak match is said back as not on the list, with the close name as a button', async () => {
+    const before = snapshot();
+    const { ask } = routeOf({ kind: 'action', action: 'ask.stock', details: { medicine: 'Zincovid' }, sure: true });
+    const r = await conv.handleAsync('जो कल बोला था वो कर दो', ask);
+    expect(r.text).toMatch(/Zincovid.*लिस्ट में नहीं/);
+    expect(snapshot()).toBe(before);
+  });
+  it('a pronoun as the medicine with nothing remembered asks which medicine, and the next name answers', async () => {
+    const { ask } = routeOf({ kind: 'action', action: 'order.add', details: { medicine: 'इसे' }, sure: true });
+    const r = await conv.handleAsync('जो कल बोला था वो कर दो', ask);
+    expect(r.text).toMatch(/किस दवा/);
+    await say('डोलो');
+    expect(conv.getPending()?.kind).toBe('qty');
+  });
+});

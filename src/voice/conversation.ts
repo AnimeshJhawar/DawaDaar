@@ -125,7 +125,8 @@ function askQty(m: Medicine, then: (qty: number, unit: SaleUnit) => Reply): Repl
 /** A weak match is never acted on silently: ask "<name>?" first. */
 function ifSure(m: Medicine, sure: boolean, then: () => Reply): Reply {
   if (sure) return then();
-  return confirm(() => L(`${name(m)}?`, `${name(m)}?`), then, () => reply('ठीक है, दोबारा बोलिए।', 'OK, please say it again.', { again: true }));
+  // On "yes" the guess is settled, so it is remembered.
+  return confirm(() => L(`${name(m)}?`, `${name(m)}?`), () => { remember({ type: 'ask.stock', medicine: m }, store.getState().customers); return then(); }, () => reply('ठीक है, दोबारा बोलिए।', 'OK, please say it again.', { again: true }));
 }
 
 /** A spoken example built from a medicine this shop actually has. */
@@ -207,8 +208,16 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   if (wanted) {
     const id = wanted;
     wanted = null;
-    const m = medicineOf(intent);
-    if (m) { pending = null; queue = []; return pickable(actOn(id, m)); }
+    // Only a name (with or without a quantity) answers it; any other command runs as itself (final review, item 1).
+    const only = intent.type === 'bill.add' && intent.items.length === 1 && !intent.unknown?.length ? intent.items[0] : null;
+    if (only) {
+      pending = null;
+      queue = [];
+      const m = only.medicine;
+      const run = () => actOnItem(id, only, numbersSaid(text).length > 0);
+      // A guessed name ("सेटजी") is asked first, as the rules always do.
+      return pickable(only.sure ? run() : confirm(() => L(`${name(m)}?`, `${name(m)}?`), run, () => reply('ठीक है, दोबारा बोलिए।', 'OK, please say it again.', { again: true })));
+    }
   }
   // A close variant of something the app does ("Order book में add करो", "तुम और क्या क्या can do"): from the
   // action list's example phrases, with the medicine just discussed filled in.
@@ -264,7 +273,8 @@ const SCREENS: Record<string, Screen> = { home: 'home', bill: 'bill', stock: 'st
 /** A name the AI heard, checked against the shop's own list. */
 function resolveMedicine(said: string): { medicine: Medicine } | { candidates: Medicine[] } | { guesses: Medicine[] } {
   const r = findMedicine(canon(said).split(' '), store.getState().meds);
-  if (r.status === 'one') return { medicine: r.medicine };
+  // A weak match ("Zincold" for Zincovit) is not the shop's medicine: it is offered as a close name (final review, item 4).
+  if (r.status === 'one') return r.score >= SURE ? { medicine: r.medicine } : { guesses: [r.medicine] };
   if (r.status === 'ambiguous') return { candidates: r.candidates };
   return { guesses: r.status === 'none' ? r.guesses.slice(0, 3) : [] };
 }
@@ -280,7 +290,9 @@ function fromAI(u: Extract<Routed, { kind: 'action' }>, text: string): Reply | n
   if (a.id === 'nav') { const screen = SCREENS[String(d.screen ?? '')]; return screen ? route({ type: 'nav', screen }) : null; }
   if (a.needs.includes('medicine')) {
     let m = recall().medicine;
-    if (typeof d.medicine === 'string') {
+    // "इसे" or "memory" as the name means what was just discussed, or nothing yet.
+    const pointer = typeof d.medicine === 'string' && (d.medicine.trim().toLowerCase() === 'memory' || PRONOUNS.some(([w]) => w === canon(d.medicine as string)));
+    if (typeof d.medicine === 'string' && !pointer) {
       const r = resolveMedicine(d.medicine);
       if ('candidates' in r) return reply(`${r.candidates.map(name).join(' या ')}?`, `${r.candidates.map(name).join(' or ')}?`, { buttons: [...r.candidates.map((c) => ({ label: name(c), intent: intentFor(a.id, c, num('qty'))! })), cancelButton()] });
       if ('guesses' in r) {
@@ -380,6 +392,12 @@ function intentFor(id: string, m: Medicine, qty: number | null): Intent | null {
   }
 }
 const actOn = (id: string, m: Medicine): Reply => route(intentFor(id, m, null) ?? { type: 'ask.stock', medicine: m });
+/** The answer to "which medicine?": the name said, and its quantity if one was said. */
+function actOnItem(id: string, item: BillItem, qtySaid: boolean): Reply {
+  if (id === 'bill.add') return route({ type: 'bill.add', items: [{ ...item, qty: qtySaid ? item.qty : 1, sure: true }] });
+  if (id === 'order.add') return route({ type: 'order.add', medicine: item.medicine, qty: qtySaid && item.unit !== 'tablet' ? item.qty : null });
+  return actOn(id, item.medicine);
+}
 
 /** A line that is one of an action's example phrases: run it, ask "shall I?" with the remembered medicine, or ask which. */
 function byExample(id: string): Reply | null {
@@ -423,6 +441,7 @@ const REFUSED: Record<Extract<Intent, { type: 'refuse' }>['what'], Screen> = { s
 
 export function press(intent: Intent): Reply {
   turn++;
+  wanted = null;
   let r: Reply;
   if (pending) {
     if (intent.type === 'unclear') return repeat();
@@ -460,12 +479,22 @@ const ANSWERS = new Set<Intent['type']>(['yes', 'no', 'chose', 'qty', 'reply', '
 /** A tap does what it shows: if it is not an answer to the pending question, the question is dropped and the tap runs. */
 export function tapPress(intent: Intent): Reply {
   if (pending && !ANSWERS.has(intent.type)) cancelPending();
+  wanted = null;
   return press(intent);
 }
 
 // ---------- routing ----------
+/** Runs an intent. It is remembered only if it ran: no question left open about which medicine or customer it is
+ * (a quantity or payment question is fine: what it is about is settled). Spec, settled point 7; final review, item 2. */
 function route(i: Intent): Reply {
-  if (i.type !== 'unclear') { fails = 0; remember(i, store.getState().customers); }
+  const r = routeOnce(i);
+  if (i.type !== 'unclear' && (!pending || SETTLED.has(pending.parse.kind))) remember(i, store.getState().customers);
+  return r;
+}
+const SETTLED = new Set<Pending['kind']>(['qty', 'kind', 'payment']);
+
+function routeOnce(i: Intent): Reply {
+  if (i.type !== 'unclear') fails = 0;
   switch (i.type) {
     case 'bill.add': {
       // A new bill (the last one saved or cancelled) starts with no customer unless this line names one.
