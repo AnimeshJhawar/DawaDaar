@@ -58,7 +58,7 @@ function rng(seed: number) {
 const month = (d: Date, plus: number) => { const x = new Date(d.getFullYear(), d.getMonth() + plus, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
 
 export function emptyState(): AppState {
-  return { version: 1, lang: 'hi', shopName: 'Balaji Medical Store', meds: [], batches: [], bills: [], demand: [], stockouts: [], orders: [], suppliers: [], customers: [], ledger: [], requests: [], activity: [], openBill: [] };
+  return { version: 1, lang: 'en', shopName: 'Balaji Medical Store', meds: [], batches: [], bills: [], demand: [], stockouts: [], orders: [], suppliers: [], customers: [], ledger: [], requests: [], activity: [], openBill: [] };
 }
 
 // Demo phone numbers (not real people): every card on screen has something in it (founder, 29 Nov).

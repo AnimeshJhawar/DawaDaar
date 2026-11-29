@@ -45,3 +45,11 @@ describe('the demo shop', () => {
     expect(s.ledger.filter((e) => e.billId).every((e) => credit.has(e.billId!))).toBe(true);
   });
 });
+
+describe('first visit (founder, 29 Nov: the landing page is English first, Hindi one tap away)', () => {
+  it('a new shop starts in English', async () => {
+    const { demoState, emptyState } = await import('../src/data/seed');
+    expect(demoState(new Date()).lang).toBe('en');
+    expect(emptyState().lang).toBe('en');
+  });
+});
