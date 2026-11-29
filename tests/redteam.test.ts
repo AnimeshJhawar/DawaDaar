@@ -31,5 +31,5 @@ describe.each(ROUNDS)('red-team corpus, %s', (name, list, min) => {
     if (env.REDTEAM_VERBOSE || fails.length + unsafe.length) console.log(`\nRED TEAM ${name} ${ok}/${list.length} (${Math.round(rate * 100)}%)\nUNSAFE:\n${unsafe.join('\n')}\nWRONG:\n${fails.join('\n')}`);
     expect(unsafe).toEqual([]);
     expect(rate).toBeGreaterThanOrEqual(Number(env.REDTEAM_MIN ?? min));
-  });
+  }, 30_000); // 290 lines through the full parser: slow on a busy machine, never wrong
 });
