@@ -281,6 +281,14 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
 
 const SCREENS: Record<string, Screen> = { home: 'home', bill: 'bill', stock: 'stock', orders: 'orders', udhaar: 'udhaar', reports: 'insights', settings: 'more', help: 'help' };
 
+/** Whether a name the AI returned was said in the line (the recognizer's spelling allowed). */
+function saidInLine(nameSaid: string, text: string): boolean {
+  const line = canon(text).split(' ');
+  const r = findMedicine(canon(nameSaid).split(' '), store.getState().meds);
+  if (r.status === 'one' && findMedicine(line, [r.medicine]).status !== 'none') return true;
+  return canon(nameSaid).split(' ').some((w) => w.length > 2 && !/^\d+$/.test(w) && line.includes(w));
+}
+
 /** A name the AI heard, checked against the shop's own list. */
 function resolveMedicine(said: string): { medicine: Medicine } | { candidates: Medicine[] } | { guesses: Medicine[] } {
   const r = findMedicine(canon(said).split(' '), store.getState().meds);
@@ -303,11 +311,14 @@ function fromAI(u: Extract<Routed, { kind: 'action' }>, text: string): Reply | n
     let m = recall().medicine;
     // "इसे" or "memory" as the name means what was just discussed, or nothing yet.
     const pointer = typeof d.medicine === 'string' && (d.medicine.trim().toLowerCase() === 'memory' || PRONOUNS.some(([w]) => w === canon(d.medicine as string)));
-    if (typeof d.medicine === 'string' && !pointer) {
-      const r = resolveMedicine(d.medicine);
+    // A name counts only if it was said in the line: the AI can never choose a medicine (for a symptom, say) that the
+    // person did not name. Unsaid, it is treated as no name at all, so the app asks which medicine.
+    const given = typeof d.medicine === 'string' && !pointer && saidInLine(d.medicine, text) ? d.medicine : null;
+    if (given) {
+      const r = resolveMedicine(given);
       if ('candidates' in r) return reply(`${r.candidates.map(name).join(' या ')}?`, `${r.candidates.map(name).join(' or ')}?`, { buttons: [...r.candidates.map((c) => ({ label: name(c), intent: intentFor(a.id, c, num('qty'))! })), cancelButton()] });
       if ('guesses' in r) {
-        const head = L(`"${d.medicine}" दुकान की लिस्ट में नहीं है।`, `"${d.medicine}" is not on the shop's list.`);
+        const head = L(`"${given}" दुकान की लिस्ट में नहीं है।`, `"${given}" is not on the shop's list.`);
         if (!r.guesses.length) return reply(`${head} ${L('दवा का नाम फिर से बोलिए।', 'Say the medicine again.')}`, '', { again: true, text: `${head} ${L('दवा का नाम फिर से बोलिए।', 'Say the medicine again.')}` });
         return reply(`${head} इनमें से कोई?`, `${head} One of these?`, { buttons: [...r.guesses.map((g) => ({ label: name(g), intent: intentFor(a.id, g, num('qty'))! })), cancelButton()] });
       }
