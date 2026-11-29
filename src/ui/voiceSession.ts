@@ -4,7 +4,8 @@ import { cancelPending, getPending, handleAsync } from '../voice/conversation';
 import { understand } from '../voice/brain';
 import { catalogueFor } from './catalogue';
 import { createSession } from '../voice/session';
-import { beep, canListen, listenOnce, onVoiceStuck, speakAsync, stopSpeaking } from '../voice/speech';
+import { beep, canListen, listenOnce, onVoiceStuck, speakAsync } from '../voice/speech';
+import { canRecord, cloudListen, cloudSpeak, loadEngines, shopTerms, stopCloudSpeaking, voiceEngines } from '../voice/cloud';
 import { addTurn, connectAssistant, resetTurns, say, setInterim, setNotice, setStatus, showReply } from './ui';
 
 let greeted = false;
@@ -24,11 +25,19 @@ function greeting(): string {
   return `${L('नमस्ते!', 'Hello!')} ${nudge} ${L('बोलिए, क्या करना है?', 'What would you like to do?')}`.replace(/\s+/g, ' ');
 }
 
+// Sarvam through brain when it is on (listens to Hindi-English mix, speaks without Chrome's voice); else the browser.
+void loadEngines();
+const useCloudEars = () => voiceEngines().stt !== null && canRecord();
+
 export const assistant = createSession({
-  speak: (text) => speakAsync(text, lang()),
-  stopSpeaking,
-  listen: (onInterim) => { beep(); return listenOnce(lang(), onInterim); },
-  canListen,
+  speak: (text) => (voiceEngines().tts ? cloudSpeak(text, lang()) : speakAsync(text, lang())),
+  stopSpeaking: stopCloudSpeaking,
+  listen: (onInterim) => {
+    beep();
+    const s = getState();
+    return useCloudEars() ? cloudListen(lang(), onInterim, shopTerms(s.meds, s.customers)) : listenOnce(lang(), onInterim);
+  },
+  canListen: () => canListen() || useCloudEars(),
   run: async (text) => { const r = await handleAsync(text, understand, catalogueFor); if (!r.stale) showReply(r); return r; },
   expectsMore: (r) => getPending() !== null || r.buttons.length > 0 || r.again === true,
   greeting,

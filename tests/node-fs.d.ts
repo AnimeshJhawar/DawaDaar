@@ -3,3 +3,8 @@ declare module 'node:fs' {
   export function readFileSync(path: string, encoding: 'utf8'): string;
   export function existsSync(path: string): boolean;
 }
+// Node's Buffer, as the brain tests use it.
+declare const Buffer: {
+  from(data: string | ArrayLike<number> | ArrayBuffer, encoding?: string): Uint8Array & { equals(o: Uint8Array): boolean; toString(encoding?: string): string };
+  alloc(size: number): Uint8Array;
+};

@@ -105,7 +105,7 @@ function voiceFor(lang: Lang): SpeechSynthesisVoice | null {
 /** The voice name used for a language (for tests and the settings screen). */
 export const voiceName = (lang: Lang) => voiceFor(lang)?.name ?? null;
 /** Quotation marks are read aloud badly (650" is "650 inches"): never spoken. */
-const forSpeech = (text: string, lang: Lang) => text.replace(/["“”‘’]/g, '').replace(/₹/g, lang === 'hi' ? 'रुपये ' : 'rupees ');
+export const forSpeech = (text: string, lang: Lang) => text.replace(/["“”‘’]/g, '').replace(/₹/g, lang === 'hi' ? 'रुपये ' : 'rupees ');
 
 export const hasVoice = (lang: Lang) => voiceFor(lang) !== null;
 

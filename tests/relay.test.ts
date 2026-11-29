@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createHandler } from '../brain/server.mjs';
+import { createHandler, type Bytes } from '../brain/server.mjs';
 
 const body = (o: unknown) => JSON.stringify(o);
 const good = { text: 'वो डोलो वाली दो', lang: 'hi', medicines: ['Dolo 650 | डोलो 650'], customers: [] };
@@ -245,7 +245,7 @@ describe('OpenRouter free models as the backup, several in order (29 Nov)', () =
 
 describe('speech to text: Sarvam first, Groq Whisper when it fails (29 Nov)', () => {
   const audio = Buffer.from('fake-webm-audio');
-  const hear = (h: ReturnType<typeof createHandler>, query = 'lang=hi&terms=Dolo%20650,Crocin', raw: Buffer = audio, ip = '1.1.1.1') =>
+  const hear = (h: ReturnType<typeof createHandler>, query = 'lang=hi&terms=Dolo%20650,Crocin', raw: Uint8Array = audio, ip = '1.1.1.1') =>
     h({ method: 'POST', path: '/api/transcribe', ip, body: '', raw, query, type: 'audio/webm' });
   type Call = { url: string; init: RequestInit };
   const replying = (answers: ((url: string) => Response | undefined)) => {
@@ -324,7 +324,7 @@ describe('text to speech: Sarvam Bulbul (29 Nov: Chrome\'s own voice was stuck o
     const r = await speakReq(createHandler({ fetchImpl: m.fetchImpl, env: { SARVAM_API_KEY: 'sv' } }));
     expect(r.status).toBe(200);
     expect(r.headers['content-type']).toBe('audio/mpeg');
-    expect(Buffer.from(r.body as Buffer).equals(mp3)).toBe(true);
+    expect((r.body as unknown as Bytes).equals(mp3)).toBe(true);
     expect(m.calls[0].url).toBe('https://api.sarvam.ai/text-to-speech');
     const sent = JSON.parse(String(m.calls[0].init.body));
     expect(sent).toMatchObject({ model: 'bulbul:v3', target_language_code: 'hi-IN', output_audio_codec: 'mp3' });
