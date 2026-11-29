@@ -4,7 +4,7 @@ import type { Card } from '../voice/conversation';
 import type { Lang } from '../domain/types';
 import { money } from './format';
 
-const PAY: Record<string, [string, string]> = { cash: ['नकद', 'Cash'], upi: ['UPI', 'UPI'], udhaar: ['उधार', 'Udhaar'] };
+const PAY: Record<string, [string, string]> = { cash: ['नकद', 'Cash'], upi: ['UPI', 'UPI'], udhaar: ['उधार', 'Credit'] };
 const STATUS: Record<'ok' | 'low' | 'out', [string, string, string]> = {
   ok: ['ठीक', 'In stock', 'bg-green/10 text-green'],
   low: ['कम', 'Low', 'bg-amber/10 text-amber'],

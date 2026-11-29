@@ -18,11 +18,11 @@ describe('theme', () => {
     saveThemePref('dark');
     expect(loadThemePref()).toBe('dark');
   });
-  it('falls back to the phone setting when storage is blocked or holds junk', () => {
+  it('falls back to light (founder, 29 Nov: light is the default) when storage is empty, blocked or holds junk', () => {
     fakeStorage({ getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } });
-    expect(loadThemePref()).toBe('system');
+    expect(loadThemePref()).toBe('light');
     expect(() => saveThemePref('light')).not.toThrow();
     fakeStorage({ getItem: () => 'purple' });
-    expect(loadThemePref()).toBe('system');
+    expect(loadThemePref()).toBe('light');
   });
 });

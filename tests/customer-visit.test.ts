@@ -64,7 +64,7 @@ describe('"what can you do"', () => {
     store.setLang('en');
     const r = await say('what can you do');
     expect(r.text).toMatch(/bill/i);
-    expect(r.text).toMatch(/udhaar/i);
+    expect(r.text).toMatch(/credit/i); // English says Credit for उधार (founder, 29 Nov)
   });
 });
 

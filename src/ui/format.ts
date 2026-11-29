@@ -9,7 +9,7 @@ export function undoReasonReply(reasonKey: string | undefined, lang: Lang): Repl
   const text = reasonKey === 'undoStockUsed'
     ? (lang === 'hi' ? 'इस माल में से बिक चुका है, इसलिए वापस नहीं हो सकता।' : 'Some of this stock is already sold, so it cannot be undone.')
     : reasonKey === 'undoInUse'
-      ? (lang === 'hi' ? 'इस पर बिल, स्टॉक या उधार दर्ज है, इसलिए हटा नहीं सकते।' : 'Bills, stock or udhaar entries use this, so it cannot be removed.')
+      ? (lang === 'hi' ? 'इस पर बिल, स्टॉक या उधार दर्ज है, इसलिए हटा नहीं सकते।' : 'Bills, stock or credit entries use this, so it cannot be removed.')
       : (lang === 'hi' ? 'यह वापस नहीं हो सकता।' : 'This cannot be undone.');
   return { text, buttons: [] };
 }

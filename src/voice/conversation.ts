@@ -254,7 +254,7 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   if (turn !== mine) return { text: '', buttons: [], stale: true };
   if (u.kind === 'not_shop') {
     fails = 0;
-    return reply('यह दुकान का काम नहीं लगता। दवा, बिल, स्टॉक, ऑर्डर या उधार के बारे में बोलिए।', "That doesn't sound like shop work. Ask me about medicines, bills, stock, orders or udhaar.", { again: true });
+    return reply('यह दुकान का काम नहीं लगता। दवा, बिल, स्टॉक, ऑर्डर या उधार के बारे में बोलिए।', "That doesn't sound like shop work. Ask me about medicines, bills, stock, orders or credit.", { again: true });
   }
   if (u.kind === 'command') {
     const cmd = u.text.replace(/["“”]/g, '');
@@ -430,11 +430,11 @@ const READ_ONLY = new Set<Intent['type']>(['nav', 'ask.stock', 'ask.stockAll', '
 
 /** What each screen is, said when voice opens it ("यह स्टॉक है..."), so the screen answers and the voice guides. */
 const GUIDE: Record<Screen, [string, string]> = {
-  home: ['यह होम है। यहाँ से बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालिए।', 'This is Home. From here, run bills, stock, orders and udhaar by voice.'],
+  home: ['यह होम है। यहाँ से बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालिए।', 'This is Home. From here, run bills, stock, orders and credit by voice.'],
   bill: ['यह बिल है। दवा का नाम और कितना बोलिए, बिल बनता जाएगा।', 'This is the Bill. Say a medicine and how much, and it adds up.'],
   stock: ['यह स्टॉक है। हर दवा कितनी है, कौन सी कम है, खत्म है या जल्दी एक्सपायर होगी, सब यहीं है।', 'This is Stock. How much of each medicine, and what is low, out or expiring, is all here.'],
   orders: ['यह ऑर्डर है। सप्लायर को भेजने वाली लिस्ट यहाँ बनती है।', 'This is Orders. The list for your suppliers is made here.'],
-  udhaar: ['यह उधार है। किसका कितना बाकी है, यहाँ दिखता है।', 'This is Udhaar. Who owes how much is shown here.'],
+  udhaar: ['यह उधार है। किसका कितना बाकी है, यहाँ दिखता है।', 'This is Credit. Who owes how much is shown here.'],
   insights: ['यह रिपोर्ट है। सेल, छूटी बिक्री और सबसे ज़्यादा माँगी गई दवाएं यहाँ हैं।', 'This is Reports. Sales, missed sales and the most asked-for medicines are here.'],
   more: ['यह सेटिंग है। भाषा, थीम और दुकान की जानकारी यहाँ है।', 'This is Settings. Language, theme and shop details are here.'],
   customer: ['यह ग्राहक की तरफ़ का पेज है।', 'This is the customer view.'],
@@ -576,18 +576,18 @@ function routeOnce(i: Intent): Reply {
       const s = store.getState();
       const due = todayNumbers(s).udhaarDue;
       const owed = s.customers.map((c) => ({ c, bal: balance(c.id, s.ledger) })).filter((x) => x.bal > 0).sort((a, b) => b.bal - a.bal);
-      if (!owed.length) return reply('यह उधार है। अभी किसी का उधार बाकी नहीं है।', 'This is Udhaar. Nobody owes anything right now.', { nav: 'udhaar' });
+      if (!owed.length) return reply('यह उधार है। अभी किसी का उधार बाकी नहीं है।', 'This is Credit. Nobody owes anything right now.', { nav: 'udhaar' });
       const n = owed.length;
-      const card: Card = { kind: 'list', title: L('उधार बाकी', 'Udhaar due'), rows: owed.map((x) => ({ name: x.c.name, detail: money(x.bal) })) };
+      const card: Card = { kind: 'list', title: L('उधार बाकी', 'Credit due'), rows: owed.map((x) => ({ name: x.c.name, detail: money(x.bal) })) };
       return reply(`यह उधार है। कुल ${money(due)} बाकी है, ${n} ${n === 1 ? 'ग्राहक' : 'ग्राहकों'} का। सबसे ज़्यादा ${owed[0].c.name} का, ${money(owed[0].bal)}।`,
-        `This is Udhaar. ${money(due)} is due from ${n} ${n === 1 ? 'customer' : 'customers'}. The most is ${owed[0].c.name}, ${money(owed[0].bal)}.`, { nav: 'udhaar', card });
+        `This is Credit. ${money(due)} is due from ${n} ${n === 1 ? 'customer' : 'customers'}. The most is ${owed[0].c.name}, ${money(owed[0].bal)}.`, { nav: 'udhaar', card });
     }
     case 'udhaar.give':
     case 'udhaar.pay': return withCustomer(i.customerName, (cid, who) => {
       const amt = i.amount;
       const give = i.type === 'udhaar.give';
       return confirm(
-        () => (give ? L(`${who}, ${money(amt)} उधार लिख दूं?`, `Add ${money(amt)} to ${who}'s udhaar?`) : L(`${who} से ${money(amt)} जमा लिख दूं?`, `Record ${money(amt)} paid by ${who}?`)),
+        () => (give ? L(`${who}, ${money(amt)} उधार लिख दूं?`, `Add ${money(amt)} to ${who}'s credit?`) : L(`${who} से ${money(amt)} जमा लिख दूं?`, `Record ${money(amt)} paid by ${who}?`)),
         () => { store.addLedger(cid, give ? amt : -amt, null); const b = balance(cid, store.getState().ledger); return reply(`लिख दिया। अब ${money(b)} बाकी।`, `Done. ${who} now owes ${money(b)}.`, { nav: 'udhaar' }); },
         () => reply('ठीक है, नहीं लिखा।', 'OK, not recorded.'),
       );
@@ -622,10 +622,10 @@ function routeOnce(i: Intent): Reply {
       if (i.kind === 'thanks') return reply('आपका स्वागत है!', "You're welcome!");
       if (i.kind === 'can') return reply(
         `मैं बोलकर दुकान चलाती हूँ: बिल बनाना और व्हाट्सएप पर भेजना, जो दवा नहीं है उसे मिस नोट करना, माल आया तो स्टॉक में चढ़ाना, ऑर्डर लिस्ट बनाना, उधार लिखना, नए ग्राहक और दवा जोड़ना, और आज का हिसाब सुनाना। पैसा और माल सिर्फ़ आपकी हाँ पर बदलता है। बोलिए, जैसे ${example('hi')} या "आज का हिसाब"।`,
-        `I run the shop by voice: bills and sending them on WhatsApp, noting medicines you did not have, stock in, the order list, udhaar, adding customers and medicines, and reading out today's summary. Money and stock change only on your "yes". Try ${example('en')} or "today's summary".`,
+        `I run the shop by voice: bills and sending them on WhatsApp, noting medicines you did not have, stock in, the order list, credit, adding customers and medicines, and reading out today's summary. Money and stock change only on your "yes". Try ${example('en')} or "today's summary".`,
         { again: true });
       if (i.kind === 'which') return reply(`कौन सी दवा? नाम बोलिए, जैसे ${example('hi')}।`, `Which medicine? Say its name, like ${example('en')}.`, { again: true });
-      if (i.kind === 'who') return reply(`मैं दवादार हूँ, आपकी दुकान की सहायक। बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालती हूँ। जैसे ${example('hi')}।`, `I'm DawaDaar, your shop assistant. I handle bills, stock, orders and udhaar by voice. Try ${example('en')}.`, { again: true });
+      if (i.kind === 'who') return reply(`मैं दवादार हूँ, आपकी दुकान की सहायक। बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालती हूँ। जैसे ${example('hi')}।`, `I'm DawaDaar, your shop assistant. I handle bills, stock, orders and credit by voice. Try ${example('en')}.`, { again: true });
       return reply(`नमस्ते! मैं ठीक हूँ। बोलिए क्या करना है, जैसे ${example('hi')} या "स्टॉक दिखाओ"।`, `Hello! I'm good. Tell me what to do, like ${example('en')} or "show stock".`, { again: true });
     case 'unclear': {
       if (!store.getState().meds.length) {
@@ -656,10 +656,10 @@ function routeOnce(i: Intent): Reply {
         fails = 0;
         if (i.guesses.length) return reply('इनमें से कोई?', 'One of these?', { buttons: i.guesses.map((m) => ({ label: name(m), intent: { type: 'bill.add', items: [{ medicine: m, qty: 1, unit: m.unit === 'strip' ? 'strip' : 'piece', sure: true }] } as Intent })) });
         // Buttons keep the conversation open and sit inside the panel, where the owner is looking.
-        return reply(`किस बारे में है? बिल, स्टॉक, ऑर्डर या उधार चुनिए, या दवा का नाम बोलिए, जैसे ${example('hi')}। दवा लिस्ट में न हो तो स्टॉक में "नई दवा" से जोड़िए।`, `Which is it about? Pick bill, stock, orders or udhaar, or say a medicine, like ${example('en')}. If a medicine is not on the list, add it under Stock, New medicine.`, { buttons: guided(), again: true });
+        return reply(`किस बारे में है? बिल, स्टॉक, ऑर्डर या उधार चुनिए, या दवा का नाम बोलिए, जैसे ${example('hi')}। दवा लिस्ट में न हो तो स्टॉक में "नई दवा" से जोड़िए।`, `Which is it about? Pick bill, stock, orders or credit, or say a medicine, like ${example('en')}. If a medicine is not on the list, add it under Stock, New medicine.`, { buttons: guided(), again: true });
       }
       // A question back, not "didn't understand" (spec: understanding v2, goal 4).
-      return reply('दवा, बिल, स्टॉक, ऑर्डर या उधार, किस बारे में?', 'Medicines, bills, stock, orders or udhaar: which one?', { buttons: guided(), again: true });
+      return reply('दवा, बिल, स्टॉक, ऑर्डर या उधार, किस बारे में?', 'Medicines, bills, stock, orders or credit: which one?', { buttons: guided(), again: true });
     }
     default: return reply('अभी कोई सवाल नहीं पूछा है। बोलिए क्या करना है।', "There's no question to answer right now. Tell me what to do.", { again: true });
   }
@@ -671,7 +671,7 @@ function guided(): Button[] {
     { label: L('बिल', 'Bill'), intent: { type: 'nav', screen: 'bill' } },
     { label: L('स्टॉक', 'Stock'), intent: { type: 'nav', screen: 'stock' } },
     { label: L('ऑर्डर', 'Orders'), intent: { type: 'nav', screen: 'orders' } },
-    { label: L('उधार', 'Udhaar'), intent: { type: 'nav', screen: 'udhaar' } },
+    { label: L('उधार', 'Credit'), intent: { type: 'nav', screen: 'udhaar' } },
     { label: L('मदद', 'Help'), intent: { type: 'nav', screen: 'help' } },
   ];
 }
@@ -871,7 +871,7 @@ function billSummary(): Reply {
     buttons: [
       { label: L('नकद', 'Cash'), intent: { type: 'bill.pay', payment: 'cash', customerName: null } },
       { label: 'UPI', intent: { type: 'bill.pay', payment: 'upi', customerName: null } },
-      { label: L('उधार', 'Udhaar'), intent: { type: 'bill.pay', payment: 'udhaar', customerName: null } },
+      { label: L('उधार', 'Credit'), intent: { type: 'bill.pay', payment: 'udhaar', customerName: null } },
     ],
     nav: 'bill',
     card: billCard(s.openBill.length ? priceRows() : [], total),
@@ -931,7 +931,7 @@ function billLink(bill: { at: number; lines: { medicineId: string; qty: number; 
 /** "बिल भेज दो": the last saved bill, to send on WhatsApp. An open bill is finished first. */
 function sendLastBill(): Reply {
   const s = store.getState();
-  if (s.openBill.length) return prefix(L('पहले बिल पूरा करें: नकद, UPI या उधार?', 'Finish the bill first: cash, UPI or udhaar?'), billSummary());
+  if (s.openBill.length) return prefix(L('पहले बिल पूरा करें: नकद, UPI या उधार?', 'Finish the bill first: cash, UPI or credit?'), billSummary());
   const last = [...s.bills].sort((a, b) => b.at - a.at)[0];
   if (!last) return reply('अभी कोई बिल नहीं बना है।', 'No bill has been made yet.');
   return reply(`पिछला बिल, ${money(last.total)}। व्हाट्सएप बटन दबाइए और ग्राहक की चैट चुनिए।`, `The last bill, ${money(last.total)}. Tap the WhatsApp button and pick the customer's chat.`, { share: billLink(last), nav: 'bill' });
@@ -1104,7 +1104,7 @@ function brief(): Reply {
   const owed = s.customers.map((c) => ({ c, due: balance(c.id, s.ledger) })).filter((x) => x.due > 0).sort((a, b) => b.due - a.due);
   if (owed.length) {
     const total = owed.reduce((n, x) => n + x.due, 0);
-    parts.push(L(`उधार में ${money(total)} बाकी है, सबसे ज़्यादा ${owed[0].c.name} का।`, `${money(total)} of udhaar is due, the most from ${owed[0].c.name}.`));
+    parts.push(L(`उधार में ${money(total)} बाकी है, सबसे ज़्यादा ${owed[0].c.name} का।`, `${money(total)} of credit is due, the most from ${owed[0].c.name}.`));
   }
   const text = parts.join(' ');
   const toOrder = missed.length > 0 || s.orders.some((o) => o.status === 'open');

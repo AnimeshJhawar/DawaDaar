@@ -9,8 +9,9 @@ export const resolveTheme = (pref: ThemePref, systemDark: boolean): Theme => (pr
 export function loadThemePref(): ThemePref {
   try {
     const v = localStorage.getItem(KEY);
-    return v === 'light' || v === 'dark' ? v : 'system';
-  } catch { return 'system'; }
+    // Light is the default (founder, 29 Nov); dark only when chosen.
+    return v === 'dark' ? 'dark' : 'light';
+  } catch { return 'light'; }
 }
 export function saveThemePref(p: ThemePref) {
   try { localStorage.setItem(KEY, p); } catch { /* private mode: the choice lasts this visit only */ }
@@ -18,7 +19,7 @@ export function saveThemePref(p: ThemePref) {
 
 // ---------- browser wiring ----------
 const listeners = new Set<() => void>();
-let pref: ThemePref = typeof window === 'undefined' ? 'system' : loadThemePref();
+let pref: ThemePref = typeof window === 'undefined' ? 'light' : loadThemePref();
 const media = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null);
 export const currentTheme = (): Theme => resolveTheme(pref, media()?.matches ?? false);
 

@@ -1,6 +1,7 @@
 import { ChartColumn, CircleHelp, ClipboardList, House, Mic, Moon, Package, Receipt, Search, Sun, Wallet } from 'lucide-react';
 import { Component, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { OWNER } from '../data/profile';
+import { useOwner } from './owner';
+import Welcome from './Welcome';
 import { stockSummary } from '../domain/inventory';
 import type { Screen } from '../domain/types';
 import { t, type Key } from '../i18n/strings';
@@ -46,6 +47,7 @@ export default function App() {
   const meds = useAppState((s) => s.meds);
   const batches = useAppState((s) => s.batches);
   const ui = useUI();
+  const owner = useOwner();
   const sum = stockSummary(meds, batches);
   const stockAlerts = sum.low.length + sum.out.length;
 
@@ -56,6 +58,8 @@ export default function App() {
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   if (!ready) return <p className="p-6 text-lg">{t('loading', lang)}</p>;
+  // First open: ask the person's name, then greet them by it everywhere (founder, 29 Nov).
+  if (!owner) return <Welcome />;
   const Current = SCREENS[ui.screen];
   const current = NAV.find((n) => n.screen === ui.screen);
   const hi = lang === 'hi';
@@ -87,7 +91,7 @@ export default function App() {
           <div className="min-w-0 lg:hidden"><Brand lang={lang} /></div>
           <div className="hidden min-w-0 lg:block">
             {ui.screen === 'home'
-              ? <><h1 className="truncate text-xl font-bold">{greeting}, {OWNER.name}</h1><p className="text-sm text-muted">{today}</p></>
+              ? <><h1 className="truncate text-xl font-bold">{greeting}, {owner.name}</h1><p className="text-sm text-muted">{today}</p></>
               : <h1 className="text-2xl font-bold">{current ? t(current.key, lang) : t(ui.screen as Key, lang)}</h1>}
           </div>
           <SearchBox lang={lang} />

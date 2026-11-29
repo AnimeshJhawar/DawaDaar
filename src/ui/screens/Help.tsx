@@ -33,7 +33,7 @@ const GROUPS: Group[] = [
     { hi: 'शर्मा जी का कितना बाकी है', en: 'how much does sharma owe', noteHi: 'बाकी रकम बताएगा', noteEn: 'Tells the balance' },
   ] },
   { titleHi: 'रिपोर्ट और स्क्रीन', titleEn: 'Reports and screens', items: [
-    { hi: 'आज का हिसाब', en: "today's summary", noteHi: 'दिन की सेल, छूटी दवाएँ, एक्सपायरी और उधार सुनाएगा, फिर ऑर्डर पूछेगा', noteEn: 'Reads the day: sales, missed medicines, expiry and udhaar, then offers the order' },
+    { hi: 'आज का हिसाब', en: "today's summary", noteHi: 'दिन की सेल, छूटी दवाएँ, एक्सपायरी और उधार सुनाएगा, फिर ऑर्डर पूछेगा', noteEn: 'Reads the day: sales, missed medicines, expiry and credit, then offers the order' },
     { hi: 'आज की सेल कितनी हुई', en: "today's sales", noteHi: 'आज की कुल सेल', noteEn: "Today's total" },
     { hi: 'रिपोर्ट दिखाओ', en: 'show reports', noteHi: 'रिपोर्ट स्क्रीन खोलेगा', noteEn: 'Opens the reports screen' },
   ] },
@@ -93,7 +93,7 @@ export default function Help() {
 
       <section className="grid gap-3 md:grid-cols-2">
         {[
-          [ShieldCheck, L('पैसे और स्टॉक हाँ के बाद ही', 'Money and stock only after a yes'), L('बिल, माल आना, उधार: सब पढ़कर सुनाता है और आपकी हाँ के बाद ही सेव होता है। बड़ी मात्रा (जैसे 50 पत्ते) पर दोबारा पूछता है।', 'Bills, stock in and udhaar are read back and saved only after your yes. Large quantities (like 50 strips) are checked again.')],
+          [ShieldCheck, L('पैसे और स्टॉक हाँ के बाद ही', 'Money and stock only after a yes'), L('बिल, माल आना, उधार: सब पढ़कर सुनाता है और आपकी हाँ के बाद ही सेव होता है। बड़ी मात्रा (जैसे 50 पत्ते) पर दोबारा पूछता है।', 'Bills, stock in and credit are read back and saved only after your yes. Large quantities (like 50 strips) are checked again.')],
           [CheckCircle2, L('मिलती-जुलती दवा पर पूछता है', 'Asks about look-alike medicines'), L('क्रोसिन 650 और क्रोसिन एडवांस जैसी दवाओं में कभी खुद नहीं चुनता। एक्सपायर हो चुका माल स्टॉक में नहीं जुड़ता।', 'It never picks between look-alikes like Crocin 650 and Crocin Advance on its own. Expired stock cannot be added.')],
           [Undo2, L('हर काम वापस हो सकता है', 'Everything can be undone'), L('"और" स्क्रीन पर आज की गतिविधि में हर चीज़ के आगे "वापस लें" है।', 'Every action has "Undo" in today\'s activity on the More screen.')],
           [WifiOff, L('डेटा आपके फ़ोन में', 'Your data stays on your device'), L('कोई अकाउंट नहीं, कोई सर्वर नहीं। बिना इंटरनेट भी टैप से चलता है; आवाज़ पहचान के लिए इंटरनेट चाहिए।', 'No account and no server. Taps work offline; voice recognition needs internet.')],
