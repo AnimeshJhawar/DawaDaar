@@ -53,6 +53,8 @@ export const ACTIONS: Action[] = [
     examples: ['मिस नोट करो', 'missed sale लिखो', 'note as missed', 'छूटी बिक्री लिखो'] },
   { id: 'ask.udhaar', label: { hi: 'उधार बाकी', en: 'Udhaar due' }, means: "say how much a customer owes (udhaar)", needs: ['customer'], optional: [], asks: false, changes: false,
     examples: ['कितना बाकी है', 'how much do they owe', 'उधार कितना है', 'कितना उधार है'] },
+  { id: 'ask.udhaarAll', label: { hi: 'कुल उधार', en: 'Total udhaar' }, means: "say the whole shop's udhaar: the total due and who owes the most", needs: [], optional: [], asks: false, changes: false,
+    examples: ['सबका उधार बताओ', 'total udhaar batao', 'कुल उधार बताओ', 'how much udhaar is due in all'] },
   { id: 'udhaar.give', label: { hi: 'उधार लिखें', en: 'Add udhaar' }, means: "add an amount to a customer's udhaar", needs: ['customer', 'amount'], optional: [], asks: true, changes: true,
     examples: ['उधार लिख दो', 'खाते में लिख दो', 'add to udhaar'] },
   { id: 'udhaar.pay', label: { hi: 'जमा लिखें', en: 'Record payment' }, means: 'record money a customer paid back', needs: ['customer', 'amount'], optional: [], asks: true, changes: true,

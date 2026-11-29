@@ -40,6 +40,8 @@ export type Intent =
   | { type: 'ask.expiry' }
   | { type: 'ask.substitute'; medicine: Medicine }
   | { type: 'ask.udhaar'; customerName: string }
+  /** The whole shop's udhaar: "कितनी उधारी है". */
+  | { type: 'ask.udhaarAll' }
   | { type: 'udhaar.give' | 'udhaar.pay'; customerName: string; amount: number }
   | { type: 'nav'; screen: Screen }
   | { type: 'ambiguous'; candidates: Medicine[]; then: Intent }
@@ -114,8 +116,8 @@ const W = {
   navTrigger: N(['दिखाओ', 'dikhao', 'दिखा दो', 'dikha do', 'खोलो', 'kholo', 'खोल दो', 'khol do', 'show', 'open', 'चलो', 'chalo', 'ले चलो', 'le chalo', 'ले जाओ', 'le jao', 'go', 'take me', 'जाओ', 'jao', 'पेज', 'page', 'screen', 'स्क्रीन']),
   cashW: N(['नकद', 'naqad', 'nakad', 'कैश', 'cash', 'kesh']),
   upiW: N(['upi', 'यूपीआई', 'यू पी आई', 'online', 'ऑनलाइन', 'gpay', 'google pay', 'google pe', 'गूगल पे', 'phonepe', 'phone pe', 'फोनपे', 'फोन पे', 'paytm', 'पेटीएम']),
-  account: N(['खाते', 'खाता', 'khate', 'khata', 'account', 'उधार', 'udhaar', 'udhar', 'credit']),
-  owe: N(['उधार', 'udhaar', 'udhar', 'owe', 'owes', 'credit', 'लिखो', 'likho', 'लिख लो', 'likh lo', 'बकाया', 'चढ़ा', 'चढा', 'chadha', 'chadhao', 'baki likh', 'बाकी लिख']),
+  account: N(['खाते', 'खाता', 'khate', 'khata', 'account', 'उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'udhaari', 'credit']),
+  owe: N(['उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'udhaari', 'owe', 'owes', 'credit', 'लिखो', 'likho', 'लिख लो', 'likh lo', 'बकाया', 'चढ़ा', 'चढा', 'chadha', 'chadhao', 'baki likh', 'बाकी लिख']),
   paid: N(['दिए', 'दिये', 'diye', 'जमा', 'jama', 'paid', 'pays', 'pay', 'चुकाए', 'लौटाए', 'lautaye', 'gave', 'दे गए', 'दे गये', 'de gaye', 'दे दिए', 'दिया', 'returned', 'return कर दिए', 'return kar diye', 'return कर दिया', 'return kiye', 'return किए']),
   howMuch: N(['कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'kitni', 'how much', 'how many', 'बाकी', 'baki', 'baaki', 'balance']),
   total: N(['कुल', 'kul', 'total', 'टोटल', 'कितना हुआ', 'kitna hua']),
@@ -163,7 +165,7 @@ const W = {
 const NOT_SALE = N(['मत', 'mat', 'सकते', 'सकता', 'sakte', 'sakta', 'बिक रही', 'बिकती', 'बिक रहा', 'bik rahi', 'आएगी', 'आएगा', 'आएंगे', 'कल', 'kal', 'tomorrow', 'खुराक', 'dose', 'dosage', 'साथ ले', 'with', 'can i', 'should', 'चाहिए क्या', 'बहुत']);
 const SCREENS: [Screen, string[]][] = [
   ['home', N(['होम', 'home'])], ['bill', N(['बिल', 'bill', 'billing'])], ['stock', N(['स्टॉक', 'stock', 'inventory', 'माल'])],
-  ['orders', N(['ऑर्डर', 'order', 'orders'])], ['udhaar', N(['उधार', 'udhaar', 'udhar', 'खाता', 'khata', 'credit'])],
+  ['orders', N(['ऑर्डर', 'order', 'orders'])], ['udhaar', N(['उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'खाता', 'khata', 'credit'])],
   ['insights', N(['रिपोर्ट', 'रिपोर्ट्स', 'report', 'reports', 'insights', 'insight', 'इनसाइट', 'इनसाइट्स', 'trends'])], ['more', N(['more', 'सेटिंग', 'settings'])],
   ['customer', N(['ग्राहक', 'grahak', 'customer', 'customers'])],
   ['help', N(['मदद', 'madad', 'help', 'guide', 'गाइड', 'how to use'])],
@@ -627,6 +629,12 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
   const match = findMedicine(line.tokens, ctx.meds);
   if (match.status === 'none') {
     if (line.has(W.list) || line.has(W.send)) return { type: 'order.list' };
+    // "कितनी उधारी है", "total udhaar kitna hai": the whole shop's udhaar (founder, 29 Nov: it opened the bill instead).
+    // A name that is only question words ("कितना है", "is due") is no customer.
+    if (line.has(UDHAAR) && !firstNumber(line) && (line.has(W.howMuch) || line.has(W.total))) {
+      const who = customerName(line);
+      if (!who || who.split(' ').every((w) => NOT_A_NAME.has(w))) return { type: 'ask.udhaarAll' };
+    }
     if (line.has(W.total)) return { type: 'bill.total' };
     if (line.has(W.sales)) return { type: 'ask.sales' };
     if (line.has(W.expiry) && line.has(W.question)) return { type: 'ask.expiry' };
@@ -813,6 +821,8 @@ function askedIfArrived(line: Line): boolean {
   return line.has(N(['क्या', 'kya', 'kyaa'])) && !firstNumber(line);
 }
 
+const UDHAAR = N(['उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'udhaari', 'बकाया', 'bakaya']);
+const NOT_A_NAME = new Set(N(['कितना', 'कितनी', 'कितने', 'kitna', 'kitni', 'kitne', 'है', 'हैं', 'hai', 'बाकी', 'baki', 'baaki', 'कुल', 'kul', 'total', 'टोटल', 'सब', 'sab', 'सबका', 'sabka', 'सबकी', 'सारा', 'saara', 'all', 'is', 'due', 'how', 'much', 'pending', 'left', 'का', 'की', 'के', 'ka', 'ki', 'ke', 'उधार', 'उधारी', 'udhaar', 'udhar', 'udhari']));
 const CAN_DO = N(['what can you do', 'what all can you do', 'how can you help', 'what do you do', 'क्या क्या कर सकते', 'क्या क्या कर सकती', 'kya kya kar sakte', 'kya kya kar sakti', 'तुम क्या करते', 'आप क्या करते', 'tum kya karte', 'aap kya karte', 'features', 'feature', 'फीचर', 'फीचर्स', 'capabilities', 'kya kya hota', 'क्या क्या होता']);
 const GENERIC = new Set(N(['दवा', 'दवाई', 'dawa', 'dawai', 'medicine', 'medicines', 'पत्ता', 'पत्ते', 'patta', 'patte', 'गोली', 'goli', 'tablet', 'strip', 'कुछ', 'kuch', 'एक', 'ek', 'वो', 'wo', 'वाली', 'वाला']));
 const WHATSAPP = N(['whatsapp', 'व्हाट्सएप', 'वॉट्सऐप', 'व्हाट्सऐप', 'watsapp', 'whats app']);

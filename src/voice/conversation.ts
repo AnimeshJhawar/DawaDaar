@@ -3,6 +3,7 @@ import { ACTION_LINES, AMBIGUOUS_PLACE, CLEAR_PLACE, actionById, matchExample } 
 import { canon, interpret, numbersSaid, parseExpiry, type BillItem, type Intent, type Payment, type Pending } from '../domain/intents';
 import { expiryProblem, nearExpiry, stockOf, stockSummary, substitutes, toBase } from '../domain/inventory';
 import { mostMissed } from '../domain/insights';
+import { todayNumbers } from '../domain/today';
 import { balance } from '../domain/ledger';
 import { findMedicine, matchName, normalize, SURE, wordScore } from '../domain/match';
 import type { Customer, Medicine, SaleUnit, Screen, Supplier } from '../domain/types';
@@ -407,7 +408,7 @@ function byExample(id: string): Reply | null {
   if (!a) return null;
   const simple: Record<string, Intent> = {
     'help.can': { type: 'chat', kind: 'can' }, 'order.list': { type: 'order.list' }, 'bill.total': { type: 'bill.total' }, brief: { type: 'brief' },
-    'ask.sales': { type: 'ask.sales' }, 'ask.expiry': { type: 'ask.expiry' }, 'ask.low': { type: 'ask.stockAll', kind: 'low' },
+    'ask.sales': { type: 'ask.sales' }, 'ask.expiry': { type: 'ask.expiry' }, 'ask.low': { type: 'ask.stockAll', kind: 'low' }, 'ask.udhaarAll': { type: 'ask.udhaarAll' },
   };
   if (simple[id]) { pending = null; queue = []; return route(simple[id]); }
   const { medicine: m, customer } = recall();
@@ -425,7 +426,7 @@ function byExample(id: string): Reply | null {
 }
 
 /** Intents that only show or tell: an AI reading of one of these runs without "सही है?". */
-const READ_ONLY = new Set<Intent['type']>(['nav', 'ask.stock', 'ask.stockAll', 'ask.sales', 'ask.expiry', 'ask.substitute', 'ask.udhaar', 'brief', 'bill.total', 'chat', 'refuse']);
+const READ_ONLY = new Set<Intent['type']>(['nav', 'ask.stock', 'ask.stockAll', 'ask.sales', 'ask.expiry', 'ask.substitute', 'ask.udhaar', 'ask.udhaarAll', 'brief', 'bill.total', 'chat', 'refuse']);
 
 /** What each screen is, said when voice opens it ("यह स्टॉक है..."), so the screen answers and the voice guides. */
 const GUIDE: Record<Screen, [string, string]> = {
@@ -569,6 +570,17 @@ function routeOnce(i: Intent): Reply {
       const who = s.customers.find((x) => x.id === c.id)!;
       const due = balance(c.id, s.ledger);
       return reply(`${who.name} का ${money(due)} बाकी है।`, `${who.name} owes ${money(due)}.`, { nav: 'udhaar', card: { kind: 'udhaar', name: who.name, balance: due } });
+    }
+    case 'ask.udhaarAll': {
+      // The same total Home shows; the biggest balances first, the list on screen.
+      const s = store.getState();
+      const due = todayNumbers(s).udhaarDue;
+      const owed = s.customers.map((c) => ({ c, bal: balance(c.id, s.ledger) })).filter((x) => x.bal > 0).sort((a, b) => b.bal - a.bal);
+      if (!owed.length) return reply('यह उधार है। अभी किसी का उधार बाकी नहीं है।', 'This is Udhaar. Nobody owes anything right now.', { nav: 'udhaar' });
+      const n = owed.length;
+      const card: Card = { kind: 'list', title: L('उधार बाकी', 'Udhaar due'), rows: owed.map((x) => ({ name: x.c.name, detail: money(x.bal) })) };
+      return reply(`यह उधार है। कुल ${money(due)} बाकी है, ${n} ${n === 1 ? 'ग्राहक' : 'ग्राहकों'} का। सबसे ज़्यादा ${owed[0].c.name} का, ${money(owed[0].bal)}।`,
+        `This is Udhaar. ${money(due)} is due from ${n} ${n === 1 ? 'customer' : 'customers'}. The most is ${owed[0].c.name}, ${money(owed[0].bal)}.`, { nav: 'udhaar', card });
     }
     case 'udhaar.give':
     case 'udhaar.pay': return withCustomer(i.customerName, (cid, who) => {
