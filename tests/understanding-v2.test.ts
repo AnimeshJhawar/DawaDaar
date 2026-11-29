@@ -311,3 +311,12 @@ describe('the AI can never pick a medicine for a symptom', () => {
     expect(r.text).toMatch(/जिंकोविट/);
   });
 });
+
+describe('"register" with a medicine name asks order book or bill (round 3)', () => {
+  it('"रजिस्टर में लिख लो मोंटेयर एलसी" asks which, saving nothing', async () => {
+    const before = snapshot();
+    const r = await say('रजिस्टर में लिख लो मोंटेयर एलसी');
+    expect(r.buttons.map((b) => b.intent.type)).toEqual(['order.add', 'bill.add']);
+    expect(snapshot()).toBe(before);
+  });
+});

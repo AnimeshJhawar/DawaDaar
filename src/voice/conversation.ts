@@ -220,6 +220,18 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
       return pickable(only.sure ? run() : confirm(() => L(`${name(m)}?`, `${name(m)}?`), run, () => reply('ठीक है, दोबारा बोलिए।', 'OK, please say it again.', { again: true })));
     }
   }
+  // "रजिस्टर में लिख लो मोंटेयर एलसी": the order book or the bill? Asked with that medicine, never guessed (round 3).
+  if (!pending && intent.type === 'bill.add' && intent.items.length === 1) {
+    const words = canon(text).split(' ');
+    if (words.some((w) => AMBIGUOUS_PLACE.has(w)) && !words.some((w) => CLEAR_PLACE.has(w))) {
+      const m = intent.items[0].medicine;
+      turn++;
+      return pickable(reply(`${name(m)}: ऑर्डर बुक या बिल?`, `${name(m)}: order book or bill?`, { buttons: [
+        { label: L('ऑर्डर बुक', 'Order book'), intent: { type: 'order.add', medicine: m, qty: null } },
+        { label: L('बिल', 'Bill'), intent: intentFor('bill.add', m, null)! },
+      ] }));
+    }
+  }
   // Only a medicine's name ("डोलो"): bill it, tell its stock, or order it? Asked, never assumed (founder, 29 Nov).
   if (!pending && intent.type === 'bill.add' && intent.items.length === 1 && intent.items[0].sure && !numbersSaid(text).length && onlyName(text, intent.items[0].medicine)) {
     const m = intent.items[0].medicine;

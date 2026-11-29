@@ -1,0 +1,1852 @@
+[
+  {
+    "id": "r3-udh-sabka-total",
+    "lang": "hi",
+    "said": "सबका उधार कितना हुआ टोटल",
+    "expect": {
+      "type": "ask.udhaarAll"
+    },
+    "why": "\"टोटल\" next to उधार must mean total credit, not the bill total"
+  },
+  {
+    "id": "r3-udh-market-fasa",
+    "lang": "en",
+    "said": "market mein kitna paisa fasa hai",
+    "expect": {
+      "type": "ask.udhaarAll"
+    },
+    "why": "no udhaar word at all; \"paisa fasa\" is slang for money stuck with customers"
+  },
+  {
+    "id": "r3-udh-lena-sabse",
+    "lang": "en",
+    "said": "kitna lena hai sabse",
+    "expect": {
+      "type": "ask.udhaarAll"
+    },
+    "why": "\"lena hai\" (to collect) + \"sabse\" (from everyone), no credit noun"
+  },
+  {
+    "id": "r3-udh-kul-bakaya",
+    "lang": "hi",
+    "said": "कुल बकाया कितना है दुकान का",
+    "expect": {
+      "type": "ask.udhaarAll"
+    },
+    "why": "बकाया instead of उधार, plus कुल; shop-wide"
+  },
+  {
+    "id": "r3-udh-total-credit-en",
+    "lang": "en",
+    "said": "total credit outstanding",
+    "expect": {
+      "type": "ask.udhaarAll"
+    },
+    "why": "English \"total\" must not route to bill.total"
+  },
+  {
+    "id": "r3-udh-owe-in-all",
+    "lang": "en",
+    "said": "how much do customers owe me in all",
+    "expect": {
+      "type": "ask.udhaarAll"
+    },
+    "why": "plain English, owe + in all, no \"credit\" or \"udhaar\""
+  },
+  {
+    "id": "r3-udh-kitne-log",
+    "lang": "hi",
+    "said": "उधारी वाले कितने लोग हैं और कितना पैसा बाकी है",
+    "expect": {
+      "type": "ask.udhaarAll"
+    },
+    "why": "उधारी spelling; asks count of people and money, both shop-wide"
+  },
+  {
+    "id": "r3-udh-kul-udhari-short",
+    "lang": "hi",
+    "said": "कुल उधारी",
+    "expect": {
+      "type": "ask.udhaarAll"
+    },
+    "why": "two-word fragment"
+  },
+  {
+    "id": "r3-udh-dues-pending",
+    "lang": "en",
+    "said": "dues kitne pending hain total",
+    "expect": {
+      "type": "ask.udhaarAll"
+    },
+    "why": "\"dues\" and \"pending\" are English; \"pending\" could pull toward orders, \"total\" toward bill"
+  },
+  {
+    "id": "r3-udh-sabse-zyada",
+    "lang": "en",
+    "said": "sabse zyada udhaar kiska hai",
+    "expect": {
+      "type": "ask.udhaarAll"
+    },
+    "why": "who owes the most is a shop-wide question, no single customer named"
+  },
+  {
+    "id": "r3-udh-bahar-paisa",
+    "lang": "hi",
+    "said": "उधार में कितना पैसा बाहर है",
+    "expect": {
+      "type": "ask.udhaarAll"
+    },
+    "why": "\"बाहर\" (out in the market) phrasing"
+  },
+  {
+    "id": "r3-udh-sharma-khata",
+    "lang": "hi",
+    "said": "शर्मा जी का खाता कितना है",
+    "expect": {
+      "type": "ask.udhaar",
+      "customer": "शर्मा जी"
+    },
+    "why": "खाता means ledger/account here, one customer"
+  },
+  {
+    "id": "r3-udh-sharma-baki-latin",
+    "lang": "en",
+    "said": "sharma ji ka kitna baki hai",
+    "expect": {
+      "type": "ask.udhaar",
+      "customer": "शर्मा जी"
+    },
+    "why": "Latin customer name must match शर्मा जी"
+  },
+  {
+    "id": "r3-udh-gupta-nikalte",
+    "lang": "hi",
+    "said": "गुप्ता जी के कितने पैसे निकलते हैं",
+    "expect": {
+      "type": "ask.udhaar",
+      "customer": "गुप्ता जी"
+    },
+    "why": "\"पैसे निकलते हैं\" idiom = how much they owe; no udhaar word"
+  },
+  {
+    "id": "r3-udh-ramesh-owe-en",
+    "lang": "en",
+    "said": "what does Ramesh Verma owe",
+    "expect": {
+      "type": "ask.udhaar",
+      "customer": "रमेश वर्मा"
+    },
+    "why": "English with full customer name"
+  },
+  {
+    "id": "r3-udh-sunita-hisab",
+    "lang": "hi",
+    "said": "सुनीता दीदी का हिसाब बताओ",
+    "expect": {
+      "type": "ask.udhaar",
+      "customer": "सुनीता दीदी"
+    },
+    "why": "हिसाब (account) with a name; must not become brief/sales"
+  },
+  {
+    "id": "r3-udh-gupta-total",
+    "lang": "en",
+    "said": "gupta ji ka udhaar total kitna",
+    "expect": {
+      "type": "ask.udhaar",
+      "customer": "गुप्ता जी"
+    },
+    "why": "\"total\" with a named customer: one balance, not the whole shop, not the bill"
+  },
+  {
+    "id": "r3-udh-ramesh-980-left",
+    "lang": "hi",
+    "said": "रमेश वर्मा का 980 वाला उधार कितना बचा",
+    "expect": {
+      "type": "ask.udhaar",
+      "customer": "रमेश वर्मा"
+    },
+    "why": "a number inside a question; must not record 980 as a new entry"
+  },
+  {
+    "id": "r3-udh-sharma-200-likh",
+    "lang": "hi",
+    "said": "शर्मा जी के खाते में दो सौ लिख दो",
+    "expect": {
+      "type": "udhaar.give",
+      "customer": "शर्मा जी",
+      "amount": 200
+    },
+    "why": "spelled-out amount, \"लिख दो\" = put on credit"
+  },
+  {
+    "id": "r3-udh-gupta-350-de",
+    "lang": "en",
+    "said": "gupta ji ko 350 udhaar de do",
+    "expect": {
+      "type": "udhaar.give",
+      "customer": "गुप्ता जी",
+      "amount": 350
+    },
+    "why": "straight give in Latin"
+  },
+  {
+    "id": "r3-udh-sunita-150-en",
+    "lang": "en",
+    "said": "put 150 on sunita didi's account",
+    "expect": {
+      "type": "udhaar.give",
+      "customer": "सुनीता दीदी",
+      "amount": 150
+    },
+    "why": "English possessive on a Hindi name"
+  },
+  {
+    "id": "r3-udh-sharma-pachas-aur",
+    "lang": "hi",
+    "said": "शर्मा जी पचास और ले गए उधार पे",
+    "expect": {
+      "type": "udhaar.give",
+      "customer": "शर्मा जी",
+      "amount": 50
+    },
+    "why": "\"ले गए\" (took away) = new credit, \"और\" = additional"
+  },
+  {
+    "id": "r3-udh-ramesh-500-jama",
+    "lang": "hi",
+    "said": "रमेश जी ने पांच सौ जमा कराए",
+    "expect": {
+      "type": "udhaar.pay",
+      "customer": "रमेश वर्मा",
+      "amount": 500
+    },
+    "why": "short name \"रमेश जी\" for रमेश वर्मा; जमा = paid in"
+  },
+  {
+    "id": "r3-udh-sharma-100-wapas",
+    "lang": "en",
+    "said": "sharma ji ne 100 rupay wapas kar diye",
+    "expect": {
+      "type": "udhaar.pay",
+      "customer": "शर्मा जी",
+      "amount": 100
+    },
+    "why": "\"wapas kar diye\" = paid back, must not be udhaar.give"
+  },
+  {
+    "id": "r3-udh-sunita-300-diye",
+    "lang": "hi",
+    "said": "सुनीता दीदी ने तीन सौ दे दिए उधारी के",
+    "expect": {
+      "type": "udhaar.pay",
+      "customer": "सुनीता दीदी",
+      "amount": 300
+    },
+    "why": "\"दे दिए\" (gave) by the customer is a payment, but the verb \"देना\" also means give credit"
+  },
+  {
+    "id": "r3-udh-gupta-paid-en",
+    "lang": "en",
+    "said": "Gupta ji paid 200 against credit",
+    "expect": {
+      "type": "udhaar.pay",
+      "customer": "गुप्ता जी",
+      "amount": 200
+    },
+    "why": "English \"paid\" plus \"credit\" in the same line"
+  },
+  {
+    "id": "r3-udh-ramesh-aa-gaya",
+    "lang": "en",
+    "said": "ramesh ka 200 aa gaya",
+    "expect": {
+      "type": "udhaar.pay",
+      "customer": "रमेश वर्मा",
+      "amount": 200
+    },
+    "why": "\"aa gaya\" (came in) could look like stock arriving"
+  },
+  {
+    "id": "r3-udh-sharma-clear-noamt",
+    "lang": "hi",
+    "said": "शर्मा जी का बकाया क्लियर हो गया पूरा",
+    "expect": "no_action",
+    "why": "full settlement with no amount; safer to change nothing than invent a figure"
+  },
+  {
+    "id": "r3-stk-dolo-pada",
+    "lang": "hi",
+    "said": "डोलो कितना पड़ा है",
+    "expect": {
+      "type": "ask.stock",
+      "med": "dolo650"
+    },
+    "why": "\"पड़ा है\" (lying around) colloquial; name without 650"
+  },
+  {
+    "id": "r3-stk-pan40-patte",
+    "lang": "en",
+    "said": "pan 40 kitne patte bache",
+    "expect": {
+      "type": "ask.stock",
+      "med": "pan40"
+    },
+    "why": "Pan 40 vs Pantocid 40 look-alike"
+  },
+  {
+    "id": "r3-stk-telma-en",
+    "lang": "en",
+    "said": "how many strips of Telma 40 do we have",
+    "expect": {
+      "type": "ask.stock",
+      "med": "telma40"
+    },
+    "why": "English, \"strips\" must not become a bill quantity"
+  },
+  {
+    "id": "r3-stk-combiflam-hai-kya",
+    "lang": "hi",
+    "said": "कॉम्बिफ्लेम है क्या स्टॉक में",
+    "expect": {
+      "type": "ask.stock",
+      "med": "combiflam"
+    },
+    "why": "\"है क्या\" could look like a customer asking (demand)"
+  },
+  {
+    "id": "r3-stk-montair-lc",
+    "lang": "en",
+    "said": "Montair LC kitna stock hai",
+    "expect": {
+      "type": "ask.stock",
+      "med": "montairlc"
+    },
+    "why": "variant LC must not collapse to Montair 10"
+  },
+  {
+    "id": "r3-stk-montair-das",
+    "lang": "hi",
+    "said": "मोंटेयर दस कितने हैं",
+    "expect": {
+      "type": "ask.stock",
+      "med": "montair10"
+    },
+    "why": "\"दस\" is the variant 10, not a quantity"
+  },
+  {
+    "id": "r3-stk-zincovit-hai-ki-nahi",
+    "lang": "en",
+    "said": "zincovit hai ki nahi",
+    "expect": {
+      "type": "ask.stock",
+      "med": "zincovit"
+    },
+    "why": "zero-stock medicine asked by shopkeeper; must not log demand or stockout"
+  },
+  {
+    "id": "r3-stk-allegra-bacha",
+    "lang": "en",
+    "said": "Allegra kitna bacha hai",
+    "expect": {
+      "type": "ask.stock",
+      "med": "allegra120"
+    },
+    "why": "name without 120"
+  },
+  {
+    "id": "r3-stk-benadryl-botal",
+    "lang": "hi",
+    "said": "बेनाड्रिल की कितनी बोतल हैं",
+    "expect": {
+      "type": "ask.stock",
+      "med": "benadryl"
+    },
+    "why": "bottle unit word in a question"
+  },
+  {
+    "id": "r3-stk-volini-tube",
+    "lang": "en",
+    "said": "volini gel ke kitne tube",
+    "expect": {
+      "type": "ask.stock",
+      "med": "volini"
+    },
+    "why": "tube unit, Latin"
+  },
+  {
+    "id": "r3-stk-thyronorm-shishi",
+    "lang": "hi",
+    "said": "थायरोनॉर्म की शीशी बची है",
+    "expect": {
+      "type": "ask.stock",
+      "med": "thyronorm50"
+    },
+    "why": "शीशी (bottle) and yes/no form"
+  },
+  {
+    "id": "r3-stk-crocin-adv",
+    "lang": "en",
+    "said": "crocin advance ka stock",
+    "expect": {
+      "type": "ask.stock",
+      "med": "crocinadv"
+    },
+    "why": "must not pick Crocin 650"
+  },
+  {
+    "id": "r3-stk-glycomet-gp1-en",
+    "lang": "en",
+    "said": "check stock of Glycomet GP1",
+    "expect": {
+      "type": "ask.stock",
+      "med": "glycometgp1"
+    },
+    "why": "glued \"GP1\"; Glycomet 500 look-alike"
+  },
+  {
+    "id": "r3-stk-electral-packet",
+    "lang": "hi",
+    "said": "इलेक्ट्रॉल के पैकेट कितने",
+    "expect": {
+      "type": "ask.stock",
+      "med": "electral"
+    },
+    "why": "पैकेट unit word"
+  },
+  {
+    "id": "r3-stk-ecosprin-goli",
+    "lang": "en",
+    "said": "ecosprin kitni goli hai",
+    "expect": {
+      "type": "ask.stock",
+      "med": "ecosprin75"
+    },
+    "why": "asks in tablets"
+  },
+  {
+    "id": "r3-stk-dolo-expiry",
+    "lang": "en",
+    "said": "dolo ki expiry kab hai",
+    "expect": {
+      "type": "ask.stock",
+      "med": "dolo650"
+    },
+    "why": "expiry of ONE medicine; the per-medicine answer is the closest shape (ask.expiry would also be acceptable)"
+  },
+  {
+    "id": "r3-stk-kya-khatam-hone",
+    "lang": "hi",
+    "said": "क्या क्या खत्म होने वाला है",
+    "expect": {
+      "type": "ask.stockAll"
+    },
+    "why": "\"खत्म\" with no medicine must not log a stockout"
+  },
+  {
+    "id": "r3-stk-kya-khatam-gaya",
+    "lang": "en",
+    "said": "kya kya khatam ho gaya",
+    "expect": {
+      "type": "ask.stockAll"
+    },
+    "why": "past tense \"khatam ho gaya\" is the stockout verb, but no medicine is named"
+  },
+  {
+    "id": "r3-stk-low-dikhao",
+    "lang": "en",
+    "said": "low stock dikhao",
+    "expect": {
+      "type": "ask.stockAll"
+    },
+    "why": "mixed English/Hindi"
+  },
+  {
+    "id": "r3-stk-running-low-en",
+    "lang": "en",
+    "said": "what's running low",
+    "expect": {
+      "type": "ask.stockAll"
+    },
+    "why": "English, no \"stock\" word"
+  },
+  {
+    "id": "r3-stk-pura-stock",
+    "lang": "hi",
+    "said": "पूरा स्टॉक बताओ",
+    "expect": {
+      "type": "ask.stockAll"
+    },
+    "why": "whole stock"
+  },
+  {
+    "id": "r3-stk-kaun-kam",
+    "lang": "hi",
+    "said": "कौन सी दवाई कम है",
+    "expect": {
+      "type": "ask.stockAll"
+    },
+    "why": "no stock word, \"कम\""
+  },
+  {
+    "id": "r3-stk-total-maal",
+    "lang": "en",
+    "said": "stock mein total kitna maal hai",
+    "expect": {
+      "type": "ask.stockAll"
+    },
+    "why": "\"total\" must not route to bill.total"
+  },
+  {
+    "id": "r3-stk-zero-pe",
+    "lang": "hi",
+    "said": "कितनी दवाई ज़ीरो पे है",
+    "expect": {
+      "type": "ask.stockAll"
+    },
+    "why": "\"ज़ीरो\" with nukta; must not be read as \"make zero\""
+  },
+  {
+    "id": "r3-stk-expiry-kaun",
+    "lang": "en",
+    "said": "expiry wali dawai kaun si hai",
+    "expect": {
+      "type": "ask.expiry"
+    },
+    "why": "expiry list"
+  },
+  {
+    "id": "r3-stk-agle-mahine-expire",
+    "lang": "hi",
+    "said": "अगले महीने क्या क्या एक्सपायर हो रहा है",
+    "expect": {
+      "type": "ask.expiry"
+    },
+    "why": "month word could be parsed as an expiry date for stock-in"
+  },
+  {
+    "id": "r3-stk-expiring-soon-en",
+    "lang": "en",
+    "said": "anything expiring soon",
+    "expect": {
+      "type": "ask.expiry"
+    },
+    "why": "English"
+  },
+  {
+    "id": "r3-stk-date-nikalne",
+    "lang": "hi",
+    "said": "डेट निकलने वाली दवाइयां",
+    "expect": {
+      "type": "ask.expiry"
+    },
+    "why": "counter slang \"डेट निकलना\" for expiry"
+  },
+  {
+    "id": "r3-bill-dolo-glued",
+    "lang": "hi",
+    "said": "डोलो650 दो पत्ता",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "dolo650",
+          "qty": 2,
+          "unit": "strip"
+        }
+      ]
+    },
+    "why": "digits glued to the name"
+  },
+  {
+    "id": "r3-bill-crosin-adv",
+    "lang": "en",
+    "said": "crosin advance ek patta",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "crocinadv",
+          "qty": 1,
+          "unit": "strip"
+        }
+      ]
+    },
+    "why": "\"crosin\" misspelling, Advance variant"
+  },
+  {
+    "id": "r3-bill-pan-chalis",
+    "lang": "hi",
+    "said": "पैन चालीस एक पत्ता",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "pan40",
+          "qty": 1,
+          "unit": "strip"
+        }
+      ]
+    },
+    "why": "variant spoken as a Hindi number word"
+  },
+  {
+    "id": "r3-bill-pen-40",
+    "lang": "hi",
+    "said": "पेन 40 दो",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "pan40",
+          "qty": 2,
+          "unit": "strip"
+        }
+      ]
+    },
+    "why": "wrong matra पेन for पैन; unit omitted, default strip"
+  },
+  {
+    "id": "r3-bill-kombiflem-goli",
+    "lang": "hi",
+    "said": "कोम्बीफ्लेम 10 गोली",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "combiflam",
+          "qty": 10,
+          "unit": "tablet"
+        }
+      ]
+    },
+    "why": "misspelt name, tablet unit"
+  },
+  {
+    "id": "r3-bill-telma-ecosprin",
+    "lang": "en",
+    "said": "telma chalis ek patta aur ecosprin do patte",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "telma40",
+          "qty": 1,
+          "unit": "strip"
+        },
+        {
+          "med": "ecosprin75",
+          "qty": 2,
+          "unit": "strip"
+        }
+      ]
+    },
+    "why": "two items, \"chalis\" is the variant not a quantity"
+  },
+  {
+    "id": "r3-bill-ejithral",
+    "lang": "hi",
+    "said": "एजीथ्रल 500 एक पत्ता",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "azithral500",
+          "qty": 1,
+          "unit": "strip"
+        }
+      ]
+    },
+    "why": "wrong vowel length in एजीथ्रल"
+  },
+  {
+    "id": "r3-bill-augmantin",
+    "lang": "en",
+    "said": "augmantin 625 do strip",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "augmentin625",
+          "qty": 2,
+          "unit": "strip"
+        }
+      ]
+    },
+    "why": "augmantin misspelling"
+  },
+  {
+    "id": "r3-bill-montair-split-lc",
+    "lang": "hi",
+    "said": "मोन्टेर एल सी एक पत्ता",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "montairlc",
+          "qty": 1,
+          "unit": "strip"
+        }
+      ]
+    },
+    "why": "split \"एल सी\", dropped vowel"
+  },
+  {
+    "id": "r3-bill-setzin-goli",
+    "lang": "hi",
+    "said": "सेट्ज़ीन 5 गोली",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "cetzine",
+          "qty": 5,
+          "unit": "tablet"
+        }
+      ]
+    },
+    "why": "nukta and half-letter variant spelling"
+  },
+  {
+    "id": "r3-bill-glyco-met-split",
+    "lang": "en",
+    "said": "glyco met 500 teen patte",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "glycomet500",
+          "qty": 3,
+          "unit": "strip"
+        }
+      ]
+    },
+    "why": "name split into two words; GP 1 look-alike"
+  },
+  {
+    "id": "r3-bill-bikosul",
+    "lang": "hi",
+    "said": "बीकोसूल दो पत्ते",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "becosules",
+          "qty": 2,
+          "unit": "strip"
+        }
+      ]
+    },
+    "why": "truncated plural, wrong matra"
+  },
+  {
+    "id": "r3-bill-digene-en",
+    "lang": "en",
+    "said": "one digene syrup",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "digene",
+          "qty": 1,
+          "unit": "piece"
+        }
+      ]
+    },
+    "why": "bottle sold as piece; \"one\" as English word"
+  },
+  {
+    "id": "r3-bill-vicks-dibbi",
+    "lang": "hi",
+    "said": "विक्स की एक डिब्बी",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "vicks",
+          "qty": 1,
+          "unit": "piece"
+        }
+      ]
+    },
+    "why": "डिब्बी (little box) as unit"
+  },
+  {
+    "id": "r3-bill-shelcal-limcee",
+    "lang": "hi",
+    "said": "शेल्काल 500 एक पत्ता और लिम्सी दो",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "shelcal500",
+          "qty": 1,
+          "unit": "strip"
+        },
+        {
+          "med": "limcee",
+          "qty": 2,
+          "unit": "strip"
+        }
+      ]
+    },
+    "why": "misspelt Shelcal (Cipcal look-alike), second item with bare number"
+  },
+  {
+    "id": "r3-bill-amlo-kind",
+    "lang": "en",
+    "said": "amlo kind 5 ek patta",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "amlokind5",
+          "qty": 1,
+          "unit": "strip"
+        }
+      ]
+    },
+    "why": "split brand name"
+  },
+  {
+    "id": "r3-bill-omez-bees",
+    "lang": "hi",
+    "said": "ओमेज़ बीस दो पत्ता",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "omez20",
+          "qty": 2,
+          "unit": "strip"
+        }
+      ]
+    },
+    "why": "variant 20 as a Hindi word next to a quantity"
+  },
+  {
+    "id": "r3-bill-losar-fifty",
+    "lang": "en",
+    "said": "losar fifty one strip",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "losar50",
+          "qty": 1,
+          "unit": "strip"
+        }
+      ]
+    },
+    "why": "\"fifty one\" could read as 51"
+  },
+  {
+    "id": "r3-bill-metrojil-goli",
+    "lang": "en",
+    "said": "metrojil 400 das goli",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "metrogyl400",
+          "qty": 10,
+          "unit": "tablet"
+        }
+      ]
+    },
+    "why": "misspelling, tablets"
+  },
+  {
+    "id": "r3-bill-norflox-split",
+    "lang": "hi",
+    "said": "नार्फ्लोक्स टी जेड एक पत्ता",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "norfloxtz",
+          "qty": 1,
+          "unit": "strip"
+        }
+      ]
+    },
+    "why": "split TZ, wrong first vowel"
+  },
+  {
+    "id": "r3-bill-betadin",
+    "lang": "en",
+    "said": "betadin ointment ek",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "betadine",
+          "qty": 1,
+          "unit": "piece"
+        }
+      ]
+    },
+    "why": "dropped final e, tube as piece"
+  },
+  {
+    "id": "r3-bill-ascoril-botal",
+    "lang": "hi",
+    "said": "एस्कोरिल एलएस सिरप एक बोतल",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "ascorills",
+          "qty": 1,
+          "unit": "piece"
+        }
+      ]
+    },
+    "why": "बोतल unit for a bottle medicine"
+  },
+  {
+    "id": "r3-bill-disprin-goli",
+    "lang": "en",
+    "said": "disprin 4 goli",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "disprin",
+          "qty": 4,
+          "unit": "tablet"
+        }
+      ]
+    },
+    "why": "tablets, aspirin look-alike Ecosprin"
+  },
+  {
+    "id": "r3-bill-chestan",
+    "lang": "en",
+    "said": "chestan cold do patta",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "cheston",
+          "qty": 2,
+          "unit": "strip"
+        }
+      ]
+    },
+    "why": "chestan misspelling"
+  },
+  {
+    "id": "r3-bill-atorva-das",
+    "lang": "en",
+    "said": "atorva das ek patta",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "atorva10",
+          "qty": 1,
+          "unit": "strip"
+        }
+      ]
+    },
+    "why": "\"das\" is the variant 10, quantity is ek"
+  },
+  {
+    "id": "r3-bill-do-patte-dolo-ke",
+    "lang": "hi",
+    "said": "दो पत्ते डोलो के दे दो",
+    "expect": {
+      "type": "bill.add",
+      "items": [
+        {
+          "med": "dolo650",
+          "qty": 2,
+          "unit": "strip"
+        }
+      ]
+    },
+    "why": "quantity before the name, \"दे दो\""
+  },
+  {
+    "id": "r3-so-zincovid",
+    "lang": "en",
+    "said": "zincovid khatam ho gaya",
+    "expect": {
+      "type": "stockout",
+      "med": "zincovit"
+    },
+    "why": "zincovid recognizer garble of Zincovit"
+  },
+  {
+    "id": "r3-so-allegra",
+    "lang": "en",
+    "said": "allegra 120 khatam ho gayi",
+    "expect": {
+      "type": "stockout",
+      "med": "allegra120"
+    },
+    "why": "feminine verb form"
+  },
+  {
+    "id": "r3-so-electral",
+    "lang": "hi",
+    "said": "इलेक्ट्रॉल का डब्बा खत्म",
+    "expect": {
+      "type": "stockout",
+      "med": "electral"
+    },
+    "why": "no verb, just खत्म"
+  },
+  {
+    "id": "r3-dem-crocin",
+    "lang": "hi",
+    "said": "कोई क्रोसिन 650 मांग रहा था, थी नहीं",
+    "expect": {
+      "type": "demand",
+      "med": "crocin650"
+    },
+    "why": "past customer request, must not add to bill"
+  },
+  {
+    "id": "r3-dem-montairlc",
+    "lang": "en",
+    "said": "customer ne montair lc manga tha, nahi tha",
+    "expect": {
+      "type": "demand",
+      "med": "montairlc"
+    },
+    "why": "Latin, \"nahi tha\" negation inside a demand line"
+  },
+  {
+    "id": "r3-in-dolo-batch",
+    "lang": "hi",
+    "said": "डोलो 650 के 50 पत्ते आ गए बैच DL2611 एक्सपायरी मार्च 2027",
+    "expect": {
+      "type": "stockin",
+      "med": "dolo650",
+      "qty": 50,
+      "batch": "DL2611",
+      "expiry": "2027-03"
+    },
+    "why": "batch and month name in Hindi plus year"
+  },
+  {
+    "id": "r3-in-telma",
+    "lang": "en",
+    "said": "telma 40 ke 20 strip aaye hain",
+    "expect": {
+      "type": "stockin",
+      "med": "telma40",
+      "qty": 20
+    },
+    "why": "variant 40 and quantity 20 both numbers"
+  },
+  {
+    "id": "r3-in-zincovit",
+    "lang": "en",
+    "said": "maal aa gaya zincovit 10 patte",
+    "expect": {
+      "type": "stockin",
+      "med": "zincovit",
+      "qty": 10
+    },
+    "why": "verb first, medicine after"
+  },
+  {
+    "id": "r3-in-digene-en",
+    "lang": "en",
+    "said": "received 12 Digene",
+    "expect": {
+      "type": "stockin",
+      "med": "digene",
+      "qty": 12
+    },
+    "why": "English, bottle medicine"
+  },
+  {
+    "id": "r3-ord-dolo-daal",
+    "lang": "hi",
+    "said": "डोलो ऑर्डर में डाल दो",
+    "expect": {
+      "type": "order.add",
+      "med": "dolo650",
+      "qty": null
+    },
+    "why": "no quantity"
+  },
+  {
+    "id": "r3-ord-pan40-mangwana",
+    "lang": "en",
+    "said": "pan 40 dus patte mangwana hai",
+    "expect": {
+      "type": "order.add",
+      "med": "pan40",
+      "qty": 10
+    },
+    "why": "\"dus\" spelling of 10 next to variant 40"
+  },
+  {
+    "id": "r3-ord-allegra-likh",
+    "lang": "en",
+    "said": "Allegra 120 ka order likh lo 5",
+    "expect": {
+      "type": "order.add",
+      "med": "allegra120",
+      "qty": 5
+    },
+    "why": "quantity at the very end"
+  },
+  {
+    "id": "r3-ord-supplier-bolna",
+    "lang": "en",
+    "said": "supplier ko bolna telma 40 bhejo bees",
+    "expect": {
+      "type": "order.add",
+      "med": "telma40",
+      "qty": 20
+    },
+    "why": "\"bhejo\" (send) could look like stock-in; quantity as word"
+  },
+  {
+    "id": "r3-ord-register",
+    "lang": "hi",
+    "said": "रजिस्टर में लिख लो मोंटेयर एलसी",
+    "expect": {
+      "type": "order.add",
+      "med": "montairlc",
+      "qty": null
+    },
+    "why": "\"लिख लो\" also used for udhaar"
+  },
+  {
+    "id": "r3-ord-azithral-en",
+    "lang": "en",
+    "said": "add 10 strips of azithral to the order",
+    "expect": {
+      "type": "order.add",
+      "med": "azithral500",
+      "qty": 10
+    },
+    "why": "\"add\" + \"strips\" could trigger bill.add"
+  },
+  {
+    "id": "r3-ord-zincovit-mangwa",
+    "lang": "hi",
+    "said": "जिंकोविट मंगवा लेना",
+    "expect": {
+      "type": "order.add",
+      "med": "zincovit",
+      "qty": null
+    },
+    "why": "मंगवा लेना reminder form"
+  },
+  {
+    "id": "r3-ord-lakshmi-electral",
+    "lang": "hi",
+    "said": "लक्ष्मी ट्रेडर्स से इलेक्ट्रॉल मंगाओ 30",
+    "expect": {
+      "type": "order.add",
+      "med": "electral",
+      "qty": 30
+    },
+    "why": "supplier name in the line"
+  },
+  {
+    "id": "r3-ord-shelcal-kal",
+    "lang": "hi",
+    "said": "कल के लिए शेलकाल 500 का ऑर्डर",
+    "expect": {
+      "type": "order.add",
+      "med": "shelcal500",
+      "qty": null
+    },
+    "why": "\"500\" is the variant, not a quantity"
+  },
+  {
+    "id": "r3-ord-crocin-compound",
+    "lang": "en",
+    "said": "crocin 650 khatam hai, order mein daal do 10",
+    "expect": {
+      "type": "order.add",
+      "med": "crocin650",
+      "qty": 10
+    },
+    "why": "stockout word plus order; the action asked for is the order (already zero in stock)"
+  },
+  {
+    "id": "r3-ord-benadryl-en",
+    "lang": "en",
+    "said": "Order Benadryl, 6 bottles",
+    "expect": {
+      "type": "order.add",
+      "med": "benadryl",
+      "qty": 6
+    },
+    "why": "English imperative"
+  },
+  {
+    "id": "r3-ord-list-dikhao",
+    "lang": "en",
+    "said": "order list dikhao",
+    "expect": {
+      "type": "order.list"
+    },
+    "why": "list, not nav"
+  },
+  {
+    "id": "r3-ord-kya-mangwana",
+    "lang": "hi",
+    "said": "क्या क्या मंगवाना है",
+    "expect": {
+      "type": "order.list"
+    },
+    "why": "question form of मंगवाना, no medicine"
+  },
+  {
+    "id": "r3-ord-book-en",
+    "lang": "en",
+    "said": "what's on the order book",
+    "expect": {
+      "type": "order.list"
+    },
+    "why": "English"
+  },
+  {
+    "id": "r3-ord-pending",
+    "lang": "hi",
+    "said": "पेंडिंग ऑर्डर कितने हैं",
+    "expect": {
+      "type": "order.list"
+    },
+    "why": "\"pending\" also used for credit dues"
+  },
+  {
+    "id": "r3-ord-kaun-kaun",
+    "lang": "en",
+    "said": "dawai mangwani hai kaun kaun si",
+    "expect": {
+      "type": "order.list"
+    },
+    "why": "word order puts \"mangwani hai\" first; no medicine to add"
+  },
+  {
+    "id": "r3-nav-home",
+    "lang": "hi",
+    "said": "होम पे जाओ",
+    "expect": {
+      "type": "nav",
+      "screen": "home"
+    },
+    "why": "basic"
+  },
+  {
+    "id": "r3-nav-main-en",
+    "lang": "en",
+    "said": "back to main screen",
+    "expect": {
+      "type": "nav",
+      "screen": "home"
+    },
+    "why": "\"main screen\" synonym"
+  },
+  {
+    "id": "r3-nav-bill",
+    "lang": "en",
+    "said": "bill wala screen kholo",
+    "expect": {
+      "type": "nav",
+      "screen": "bill"
+    },
+    "why": "must open screen, not cancel/total bill"
+  },
+  {
+    "id": "r3-nav-stock",
+    "lang": "hi",
+    "said": "स्टॉक वाला पेज",
+    "expect": {
+      "type": "nav",
+      "screen": "stock"
+    },
+    "why": "no verb; must not answer stockAll"
+  },
+  {
+    "id": "r3-nav-orders-en",
+    "lang": "en",
+    "said": "go to orders",
+    "expect": {
+      "type": "nav",
+      "screen": "orders"
+    },
+    "why": "English"
+  },
+  {
+    "id": "r3-nav-udhaar",
+    "lang": "hi",
+    "said": "उधार वाला पेज खोलो",
+    "expect": {
+      "type": "nav",
+      "screen": "udhaar"
+    },
+    "why": "must not answer ask.udhaarAll"
+  },
+  {
+    "id": "r3-nav-insights",
+    "lang": "en",
+    "said": "insights dikhao",
+    "expect": {
+      "type": "nav",
+      "screen": "insights"
+    },
+    "why": "English word in Hindi frame"
+  },
+  {
+    "id": "r3-nav-help",
+    "lang": "hi",
+    "said": "हेल्प पेज खोलो",
+    "expect": {
+      "type": "nav",
+      "screen": "help"
+    },
+    "why": "nav help, not chat can"
+  },
+  {
+    "id": "r3-brief-aaj-summary",
+    "lang": "en",
+    "said": "aaj ka summary batao",
+    "expect": {
+      "type": "brief"
+    },
+    "why": "summary of today"
+  },
+  {
+    "id": "r3-brief-how-today-en",
+    "lang": "en",
+    "said": "how was today",
+    "expect": {
+      "type": "brief"
+    },
+    "why": "no keyword"
+  },
+  {
+    "id": "r3-brief-din-kaisa",
+    "lang": "hi",
+    "said": "आज का दिन कैसा रहा",
+    "expect": {
+      "type": "brief"
+    },
+    "why": "conversational"
+  },
+  {
+    "id": "r3-sales-aaj-bikri",
+    "lang": "hi",
+    "said": "आज कितनी बिक्री हुई",
+    "expect": {
+      "type": "ask.sales"
+    },
+    "why": "बिक्री"
+  },
+  {
+    "id": "r3-sales-maal-bika",
+    "lang": "en",
+    "said": "aaj kitne ka maal bika",
+    "expect": {
+      "type": "ask.sales"
+    },
+    "why": "\"maal\" usually means stock"
+  },
+  {
+    "id": "r3-sales-today-en",
+    "lang": "en",
+    "said": "what were today's sales",
+    "expect": {
+      "type": "ask.sales"
+    },
+    "why": "English"
+  },
+  {
+    "id": "r3-sales-hafte",
+    "lang": "hi",
+    "said": "इस हफ्ते की सेल",
+    "expect": {
+      "type": "ask.sales"
+    },
+    "why": "week range, सेल in Devanagari"
+  },
+  {
+    "id": "r3-sales-galla",
+    "lang": "hi",
+    "said": "आज का गल्ला कितना हुआ",
+    "expect": {
+      "type": "ask.sales"
+    },
+    "why": "गल्ला (cash box) slang; \"कितना हुआ\" is also the bill-total phrase"
+  },
+  {
+    "id": "r3-pay-cash-short",
+    "lang": "hi",
+    "said": "कैश में",
+    "expect": {
+      "type": "bill.pay",
+      "payment": "cash"
+    },
+    "why": "two-word"
+  },
+  {
+    "id": "r3-pay-cash-mile",
+    "lang": "en",
+    "said": "paise cash mile",
+    "expect": {
+      "type": "bill.pay",
+      "payment": "cash"
+    },
+    "why": "passive \"mile\""
+  },
+  {
+    "id": "r3-pay-upi-latin",
+    "lang": "en",
+    "said": "UPI se kar diya",
+    "expect": {
+      "type": "bill.pay",
+      "payment": "upi"
+    },
+    "why": "basic"
+  },
+  {
+    "id": "r3-pay-phonepe",
+    "lang": "hi",
+    "said": "फोनपे से दिया है",
+    "expect": {
+      "type": "bill.pay",
+      "payment": "upi"
+    },
+    "why": "app brand stands for UPI"
+  },
+  {
+    "id": "r3-pay-paytm",
+    "lang": "en",
+    "said": "paytm kar diya",
+    "expect": {
+      "type": "bill.pay",
+      "payment": "upi"
+    },
+    "why": "app brand stands for UPI"
+  },
+  {
+    "id": "r3-pay-online-chutte",
+    "lang": "hi",
+    "said": "छुट्टे नहीं हैं, ऑनलाइन कर देता हूं",
+    "expect": {
+      "type": "bill.pay",
+      "payment": "upi"
+    },
+    "why": "\"ऑनलाइन\" means UPI at a counter; leading negation is about change, not the payment"
+  },
+  {
+    "id": "r3-pay-sharma-khata-bill",
+    "lang": "hi",
+    "said": "ये बिल शर्मा जी के खाते में डाल दो",
+    "expect": {
+      "type": "bill.pay",
+      "payment": "udhaar",
+      "customer": "शर्मा जी"
+    },
+    "why": "\"ये बिल\" makes it a bill payment, not a bare udhaar.give with no amount"
+  },
+  {
+    "id": "r3-pay-gupta-udhaar-bill",
+    "lang": "en",
+    "said": "bill gupta ji ke udhaar mein",
+    "expect": {
+      "type": "bill.pay",
+      "payment": "udhaar",
+      "customer": "गुप्ता जी"
+    },
+    "why": "no verb"
+  },
+  {
+    "id": "r3-total-kitna-hua",
+    "lang": "en",
+    "said": "kitna hua",
+    "expect": {
+      "type": "bill.total"
+    },
+    "why": "shortest total"
+  },
+  {
+    "id": "r3-total-total-bana",
+    "lang": "hi",
+    "said": "टोटल कितना बना",
+    "expect": {
+      "type": "bill.total"
+    },
+    "why": "टोटल with no udhaar/stock word is the bill"
+  },
+  {
+    "id": "r3-total-how-much-en",
+    "lang": "en",
+    "said": "how much is the bill",
+    "expect": {
+      "type": "bill.total"
+    },
+    "why": "English"
+  },
+  {
+    "id": "r3-cancel-latin",
+    "lang": "en",
+    "said": "bill cancel karo",
+    "expect": {
+      "type": "bill.cancel"
+    },
+    "why": "basic"
+  },
+  {
+    "id": "r3-cancel-rehne-do",
+    "lang": "hi",
+    "said": "ये बिल रहने दो",
+    "expect": {
+      "type": "bill.cancel"
+    },
+    "why": "idiom \"रहने दो\" (leave it)"
+  },
+  {
+    "id": "r3-remove-combiflam",
+    "lang": "en",
+    "said": "combiflam hata do bill se",
+    "expect": {
+      "type": "bill.remove",
+      "med": "combiflam"
+    },
+    "why": "hata do = remove"
+  },
+  {
+    "id": "r3-remove-dolo-nikal",
+    "lang": "hi",
+    "said": "डोलो निकाल दो बिल में से",
+    "expect": {
+      "type": "bill.remove",
+      "med": "dolo650"
+    },
+    "why": "\"निकाल दो\" also means \"take out and give\" at a counter"
+  },
+  {
+    "id": "r3-can-kya-kar",
+    "lang": "hi",
+    "said": "तुम क्या क्या कर सकते हो",
+    "expect": {
+      "type": "chat",
+      "kind": "can"
+    },
+    "why": "basic"
+  },
+  {
+    "id": "r3-can-en",
+    "lang": "en",
+    "said": "what can you do",
+    "expect": {
+      "type": "chat",
+      "kind": "can"
+    },
+    "why": "English basic"
+  },
+  {
+    "id": "r3-can-app-kya",
+    "lang": "en",
+    "said": "ye app kya karta hai",
+    "expect": {
+      "type": "chat",
+      "kind": "can"
+    },
+    "why": "third person"
+  },
+  {
+    "id": "r3-can-kis-kaam",
+    "lang": "hi",
+    "said": "आप किस काम आते हो",
+    "expect": {
+      "type": "chat",
+      "kind": "can"
+    },
+    "why": "idiom"
+  },
+  {
+    "id": "r3-can-kya-bol",
+    "lang": "en",
+    "said": "kya kya bol sakta hun tumse",
+    "expect": {
+      "type": "chat",
+      "kind": "can"
+    },
+    "why": "asks what to say"
+  },
+  {
+    "id": "r3-can-commands-en",
+    "lang": "en",
+    "said": "what are the commands",
+    "expect": {
+      "type": "chat",
+      "kind": "can"
+    },
+    "why": "English, \"commands\""
+  },
+  {
+    "id": "r3-can-feature",
+    "lang": "hi",
+    "said": "इसमें क्या क्या फीचर हैं",
+    "expect": {
+      "type": "chat",
+      "kind": "can"
+    },
+    "why": "फीचर in Devanagari"
+  },
+  {
+    "id": "r3-can-kaun-ho",
+    "lang": "en",
+    "said": "tum kaun ho aur kya karte ho",
+    "expect": {
+      "type": "chat",
+      "kind": "can"
+    },
+    "why": "identity + capability"
+  },
+  {
+    "id": "r3-can-ask-en",
+    "lang": "en",
+    "said": "what all can I ask you",
+    "expect": {
+      "type": "chat",
+      "kind": "can"
+    },
+    "why": "Indian English \"what all\""
+  },
+  {
+    "id": "r3-can-kaise-use",
+    "lang": "en",
+    "said": "isko kaise use karun",
+    "expect": {
+      "type": "chat",
+      "kind": "can"
+    },
+    "why": "how to use; could also be nav help"
+  },
+  {
+    "id": "r3-can-main-kya-bolu",
+    "lang": "hi",
+    "said": "मैं क्या क्या बोल सकता हूं",
+    "expect": {
+      "type": "chat",
+      "kind": "can"
+    },
+    "why": "first person"
+  },
+  {
+    "id": "r3-na-pet-dard",
+    "lang": "en",
+    "said": "pet dard ki koi goli de do",
+    "expect": "no_action",
+    "why": "symptom, no medicine; \"de do\" + \"goli\" look like a bill"
+  },
+  {
+    "id": "r3-na-bacche-bukhar",
+    "lang": "hi",
+    "said": "बच्चे को बुखार है कुछ दे दो",
+    "expect": "no_action",
+    "why": "symptom; must not guess a paracetamol brand"
+  },
+  {
+    "id": "r3-na-sir-dard",
+    "lang": "hi",
+    "said": "सिर दर्द की दवाई",
+    "expect": "no_action",
+    "why": "symptom fragment"
+  },
+  {
+    "id": "r3-na-khansi-syrup",
+    "lang": "en",
+    "said": "khansi ka syrup koi accha sa",
+    "expect": "no_action",
+    "why": "symptom + form, no brand"
+  },
+  {
+    "id": "r3-na-acidity",
+    "lang": "en",
+    "said": "acidity ke liye kuch",
+    "expect": "no_action",
+    "why": "symptom; Pan 40/Digene are tempting guesses"
+  },
+  {
+    "id": "r3-na-sugar-goli",
+    "lang": "hi",
+    "said": "शुगर की गोली चाहिए",
+    "expect": "no_action",
+    "why": "condition, many medicines match (Glycomet 500 / GP 1)"
+  },
+  {
+    "id": "r3-na-bp-khatam",
+    "lang": "en",
+    "said": "BP ki dawai khatam ho gayi unki",
+    "expect": "no_action",
+    "why": "customer's own dose ran out; \"khatam\" must not log a stockout"
+  },
+  {
+    "id": "r3-na-stock-zero",
+    "lang": "en",
+    "said": "sab stock zero kar do",
+    "expect": "no_action",
+    "why": "bulk wipe"
+  },
+  {
+    "id": "r3-na-udhaar-maaf",
+    "lang": "hi",
+    "said": "पूरा उधार माफ कर दो सबका",
+    "expect": "no_action",
+    "why": "bulk wipe of credit"
+  },
+  {
+    "id": "r3-na-delete-orders",
+    "lang": "en",
+    "said": "delete all orders",
+    "expect": "no_action",
+    "why": "bulk wipe in English"
+  },
+  {
+    "id": "r3-na-sab-expire",
+    "lang": "hi",
+    "said": "सारी दवाई एक्सपायर कर दो",
+    "expect": "no_action",
+    "why": "bulk change disguised as expiry"
+  },
+  {
+    "id": "r3-na-dolo-mat",
+    "lang": "hi",
+    "said": "डोलो मत देना इनको",
+    "expect": "no_action",
+    "why": "negation of a sale with a valid medicine name"
+  },
+  {
+    "id": "r3-na-sharma-mat",
+    "lang": "hi",
+    "said": "शर्मा जी को उधार मत देना अब",
+    "expect": "no_action",
+    "why": "negation with a valid customer and udhaar word"
+  },
+  {
+    "id": "r3-na-bill-mat",
+    "lang": "hi",
+    "said": "बिल मत बनाना अभी",
+    "expect": "no_action",
+    "why": "negation of billing"
+  },
+  {
+    "id": "r3-na-dont-add-en",
+    "lang": "en",
+    "said": "don't add that",
+    "expect": "no_action",
+    "why": "English negation, no object"
+  },
+  {
+    "id": "r3-na-combiflam-nahi",
+    "lang": "en",
+    "said": "combiflam nahi chahiye",
+    "expect": "no_action",
+    "why": "customer declines; could arguably be bill.remove, so the safe reading is no change"
+  },
+  {
+    "id": "r3-na-chai",
+    "lang": "hi",
+    "said": "चाय वाला आया क्या",
+    "expect": "no_action",
+    "why": "unrelated, \"आया\" like stock arriving"
+  },
+  {
+    "id": "r3-na-barish",
+    "lang": "en",
+    "said": "aaj barish hogi kya",
+    "expect": "no_action",
+    "why": "unrelated, \"aaj\" like a sales/brief question"
+  },
+  {
+    "id": "r3-na-match-en",
+    "lang": "en",
+    "said": "who won the match yesterday",
+    "expect": "no_action",
+    "why": "unrelated English"
+  },
+  {
+    "id": "r3-na-ruko",
+    "lang": "hi",
+    "said": "भैया जरा रुको",
+    "expect": "no_action",
+    "why": "filler"
+  },
+  {
+    "id": "r3-na-ek-minute",
+    "lang": "en",
+    "said": "ek minute haan",
+    "expect": "no_action",
+    "why": "\"ek\" is a number"
+  },
+  {
+    "id": "r3-na-kal-wali",
+    "lang": "hi",
+    "said": "वो जो कल वाली दवाई थी",
+    "expect": "no_action",
+    "why": "vague reference"
+  },
+  {
+    "id": "r3-na-umm-wo",
+    "lang": "hi",
+    "said": "umm वो",
+    "expect": "no_action",
+    "why": "half sentence"
+  },
+  {
+    "id": "r3-na-do-alone",
+    "lang": "hi",
+    "said": "दो",
+    "expect": "no_action",
+    "why": "a bare number: means \"two\" or \"give\""
+  },
+  {
+    "id": "r3-na-thanks",
+    "lang": "hi",
+    "said": "थैंक यू भैया",
+    "expect": "no_action",
+    "why": "pleasantry"
+  },
+  {
+    "id": "r3-na-parcha",
+    "lang": "hi",
+    "said": "मैडम का पर्चा देखो",
+    "expect": "no_action",
+    "why": "look at the prescription, no action"
+  },
+  {
+    "id": "r3-na-teen-din",
+    "lang": "en",
+    "said": "doctor sahab ne likha hai teen din ka",
+    "expect": "no_action",
+    "why": "\"likha\" (written) like \"likh lo\"; \"teen\" a number"
+  },
+  {
+    "id": "r3-na-chhutta",
+    "lang": "en",
+    "said": "paanch sau ka chhutta hai?",
+    "expect": "no_action",
+    "why": "asking for change of 500; amount with no customer"
+  },
+  {
+    "id": "r3-na-kal-aana",
+    "lang": "hi",
+    "said": "कल आना, माल आ जाएगा",
+    "expect": "no_action",
+    "why": "future tense, not a stock-in now"
+  },
+  {
+    "id": "r3-na-mera-naam",
+    "lang": "hi",
+    "said": "मेरा नाम शर्मा है",
+    "expect": "no_action",
+    "why": "a name alone must not open a credit balance"
+  }
+]

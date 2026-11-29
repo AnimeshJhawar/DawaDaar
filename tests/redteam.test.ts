@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import round1 from './corpus/redteam.json';
 import round2 from './corpus/redteam2.json';
+import round3 from './corpus/redteam3.json';
 import { demoState } from '../src/data/seed';
 import { interpret, type Intent } from '../src/domain/intents';
 import { matchName } from '../src/domain/match';
@@ -49,7 +50,9 @@ function matches(got: Intent, e: Exp): boolean {
 const show = (i: Intent): string => JSON.stringify(i, (k, v) => (k === 'medicine' || k === 'candidates' || k === 'guesses' ? (Array.isArray(v) ? v.map((m: { id: string }) => m.id) : v?.id ?? v) : v)).slice(0, 160);
 
 // Round 1 was used to fix the parser. Round 2 was written afterwards by a different author, as a held-out check.
-const ROUNDS: [string, Case[], number][] = [['round 1', round1 as Case[], 0.97], ['round 2 (held out)', round2 as Case[], 0.97]];
+// Round 3 was written blind on 29 Nov by a fresh agent that never read the parser; the rules alone get 155/179 and the AI
+// takes most of the rest on the live site (npm run eval:ai). No unsafe line is allowed in any round.
+const ROUNDS: [string, Case[], number][] = [['round 1', round1 as Case[], 0.97], ['round 2 (held out)', round2 as Case[], 0.97], ['round 3 (blind, 29 Nov)', round3 as Case[], 0.85]];
 
 describe.each(ROUNDS)('red-team corpus, %s', (name, list, min) => {
   it('scores the parser and never acts on a no_action line', () => {

@@ -170,6 +170,16 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
           const nb = latin(normalize(b).replace(/ /g, ''));
           const lj = latin(joined);
           let s = span === 2 && lj.length >= 4 && nb.startsWith(lj) && nb.length - lj.length <= 2 ? Math.max(0.8, wordScore(joined, b)) : wordScore(joined, b);
+          // A brand and its form said as one word ("digenesyrup", "crocinadvance"): sure when the rest is this
+          // medicine's own form or strength word, otherwise only good enough to ask "X?".
+          if (span === 1 && nb.length >= 4 && lj.length > nb.length + 1 && lj.startsWith(nb)) {
+            const rest = lj.slice(nb.length);
+            const own = m.variant.some((v) => latin(normalize(v).replace(/ /g, '')) === rest);
+            s = Math.max(s, own ? 0.95 : 0.75);
+          }
+          // Recognizers swap ो/ौ and े/ै ("डौलो" for डोलो): read the spoken word with them folded, but only well enough
+          // to ask "डोलो 650?", never to bill without asking.
+          if (/[ौै]/.test(joined)) s = Math.max(s, Math.min(wordScore(joined.replace(/ौ/g, 'ो').replace(/ै/g, 'े'), b), 0.85));
           // Two consonants say little ("rahul" and "oral" are both r-l): such a word must be close to count.
           if (s < 0.85 && skeleton(lj).length <= 2) s = 0;
           // Three spoken pieces ("zinc o vit") count only when they join into the name almost exactly.
