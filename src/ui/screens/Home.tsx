@@ -8,6 +8,7 @@ import type { Medicine } from '../../domain/types';
 import { useAppState } from '../../store/store';
 import { money, startOfDay } from '../format';
 import { setScreen } from '../ui';
+import { HOME_EXAMPLES } from '../examples';
 import { openAssistant, tryLine } from '../voiceSession';
 
 type Row = { key: string; count: number; title: string; sub: string; action: string; tone: string; go: () => void };
@@ -32,7 +33,7 @@ export default function Home() {
     { key: 'orders', count: open.length, title: L('खुले ऑर्डर', 'Open orders'), sub: L(`${suppliers} सप्लायर से`, `From ${suppliers} ${suppliers === 1 ? 'supplier' : 'suppliers'}`), action: L('देखें', 'Track'), tone: 'bg-blue/10 text-blue', go: () => setScreen('orders') },
   ].filter((r) => r.count > 0);
   const [allRows, setAllRows] = useState(false);
-  const examples = hi ? ['दो पत्ते डोलो, एक क्रोसिन', 'ज़िंकोविट नहीं है', 'शर्मा जी का दो सौ उधार'] : ['two strips dolo and one crocin', 'no zincovit', 'sharma owes two hundred'];
+  const examples = HOME_EXAMPLES.map((e) => (hi ? e.hi : e.en));
   const recent = s.bills.slice(-6).reverse();
   const time = (at: number) => new Date(at).toLocaleTimeString(hi ? 'hi-IN' : 'en-IN', { hour: 'numeric', minute: '2-digit' });
   const pay = { cash: [L('नकद', 'Cash'), 'bg-line text-ink'], upi: ['UPI', 'bg-green/10 text-green'], udhaar: [L('उधार', 'Credit'), 'bg-blue/10 text-blue'] } as const;

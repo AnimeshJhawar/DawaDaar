@@ -7,6 +7,7 @@ import { qtyLabel } from '../../voice/conversation';
 import { money } from '../format';
 import { PersonIcon, phoneText } from '../Person';
 import { JustNow, useSpot } from '../Spot';
+import { Select } from '../Select';
 import { tap } from '../ui';
 
 const lFor = (lang: Lang) => (hi: string, en: string) => (lang === 'hi' ? hi : en);
@@ -48,12 +49,8 @@ export function Invoice({ s }: { s: AppState }) {
           {known?.phone && <p className="whitespace-nowrap text-sm text-muted">{phoneText(known.phone)}</p>}
           {s.billFor && !known && <p className="text-sm text-muted">{L('नया ग्राहक', 'New customer')}</p>}
         </div>
-        <select value={s.billFor ?? ''} onChange={(e) => setBillFor(e.target.value || null)} aria-label={L('ग्राहक चुनें', 'Pick customer')} title={L('ग्राहक चुनें', 'Pick customer')}
-          className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm @md:w-auto @md:max-w-[14rem]">
-          <option value="">{L('बिना नाम का ग्राहक', 'Walk-in customer')}</option>
-          {s.billFor && !known && <option value={s.billFor}>{s.billFor}</option>}
-          {s.customers.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
-        </select>
+        <Select value={s.billFor ?? ''} onChange={(v) => setBillFor(v || null)} label={L('ग्राहक चुनें', 'Pick customer')} className="w-full text-sm @md:w-56"
+          options={[{ value: '', label: L('बिना नाम का ग्राहक', 'Walk-in customer') }, ...(s.billFor && !known ? [{ value: s.billFor, label: s.billFor }] : []), ...s.customers.map((c) => ({ value: c.name, label: c.name }))]} />
       </div>
 
       <div role="table" aria-label={t('openBill', lang)}>

@@ -3,6 +3,7 @@ import { useAppState } from '../../store/store';
 import { tryLine } from '../voiceSession';
 import WhyStrip from '../WhyStrip';
 import { setScreen } from '../ui';
+import { SPACE_HELP } from '../spaceHelp';
 
 type Example = { hi: string; en: string; noteHi: string; noteEn: string };
 type Group = { titleHi: string; titleEn: string; items: Example[] };
@@ -58,6 +59,10 @@ export default function Help() {
         </ol>
         <p className="mt-3 text-sm opacity-90">{L('ज़्यादातर बातें फ़ोन पर ही समझी जाती हैं। कोई बात समझ न आए तो वो लाइन (दवाओं और ग्राहकों के नाम के साथ) AI को भेजी जा सकती है, जो उसे सीधी भाषा में लिखता है; फिर भी काम आपकी "हाँ" पर ही होता है।', 'Most lines are understood on the phone itself. A line it cannot understand may be sent, with your medicine and customer names, to an AI service that rewrites it; it still acts only on your "yes".')}</p>
         <p className="mt-3 text-sm opacity-90">{L('रोकना हो तो "रुको" बोलिए या ✕ दबाइए। माइक नहीं है तो "लिखें" दबाकर लिखिए।', 'To stop, say "stop" or tap ✕. No microphone? Tap "Type" and write the same line.')}</p>
+        {/* On a computer, the Space key does what the mic does. */}
+        <ul className="mt-3 hidden space-y-1 text-sm lg:block">
+          {SPACE_HELP.map((h) => <li key={h.keys}>{L(h.hi, `${h.keys} Space ${h.en}`)}</li>)}
+        </ul>
       </section>
 
       <section className="space-y-3">
