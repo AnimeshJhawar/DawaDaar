@@ -328,6 +328,11 @@
   .langs span { font-size: 16px; font-weight: 600; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 5px 14px; }
 
   .catx .stage { min-height: 230px; } .catx .stage h3 { font-size: 22px; } .catx .m { font-size: 17px; }
+  .panel.tp .bd { gap: 6px; padding: 10px 14px 12px; } .panel.tp .m { font-size: 15.5px; padding: 6px 12px; }
+  .bcard { width: 100%; margin-top: 7px; border-collapse: separate; border-spacing: 0; background: var(--card); border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; font-weight: 400; }
+  .bcard th { text-align: left; font-weight: 600; color: var(--muted); padding: 4px 9px; border-bottom: 1px solid var(--line); }
+  .bcard td { padding: 4px 9px; } .bcard th:last-child, .bcard td:last-child { text-align: right; } .bcard td:nth-child(2) { color: var(--muted); }
+  .bcard .tot td { font-weight: 700; border-top: 1px solid var(--line); color: var(--ink); }
   /* screen view, for the commentable copy: each slide fits the width and sits on a desk */
   @media screen {
     html, body { background: #E6E1D6; }
@@ -355,18 +360,17 @@
       </div>
     </div>
     <div style="display:flex; flex-direction:column; gap:22px; align-items:flex-end">
-    <div class="panel lg" style="align-self:stretch">
+    <div class="panel tp" style="align-self:stretch">
       <div class="hd"><img src="shots/mark-light.png" alt=""><div><b>DawaDaar</b><span><i></i>DawaDaar is listening...</span></div></div>
       <div class="bd">
-        <div class="who r">You</div>
-        <div class="m me">रमेश वर्मा के नाम दो पत्ते डोलो</div>
-        <div class="who">DawaDaar</div>
-        <div class="m app">बिल में जोड़ा: डोलो 650 2 पत्ते। कुल ₹66। और कुछ?</div>
-        <div class="pchips"><span class="pchip">नकद मिला</span><span class="pchip">UPI से मिला</span><span class="pchip on">उधार में</span></div>
-        <div class="who r">You</div>
-        <div class="m me">उधार में</div>
-        <div class="m app">कुल ₹66, रमेश वर्मा के खाते में। बिल सेव कर दूं?</div>
-        <div class="pchips"><span class="pchip on">हाँ</span><span class="pchip">नहीं</span></div>
+        <div class="m me">Add Electral Powder quantity 5</div>
+        <div class="m app">Electral Powder 5 tubes: add to the bill, the order book, or both?</div>
+        <div class="pchips"><span class="pchip on">Bill</span><span class="pchip">Order book</span><span class="pchip">Both</span></div>
+        <div class="m app">Whose name is the bill in?</div>
+        <div class="m me">Ramesh Verma</div>
+        <div class="m app">Added to the bill: Electral Powder 5 tubes. Total ₹110.
+          <table class="bcard"><tr><th>Medicine</th><th>Qty</th><th>Amount</th></tr><tr><td>Electral Powder</td><td>5 tubes</td><td>₹110</td></tr><tr class="tot"><td>Total</td><td></td><td>₹110</td></tr></table>
+        </div>
       </div>
     </div>
     <div style="display:flex; align-items:center; gap:18px">
