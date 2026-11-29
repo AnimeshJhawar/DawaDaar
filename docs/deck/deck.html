@@ -204,6 +204,52 @@
   .links .k { color: var(--muted); font-weight: 600; font-size: 20px; padding-top: 4px; text-transform: uppercase; letter-spacing: 0.08em; }
   .links .v { font-weight: 600; }
   .links .v a { color: var(--ink); text-decoration: none; border-bottom: 2px solid var(--saffron); }
+  /* screenshots */
+  .shot { position: relative; flex: none; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 6px 20px rgba(29,27,22,0.08); }
+  .shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: left top; }
+  .shot.crop img { position: absolute; max-width: none; height: auto; object-fit: fill; }
+  .cap { font-size: 14px; line-height: 1.35; color: var(--muted); margin-top: 8px; }
+  .cap b { color: var(--ink); font-weight: 600; }
+
+  /* vertical steps */
+  .vs { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; }
+  .vs .k { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--green); color: #fff; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+  .vs.first .k { background: var(--saffron); color: var(--ink); }
+  .vs h3 { font-size: 19px; }
+  .vs p { font-size: 16px; line-height: 1.38; color: var(--muted); margin-top: 1px; }
+  .vs .b { font-size: 16px; max-width: 100%; margin-top: 6px; padding: 6px 13px 5px; }
+
+  /* feature cards with a thumbnail */
+  .fcard { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; }
+  .fcard .shot { border: none; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+  .fcard .body { padding: 12px 18px 12px; }
+  .fcard h3 { font-size: 21px; color: var(--green); }
+  .fcard .say { margin-top: 6px; font-size: 16px; line-height: 1.35; background: var(--saffron-tint); border: 1px solid #F6D3A0; border-radius: 14px; padding: 4px 12px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 14px; }
+  .grid4 .feat { padding: 12px 16px; }
+  .grid4 .feat h3 { font-size: 19px; }
+  .grid4 .feat p { font-size: 15px; margin-top: 3px; line-height: 1.36; }
+
+  /* deps, denser */
+  table.deps.tight { margin-top: 20px; }
+  table.deps.tight th { padding: 10px 18px; font-size: 13px; }
+  table.deps.tight td { font-size: 16px; line-height: 1.36; padding: 9px 18px; }
+  table.deps.tight td:first-child { width: 205px; }
+  table.deps.tight td:nth-child(2) { width: 410px; }
+
+  /* launch */
+  .tl.tight { margin-top: 30px; }
+  .tl.tight .ph h3 { font-size: 20px; margin-top: 12px; }
+  .tl.tight .ph p { font-size: 15px; line-height: 1.38; }
+  .tl.tight .ph .when { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--saffron); margin-top: 10px; }
+  .tl.tight .ph.first .when { color: #9A5A0B; }
+  .metrics.tight { margin-bottom: 30px; gap: 14px; }
+  .metrics.tight .card { padding: 13px 18px; }
+  .metrics.tight .card p { font-size: 15px; }
+  .zero .n { white-space: nowrap; }
+  .zero.tight { margin-top: 14px; }
+  .zero.tight .n { font-size: 38px; }
+  .zero.tight p { font-size: 16px; }
 </style>
 </head>
 <body>
@@ -216,7 +262,7 @@
   <p class="meaning">"Keeper of medicines." Historically, the court official who kept the inkstand and wrote everything down.</p>
   <p class="tag">A voice-first point of sale for India's<br>small pharmacies. <span class="green">Tap once and just talk.</span></p>
   <div class="mic"><span class="dot"></span>बोलिए</div>
-  <div class="foot" style="bottom:34px"><span>Team <b>J.O.A.T</b></span><span>dawadar.netlify.app</span></div>
+  <div class="foot" style="bottom:34px"><span>Team <b>J.O.A.T</b></span><span>dawadaar.up.railway.app</span></div>
   <div class="band"></div>
 </section>
 
@@ -250,312 +296,7 @@
   <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>02</span></div>
 </section>
 
-<!-- 3. Solution -->
-<section class="slide">
-  <p class="kicker">The solution</p>
-  <div class="row" style="gap:56px; flex:1;">
-    <div style="width:470px; flex:none;">
-      <h2 style="font-size:46px">One saffron button.<br>Then just talk.</h2>
-      <p class="lede" style="font-size:20px">DawaDaar greets you, listens until you stop, does the work, answers out loud, asks only what it needs and closes when the job is done. Hindi, English and Hinglish.</p>
-      <div style="margin-top:34px"><div class="mic"><span class="dot"></span>बोलिए</div></div>
-      <p class="src" style="margin-top:30px">Replies as the app words them, in the demo shop. Prices are the demo list's MRPs: Dolo 650 ₹33 a strip, Crocin Advance ₹28.</p>
-    </div>
-    <div class="grow">
-      <div class="chat tight">
-        <div class="b d"><small>DawaDaar</small>नमस्ते! बोलिए, क्या करना है?</div>
-        <div class="b p"><small>Counter</small>दो पत्ते डोलो, एक क्रोसिन</div>
-        <div class="b d"><small>DawaDaar</small>क्रोसिन 650 या क्रोसिन एडवांस?</div>
-        <div class="b p"><small>Counter</small>एडवांस</div>
-        <div class="b d"><small>DawaDaar</small>बिल: डोलो 650 2 पत्ते, क्रोसिन एडवांस 1 पत्ता। कुल ₹94।
-          <div class="chips"><span class="chip">नकद</span><span class="chip">UPI</span><span class="chip">उधार</span></div></div>
-        <div class="b p"><small>Counter</small>UPI</div>
-        <div class="b d"><small>DawaDaar</small>कुल ₹94, UPI। बिल सेव कर दूं?</div>
-        <div class="b p"><small>Counter</small>हाँ</div>
-        <div class="b d"><small>DawaDaar</small>बिल सेव हुआ, ₹94। <span class="chip" style="margin-left:6px">व्हाट्सऐप पर भेजें</span></div>
-      </div>
-    </div>
-  </div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>03</span></div>
-</section>
-
-<!-- 4. Flow diagram -->
-<section class="slide">
-  <p class="kicker">How a turn works</p>
-  <h2>Tap once, talk, it acts, it closes.</h2>
-  <p class="lede">No menus and no forms. One tap starts a short conversation that ends by itself.</p>
-  <div class="flow">
-    <div class="step s1">
-      <span class="num">Step 1</span>
-      <h3>Tap once</h3>
-      <p>The one saffron button. DawaDaar greets and starts listening.</p>
-      <div style="margin-top:auto"><div class="mic" style="font-size:22px; padding:8px 22px 8px 10px; box-shadow:none"><span class="dot" style="width:34px;height:34px"></span>बोलिए</div></div>
-    </div>
-    <div class="arrow"><i></i></div>
-    <div class="step">
-      <span class="num">Step 2</span>
-      <h3>Talk</h3>
-      <p>Say it the way you say it to a helper. It listens until you stop.</p>
-      <div class="b p">पाँच गोली डोलो</div>
-    </div>
-    <div class="arrow"><i></i></div>
-    <div class="step">
-      <span class="num">Step 3</span>
-      <h3>It acts</h3>
-      <p>Matches the shop's own list, takes the earliest expiry batch, prices at its MRP, reads it back.</p>
-      <div class="b d">बिल: डोलो 650 5 गोली। कुल ₹11।</div>
-    </div>
-    <div class="arrow"><i></i></div>
-    <div class="step s4">
-      <span class="num">Step 4</span>
-      <h3>It closes</h3>
-      <p>Saves only after a yes, shares on WhatsApp, and ends the session.</p>
-      <div class="b d">बिल सेव हुआ, ₹11।</div>
-    </div>
-  </div>
-  <div class="loopnote"><span class="pill">Only if needed</span>Between steps 3 and 4 it asks one short question, like "क्रोसिन 650 या क्रोसिन एडवांस?" or "किसके खाते में?", and waits for the answer.</div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>04</span></div>
-</section>
-
-<!-- 4b. Understanding -->
-<section class="slide">
-  <p class="kicker">Understanding messy speech</p>
-  <h2>Rules first. AI only when they miss. Your "yes" always.</h2>
-  <div class="flow">
-    <div class="step s1">
-      <span class="num">Most lines</span>
-      <h3>Rules, on the phone</h3>
-      <p>Pharmacy grammar written for the counter: Hindi, English and Hinglish, number words, strips and loose tablets, look-alikes. Instant, offline, free.</p>
-      <div class="b p">दो पत्ते डोलो, एक क्रोसिन</div>
-    </div>
-    <div class="arrow"><i></i></div>
-    <div class="step">
-      <span class="num">The rest</span>
-      <h3>Open-source AI rewrites it</h3>
-      <p>Only the line and the shop's medicine names go to our relay. The model may only use names from that list, and never picks a medicine from a symptom.</p>
-      <div class="b p">एलेग्रा वाला माल दस पत्ता कम पड़ जाएगा, बोल देना लक्ष्मी को</div>
-    </div>
-    <div class="arrow"><i></i></div>
-    <div class="step s4">
-      <span class="num">Always</span>
-      <h3>Read back, then act</h3>
-      <p>DawaDaar says what it understood and acts only on "yes", through the same rules and checks. Not shop work? It says so politely.</p>
-      <div class="b d">समझा: "एलेग्रा 120 दस पत्ते मंगवाने हैं"। सही है?</div>
-    </div>
-  </div>
-  <div class="loopnote"><span class="pill">If the AI is off or slow</span>The app answers exactly as it does without it. The demo, the Docker image and every guardrail work with no API key.</div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>05</span></div>
-</section>
-
-<!-- 5. Features -->
-<section class="slide">
-  <p class="kicker">What works today</p>
-  <h2>The whole counter, by voice.</h2>
-  <div class="grid3">
-    <div class="feat">
-      <h3>Billing</h3>
-      <p>Strips or loose tablets. Earliest expiry first, at that batch's MRP. Cash, UPI or credit, bill shared on WhatsApp.</p>
-      <div class="say">"five tablets of dolo"</div>
-    </div>
-    <div class="feat">
-      <h3>Stock in</h3>
-      <p>Supplier, quantity, batch and expiry in one sentence. Everything is read back before saving.</p>
-      <div class="say">लक्ष्मी ट्रेडर्स से पचास पत्ते डोलो आए, बैच AB12, एक्सपायरी मार्च 2027</div>
-    </div>
-    <div class="feat">
-      <h3>Order book</h3>
-      <p>Grouped by supplier and sent on WhatsApp. A missed sale goes in with one yes.</p>
-      <div class="say">ऑर्डर लिस्ट</div>
-    </div>
-    <div class="feat">
-      <h3>Credit ledger</h3>
-      <p>Credit and payments by voice, with running balances and WhatsApp reminders.</p>
-      <div class="say">शर्मा जी का दो सौ उधार</div>
-    </div>
-    <div class="feat">
-      <h3>The day, spoken</h3>
-      <p>DawaDaar speaks first: sales, what customers asked for and did not get, what is expiring, who owes on credit. Then it offers the order list.</p>
-      <div class="say">आज का हिसाब</div>
-    </div>
-    <div class="feat">
-      <h3>Customer mode</h3>
-      <p>A customer records a voice note asking for a medicine. The shop answers है or नहीं by voice.</p>
-      <div class="say">मुझे टेल्मा 40 चाहिए</div>
-    </div>
-  </div>
-  <div class="strip">
-    <span class="hi">About 1,080 tests · blind red-team 139/140, 0 unsafe</span>
-    <span>Installable</span>
-    <span>Offline for taps</span>
-    <span>Data stays on the device</span>
-    <span>Runs with no API key</span>
-  </div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>06</span></div>
-</section>
-
-<!-- 5b. Everything, by voice (1 of 2) -->
-<section class="slide">
-  <p class="kicker">Every feature · 1 of 2</p>
-  <h2>Everything it does, by voice.</h2>
-  <div class="grid3 all">
-    <div class="feat">
-      <h3>Billing</h3>
-      <div class="say">दो पत्ते डोलो, एक क्रोसिन</div>
-      <ul class="mini">
-        <li>Adds invoice-style rows, priced from stock at MRP.</li>
-        <li><b>"make a bill for Ramesh Verma with 3 strips Glycomet"</b> puts the bill in that customer's name, with their phone.</li>
-        <li>Asks "Anything else?", then cash, UPI or credit.</li>
-        <li>Shares the bill on WhatsApp.</li>
-      </ul>
-    </div>
-    <div class="feat">
-      <h3>Orders</h3>
-      <div class="say">Zincovit order book में डालो</div>
-      <ul class="mini">
-        <li>Adds a row to the order book.</li>
-        <li>Sends the order to the supplier on WhatsApp.</li>
-        <li><b>"आगे कितनी गोली मंगवाई है?"</b> lists what is on order.</li>
-      </ul>
-    </div>
-    <div class="feat">
-      <h3>Stock</h3>
-      <div class="say">डोलो कितना बचा है?</div>
-      <ul class="mini">
-        <li>Stock in by voice adds batches, with batch number and expiry.</li>
-        <li>The oldest batch is sold first. Expired stock is never sold.</li>
-        <li>Lists of what is low and what is expiring.</li>
-      </ul>
-    </div>
-    <div class="feat">
-      <h3>Missed sales</h3>
-      <div class="say">नहीं है</div>
-      <ul class="mini">
-        <li>Becomes a missed-sale record.</li>
-        <li>Offers a same-salt substitute that is in stock.</li>
-        <li>Suggests it for the order book.</li>
-      </ul>
-    </div>
-    <div class="feat">
-      <h3>Credit</h3>
-      <div class="say">शर्मा जी का दो सौ उधार</div>
-      <ul class="mini">
-        <li>Credit and payments by voice, with running balances.</li>
-        <li>Credit reminders on WhatsApp, to the customer's number.</li>
-      </ul>
-    </div>
-    <div class="feat">
-      <h3>Reports and questions</h3>
-      <div class="say">पिछले 7 दिन में कितना धंधा हुआ?</div>
-      <ul class="mini">
-        <li>Also <b>"कल कितना धंधा हुआ?"</b> and <b>"सबसे ज्यादा मेरा क्या बिकता है?"</b></li>
-        <li>Answers in the chat with a table or a bar chart, and opens Reports on that date filter:</li>
-      </ul>
-      <div class="chips"><span class="chip">Today</span><span class="chip">Yesterday</span><span class="chip">7 days</span><span class="chip">30 days</span></div>
-    </div>
-  </div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>07</span></div>
-</section>
-
-<!-- 5c. Everything, by voice (2 of 2) -->
-<section class="slide">
-  <p class="kicker">Every feature · 2 of 2</p>
-  <h2>Everything it does, by voice, continued.</h2>
-  <div class="row" style="margin-top:26px; gap:22px">
-    <div class="card grow" style="padding:22px 28px">
-      <h3 class="green">The voice widget</h3>
-      <ul class="clean mid" style="margin-top:14px">
-        <li>A floating DawaDaar button on every screen.</li>
-        <li>The conversation opens in a chat widget that can be collapsed to a small bar and expanded again, not only closed.</li>
-        <li>Every voice action moves the app to the right screen and highlights the row just added, marked <span class="chip" style="font-size:14px">Just now</span></li>
-        <li>Talk over it to interrupt.</li>
-        <li>On a computer: hold <span class="key">Space</span> to talk, tap it twice to keep listening, tap once to stop.</li>
-      </ul>
-    </div>
-    <div style="width:500px; flex:none; display:flex; flex-direction:column; gap:14px">
-      <div class="card" style="padding:20px 24px">
-        <h3 class="green">Understanding and safety</h3>
-        <ul class="clean sm" style="margin-top:10px">
-          <li>A medicine name alone asks: stock, bill, order book or missed sale?</li>
-          <li><b>"what does that mean?"</b> is explained, not billed.</li>
-          <li>Nothing about money or stock is saved without a yes.</li>
-          <li>A symptom is never turned into a medicine.</li>
-          <li>Look-alike names are asked, never picked.</li>
-        </ul>
-      </div>
-      <div class="feat">
-        <h3>Customer mode</h3>
-        <p>The patient asks by voice. The shop answers है or नहीं.</p>
-        <div class="say">मुझे टेल्मा 40 चाहिए</div>
-      </div>
-    </div>
-  </div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>08</span></div>
-</section>
-
-<!-- 6. Safety -->
-<section class="slide">
-  <p class="kicker">Safety by design</p>
-  <h2>With medicine and money, it never guesses.</h2>
-  <div class="row" style="margin-top:34px; gap:56px">
-    <div class="grow">
-      <div class="rule"><span class="k">1</span><p>It only matches the shop's own medicine list, across Devanagari, Latin and Hinglish.</p></div>
-      <div class="rule"><span class="k">2</span><p>Look-alikes are never picked silently: Crocin 650 vs Crocin Advance, Montair 10 vs Montair LC.</p></div>
-      <div class="rule"><span class="k">3</span><p>A weak match is confirmed out loud before it is used.</p></div>
-      <div class="rule"><span class="k">4</span><p>Money and stock changes are saved only after a yes.</p></div>
-      <div class="rule"><span class="k">5</span><p>Every record has undo.</p></div>
-      <div class="rule"><span class="k">6</span><p>Counter guardrails: a big number (पांच vs पचास) is read back again, expired stock is refused, and a sudden MRP jump is called out against the old price.</p></div>
-    </div>
-    <div style="width:480px; flex:none">
-      <div class="ex">
-        <div class="lab">Look-alike</div>
-        <div class="chat">
-          <div class="b p">एक पत्ता मोंटेयर</div>
-          <div class="b d">मोंटेयर 10 या मोंटेयर एलसी?</div>
-        </div>
-      </div>
-      <div class="ex">
-        <div class="lab">Weak match</div>
-        <div class="chat">
-          <div class="b p">दो पत्ते पेंटासिड</div>
-          <div class="b d">पैंटोसिड 40?</div>
-        </div>
-      </div>
-      <div class="ex" style="margin-bottom:0">
-        <div class="lab">Yes before saving</div>
-        <div class="chat">
-          <div class="b d">कुल ₹94, नकद। बिल सेव कर दूं?</div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>09</span></div>
-</section>
-
-<!-- 7. Missed sales -->
-<section class="slide">
-  <p class="kicker">Missed sales</p>
-  <h2>A "नहीं है" becomes a record, a substitute and an order.</h2>
-  <div class="row" style="margin-top:34px; gap:56px">
-    <div class="grow">
-      <div class="chat">
-        <div class="b p"><small>Counter</small>एक पत्ता क्रोसिन 650</div>
-        <div class="b d"><small>DawaDaar</small>क्रोसिन 650 नहीं है, मिस नोट किया। डोलो 650 है, वो दे दूं?</div>
-        <div class="b p"><small>Counter</small>हाँ</div>
-        <div class="b d"><small>DawaDaar</small>क्रोसिन 650 ऑर्डर में डालूं?</div>
-        <div class="b p"><small>Counter</small>हाँ</div>
-        <div class="b d"><small>DawaDaar</small>ऑर्डर में डाला।</div>
-      </div>
-    </div>
-    <div style="width:500px; flex:none" class="outc">
-      <div class="card"><span class="ico">1</span><div><h3>The missed sale is recorded</h3><p>Reports show what customers asked for and the shop did not have, today and over the last 7 days.</p></div></div>
-      <div class="card"><span class="ico">2</span><div><h3>A same-salt substitute is offered</h3><p>Only one that is actually in stock. The sale is saved, not lost.</p></div></div>
-      <div class="card"><span class="ico">3</span><div><h3>It goes into the order book</h3><p>Grouped by supplier, ready to send on WhatsApp.</p></div></div>
-      <p class="src" style="font-size:15px">In customer mode, every नहीं the shop gives to a voice request is also recorded as a missed sale.</p>
-    </div>
-  </div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>10</span></div>
-</section>
-
-<!-- 8. Who and how many -->
+<!-- 3. Who and how many -->
 <section class="slide">
   <p class="kicker">Who it is for, and how many</p>
   <h2>The person behind the counter of India's neighbourhood chemist.</h2>
@@ -578,67 +319,228 @@
     </div>
   </div>
   <p class="src" style="margin-top:16px; font-size:15px">How records are kept today: we found no independent survey of billing software use among chemists, only vendor claims. What we can show is our own interview finding: missed requests are not written down at all.</p>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>11</span></div>
+  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>03</span></div>
 </section>
 
-<!-- 9. Dependencies -->
+<!-- 4. Solution -->
 <section class="slide">
-  <p class="kicker">Dependencies</p>
-  <h2>What it relies on, and what happens if that changes.</h2>
-  <table class="deps">
+  <p class="kicker">The solution</p>
+  <div class="row" style="gap:40px; flex:1; align-items:center;">
+    <div style="width:360px; flex:none;">
+      <h2 style="font-size:44px">One saffron button.<br>Then just talk.</h2>
+      <p class="lede" style="font-size:19px">DawaDaar is a point of sale the counter runs by voice. Say the bill, the stock that came in, the order or the credit, in Hindi, English or both. It does the work on the right screen, reads it back, and saves only after a yes.</p>
+      <div style="margin-top:26px"><div class="mic" style="font-size:24px; padding:10px 26px 10px 12px"><span class="dot" style="width:38px;height:38px"></span>बोलिए</div></div>
+    </div>
+    <div class="grow">
+      <div class="shot" style="width:720px; height:430px"><img src="shots/home.png" alt="DawaDaar home screen: Talk to DawaDaar, today's sales, needs attention and recent activity"></div>
+      <p class="cap">The home screen of the live app: today's sales, credit due, missed sales, and what needs attention. The saffron button is on every screen.</p>
+    </div>
+  </div>
+  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>04</span></div>
+</section>
+
+<!-- 5. How it works by voice -->
+<section class="slide">
+  <p class="kicker">How it works, by voice</p>
+  <h2 style="font-size:40px">Say the bill. It fills it in and asks how they paid.</h2>
+  <div class="row" style="gap:34px; margin-top:22px; align-items:flex-start;">
+    <div style="width:346px; flex:none;">
+      <div class="vs first"><span class="k">1</span><div><h3>Tap once, or hold Space</h3><p>DawaDaar greets and listens until you stop.</p></div></div>
+      <div class="vs"><span class="k">2</span><div><h3>Talk</h3><div class="b p">रमेश वर्मा के नाम बिल, दो पत्ते डोलो 650 और एक पत्ता अज़िथ्रल 500</div></div></div>
+      <div class="vs"><span class="k">3</span><div><h3>It acts on the right screen</h3><p>The Bill opens in Ramesh Verma's name with his phone, rows at MRP from the earliest-expiry batch, the new row marked "Just now". The chat shows the same bill as a table.</p></div></div>
+      <div class="vs" style="margin-bottom:0"><span class="k">4</span><div><h3>It closes</h3><p>Cash, UPI or Credit, saved only after a yes, shared on WhatsApp. Talk over it to interrupt.</p></div></div>
+    </div>
+    <div class="grow">
+      <div class="shot crop" style="width:740px; height:414px"><img src="shots/bill-voice.png" alt="A bill made by voice in Ramesh Verma's name, with the chat showing the bill table" style="width:902px; left:-153px; top:-56px"></div>
+      <p class="cap">Real screen: one spoken sentence made this bill. ₹185, Dolo 650 two strips, Azithral 500 one strip.</p>
+    </div>
+  </div>
+  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>05</span></div>
+</section>
+
+<!-- 6. Answers -->
+<section class="slide">
+  <p class="kicker">Ask the shop a question</p>
+  <h2 style="font-size:40px">It answers in the chat and opens the right screen.</h2>
+  <div class="row" style="gap:32px; margin-top:22px; align-items:flex-start;">
+    <div style="width:368px; flex:none;">
+      <div class="chat tight">
+        <div class="b p"><small>Counter</small>पिछले 7 दिन में कितना धंधा हुआ?</div>
+      </div>
+      <p style="font-size:16px; line-height:1.4; margin-top:8px" class="muted">Reports opens on <b style="color:var(--ink)">7 days</b>, and the chat says "₹16,814 in sales in the last 7 days, from 74 bills" with a bar chart by day.</p>
+      <div class="chat tight" style="margin-top:14px">
+        <div class="b p"><small>Counter</small>सबसे ज्यादा मेरा क्या बिकता है?</div>
+      </div>
+      <div class="shot crop" style="width:250px; height:248px; margin-top:10px"><img src="shots/top-sellers-chat.png" alt="Chat answer with a top sellers bar chart" style="width:1074px; left:-783px; top:-250px"></div>
+      <p class="cap">The answer: the top sellers as a bar chart.</p>
+    </div>
+    <div class="grow">
+      <div class="shot crop" style="width:720px; height:452px"><img src="shots/sales-chat.png" alt="Reports on 7 days with the chat answer and its bar chart" style="width:875px; left:-146px; top:-52px"></div>
+      <p class="cap">Also "कल कितना धंधा हुआ?" and "डोलो कितना बचा है?". Filters: Today, Yesterday, 7 days, 30 days.</p>
+    </div>
+  </div>
+  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>06</span></div>
+</section>
+
+<!-- 7. Every feature -->
+<section class="slide">
+  <p class="kicker">Every feature</p>
+  <h2 style="font-size:40px">Everything it does, by voice.</h2>
+  <div class="row" style="gap:18px; margin-top:18px;">
+    <div class="fcard grow">
+      <div class="shot crop" style="width:100%; height:150px"><img src="shots/orders-voice.png" alt="Order book with Combiflam just added by voice" style="width:864px; left:-150px; top:-135px"></div>
+      <div class="body">
+        <h3>Orders</h3>
+        <div class="say">Zincovit order book में डालो</div>
+        <ul class="mini"><li>Grouped by supplier, sent on WhatsApp.</li><li><b>"आगे कितनी गोली मंगवाई है?"</b> lists what is on order.</li></ul>
+      </div>
+    </div>
+    <div class="fcard grow">
+      <div class="shot crop" style="width:100%; height:150px"><img src="shots/stock-voice.png" alt="Stock list with Zincovit out of stock" style="width:815px; left:-148px; top:-286px"></div>
+      <div class="body">
+        <h3>Stock</h3>
+        <div class="say">डोलो कितना बचा है?</div>
+        <ul class="mini"><li>Stock in with batch and expiry, all in one sentence.</li><li>Oldest batch sold first; expired stock never sold.</li></ul>
+      </div>
+    </div>
+    <div class="fcard grow">
+      <div class="shot crop" style="width:100%; height:150px"><img src="shots/credit-voice.png" alt="Credit screen with total outstanding and customers" style="width:864px; left:-150px; top:-57px"></div>
+      <div class="body">
+        <h3>Credit</h3>
+        <div class="say">शर्मा जी का दो सौ उधार</div>
+        <ul class="mini"><li>Credit and payments with running balances.</li><li>Reminders on WhatsApp to the customer's number.</li></ul>
+      </div>
+    </div>
+  </div>
+  <div class="grid4">
+    <div class="feat"><h3>Billing</h3><p>Strips or loose tablets, at MRP, in a customer's name. Cash, UPI or Credit.</p></div>
+    <div class="feat"><h3>Missed sales</h3><p>A "नहीं है" is recorded, a same-salt substitute in stock is offered, and it goes into the order book.</p></div>
+    <div class="feat"><h3>Reports and the day</h3><p>Sales, top sellers, most missed, expiring, who owes. "आज का हिसाब" speaks the day.</p></div>
+    <div class="feat"><h3>Customer mode</h3><p>A patient asks by voice, "मुझे टेल्मा 40 चाहिए". The shop answers है or नहीं.</p></div>
+  </div>
+  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>07</span></div>
+</section>
+
+<!-- 8. Built for India -->
+<section class="slide">
+  <p class="kicker">Built for India</p>
+  <h2 style="font-size:40px">Hindi, English, or both in one line. When unsure, it asks.</h2>
+  <div class="row" style="gap:44px; margin-top:22px; align-items:flex-start;">
+    <div class="grow">
+      <ul class="clean mid">
+        <li>It understands <b>Hindi, English and Hinglish</b>, in Devanagari or Latin, and answers in the shop's language. The app switches between हिंदी and English; English says Credit, Hindi says उधार.</li>
+        <li>It knows how a counter talks: पत्ते and गोली, number words, "do patte dolo", names said the way people say them.</li>
+        <li><b>Rules on the device understand most lines</b>: instantly, with no network and no cost.</li>
+        <li>Only a line the rules miss goes to an open-source AI, with just the shop's medicine names. It may only use names from that list, never picks a medicine from a symptom, and its reading is said back for a yes.</li>
+        <li><b>It asks instead of guessing.</b> "do patte dolo, ek crocin" gets "Crocin 650 or Crocin Advance?", with the choices as buttons.</li>
+      </ul>
+    </div>
+    <div style="flex:none; width:322px;">
+      <div class="shot crop" style="width:322px; height:420px"><img src="shots/phone-chat.png" alt="Phone: do patte dolo, ek crocin, and DawaDaar asks Crocin 650 or Crocin Advance?" style="width:322px; left:0; top:-184px"></div>
+      <p class="cap">On a phone: it asks which Crocin, and waits.</p>
+    </div>
+  </div>
+  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>08</span></div>
+</section>
+
+<!-- 9. Safety and quality -->
+<section class="slide">
+  <p class="kicker">Safety and quality</p>
+  <h2>With medicine and money, it never guesses.</h2>
+  <div class="row" style="margin-top:30px; gap:48px">
+    <div class="grow">
+      <div class="rule"><span class="k">1</span><p>It only matches the shop's own medicine list, across Devanagari, Latin and Hinglish.</p></div>
+      <div class="rule"><span class="k">2</span><p>Look-alikes are never picked silently: Crocin 650 vs Crocin Advance, Montair 10 vs Montair LC.</p></div>
+      <div class="rule"><span class="k">3</span><p>A weak match is confirmed out loud before it is used.</p></div>
+      <div class="rule"><span class="k">4</span><p>Money and stock changes are saved only after a yes.</p></div>
+      <div class="rule"><span class="k">5</span><p>Every record has undo.</p></div>
+      <div class="rule" style="margin-bottom:0"><span class="k">6</span><p>Counter guardrails: a big number (पांच vs पचास) is read back again, expired stock is refused, and a sudden MRP jump is called out against the old price.</p></div>
+    </div>
+    <div style="width:440px; flex:none; display:flex; flex-direction:column; gap:14px">
+      <div class="card stat" style="padding:20px 26px">
+        <div class="n" style="font-size:56px"><span style="font-size:26px; color:var(--ink); margin-right:12px">About</span>1,160</div>
+        <div class="l">automated tests (Vitest) over the domain, the store and the conversation: look-alikes, number words, undo.</div>
+      </div>
+      <div class="card stat" style="padding:20px 26px">
+        <div class="n" style="font-size:56px">139/140<span style="font-size:26px; color:var(--ink); margin-left:12px">0 unsafe</span></div>
+        <div class="l">lines from a blind red-team round, scored on the reply the person gets.</div>
+      </div>
+      <div class="ex" style="margin-bottom:0">
+        <div class="lab">Weak match</div>
+        <div class="chat tight">
+          <div class="b p">दो पत्ते पेंटासिड</div>
+          <div class="b d">पैंटोसिड 40?</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>09</span></div>
+</section>
+
+<!-- 10. Dependencies -->
+<section class="slide">
+  <p class="kicker">What it depends on</p>
+  <h2 style="font-size:38px">What it relies on, and what if that gets costly or stops.</h2>
+  <table class="deps tight">
     <tr><th>Dependency</th><th>Today</th><th>If it becomes costly or stops</th></tr>
     <tr>
-      <td>Speech recognition</td>
-      <td>The browser's Web Speech API. On Chrome this is Google's free service, and it needs internet. [3]</td>
-      <td>The speech layer is isolated in one file, <code>src/voice/speech.ts</code>. Swap in Sarvam AI Saaras [4] or the government's Bhashini [5].</td>
+      <td>Speech to text</td>
+      <td>Sarvam AI, Saaras v4, through our relay. It hears Hindi, English and both mixed in one line. [4]</td>
+      <td>Falls back to Groq Whisper, then to the browser's own speech recognition (Chrome Web Speech). [3]</td>
     </tr>
     <tr>
-      <td>Speech output</td>
-      <td>The device's own voices.</td>
-      <td>Same file. Swap in Sarvam AI Bulbul [4] or Bhashini [5].</td>
+      <td>The voice that answers</td>
+      <td>Sarvam AI, Bulbul v3. [4]</td>
+      <td>The browser's own voice speaks instead.</td>
     </tr>
     <tr>
-      <td>No internet</td>
-      <td>Voice pauses and the app says so: "टैप से चलाइए".</td>
-      <td>Typing and tapping run through the same parser, so the shop never stops.</td>
+      <td>Understanding a line</td>
+      <td>Rules on the device understand most lines, with no network and no cost.</td>
+      <td>Nothing to stop: they run inside the app.</td>
     </tr>
     <tr>
-      <td>AI backup</td>
-      <td>Only for lines the rules miss: an open-source model on Groq's free tier, via our relay on Railway's free plan.</td>
-      <td>The app answers by rules, as without it. Any OpenAI-compatible host, or a local Ollama, works with the same relay.</td>
+      <td>AI for unclear lines</td>
+      <td>Groq, open models: gpt-oss-120b, then gpt-oss-20b, then qwen3.8-27b. OpenRouter free models as backup.</td>
+      <td>The app still works on its rules, and for a line they miss it asks a question back instead of guessing. The relay takes any OpenAI-compatible host.</td>
     </tr>
     <tr>
       <td>Data</td>
-      <td>On the device, in IndexedDB. No account, no server.</td>
-      <td>Release plan: optional cloud backup and sync, deployed on Railway with Postgres.</td>
+      <td>On the device, in IndexedDB. No account.</td>
+      <td>Taps and typing work offline. With no internet, voice pauses and the app says "टैप से चलाइए".</td>
+    </tr>
+    <tr>
+      <td>Hosting</td>
+      <td>Railway, for the app and the relay.</td>
+      <td><code>docker compose up</code> runs it on any machine with no keys. Keys only turn on the AI and the Sarvam voice.</td>
     </tr>
   </table>
-  <div class="zero">
-    <span class="n">₹0</span>
-    <p><b>Running cost today.</b> No paid API is used; the AI backup runs on free tiers. <span class="muted">Built with React, TypeScript, Vite, IndexedDB and the Web Speech API; ships as a static site or a Docker image (nginx).</span></p>
+  <div class="zero tight">
+    <span class="n">0 keys</span>
+    <p><b>needed to run the shop.</b> With every outside service off, DawaDaar still bills, stocks, orders and keeps credit by tap and typing, on its own rules. <span class="muted">React, TypeScript, Vite, IndexedDB; Docker images: nginx for the app, a small Node relay for AI and voice.</span></p>
   </div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>12</span></div>
+  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>10</span></div>
 </section>
 
-<!-- 10. Launch plan -->
+<!-- 11. Launch plan -->
 <section class="slide">
   <p class="kicker">Launch plan</p>
-  <h2>Start at one counter, prove it, then ride the distributor's route.</h2>
-  <div class="tl">
-    <div class="ph first"><div class="dot">1</div><h3>Pilot</h3><p>The founder's father's pharmacy, then 10 shops nearby in tier 2/3 towns.</p></div>
-    <div class="ph"><div class="dot">2</div><h3>Measure</h3><p>Missed-sale capture and billing time, against how each shop works today.</p></div>
-    <div class="ph"><div class="dot">3</div><h3>Distribute</h3><p>Through distributors and stockists, who already visit every chemist. Pharmarack counts 60,000+ independent distributors. [2]</p></div>
-    <div class="ph"><div class="dot">4</div><h3>Freemium</h3><p>Billing by voice stays free. Paid: cloud backup, multi-device, GST invoices.</p></div>
-    <div class="ph"><div class="dot">5</div><h3>Grow the product</h3><p>GST e-invoice, Schedule H register, barcode scanning.</p></div>
+  <h2 style="font-size:40px">Start at one counter, prove it, then ride the distributor's route.</h2>
+  <div class="tl tight">
+    <div class="ph first"><div class="dot">1</div><div class="when">Now</div><h3>Pilot</h3><p>The founder's father's pharmacy, on the live version today, with a written backup until sync exists. Then 10 shops nearby in tier 2/3 towns.</p></div>
+    <div class="ph"><div class="dot">2</div><div class="when">First must-have</div><h3>Accounts and sync</h3><p>Phone OTP login. A Node and Postgres API on Railway syncs each shop's activity log across devices, still offline-first.</p></div>
+    <div class="ph"><div class="dot">3</div><div class="when">Compliance</div><h3>GST and privacy</h3><p>GST invoices (GSTIN, HSN, tax split, drug licence no.), a Schedule H / H1 register, DPDP Act 2023 consent and deletion.</p></div>
+    <div class="ph"><div class="dot">4</div><div class="when">Counter ready</div><h3>Data in, bills out</h3><p>Medicine list import from CSV or the distributor's catalogue, barcode stock in, Bluetooth receipt printer, UPI QR on the bill.</p></div>
+    <div class="ph"><div class="dot">5</div><div class="when">Distribute</div><h3>Store and distributors</h3><p>Play Store listing, Hindi onboarding video and WhatsApp help. Through distributors, who already visit every chemist: 60,000+ independent ones. [2]</p></div>
   </div>
-  <div class="metrics">
-    <div class="card"><div class="lab">Pilot success looks like</div><p>Missed requests recorded each week, compared with the 5 to 6 a week owners told us go unrecorded.</p></div>
-    <div class="card"><div class="lab">And</div><p>Seconds per bill by voice versus the shop's current method, and shops still using it after a month.</p></div>
+  <div class="metrics tight">
+    <div class="card"><div class="lab">Pilot success looks like</div><p>Missed requests recorded each week, against the 5 to 6 a week owners told us go unrecorded. Seconds per bill by voice, and shops still using it after a month.</p></div>
+    <div class="card"><div class="lab">Business model</div><p>Freemium. Billing by voice stays free. Shops pay for cloud backup, more than one device, and GST invoices.</p></div>
+    <div class="card"><div class="lab">Running it</div><p>Error monitoring, privacy-friendly usage numbers, daily database backups, an uptime alert. Voice measured on real counter recordings.</p></div>
   </div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>13</span></div>
+  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>11</span></div>
 </section>
 
-<!-- 11. Sources -->
+<!-- 12. Sources -->
 <section class="slide">
   <p class="kicker">Sources</p>
   <h2 style="font-size:38px">Where the numbers come from.</h2>
@@ -651,25 +553,23 @@
       <span class="u">https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API</span></li>
     <li>Sarvam AI developer docs, models (Saaras speech-to-text, Bulbul text-to-speech).
       <span class="u">https://docs.sarvam.ai/api/getting-started/models</span></li>
-    <li>Bhashini, Government of India language platform.
-      <span class="u">https://bhashini.gov.in</span></li>
     <li>Team J.O.A.T, Round 1 interviews with pharmacy owners (primary research): 5 to 6 missed requests a week, not recorded.</li>
   </ol>
   <p class="caveat">Not found: a reliable tier-wise count of pharmacies, and an independent survey of billing software use among chemists. Where the deck draws a conclusion from these gaps, it says so.</p>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>14</span></div>
+  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>12</span></div>
 </section>
 
-<!-- 12. Close -->
+<!-- 13. Close -->
 <section class="slide close">
   <p class="kicker">Try it</p>
   <p class="big">बोलिए।<br><span style="color:var(--ink); font-size:56px">DawaDaar writes it down.</span></p>
   <div class="links">
-    <span class="k">Live demo</span><span class="v"><a href="https://dawadar.netlify.app">https://dawadar.netlify.app</a></span>
-    <span class="k">Code</span><span class="v"><a href="https://github.com/AnimeshJhawar/dawadar">https://github.com/AnimeshJhawar/dawadar</a></span>
+    <span class="k">Live demo</span><span class="v"><a href="https://dawadaar.up.railway.app">https://dawadaar.up.railway.app</a></span>
+    <span class="k">Code</span><span class="v"><a href="https://github.com/AnimeshJhawar/DawaDaar">https://github.com/AnimeshJhawar/DawaDaar</a></span>
     <span class="k">Team</span><span class="v">J.O.A.T <span class="muted" style="font-weight:400">(2 members)</span></span>
   </div>
   <div class="mic" style="position:absolute; right:96px; bottom:110px; font-size:40px; padding:18px 44px 18px 22px"><span class="dot" style="width:62px;height:62px"></span>बोलिए</div>
-  <div class="foot" style="bottom:34px"><span>Scaler x Wispr Flow · India Runs on Voice</span><span>15</span></div>
+  <div class="foot" style="bottom:34px"><span>Scaler x Wispr Flow · India Runs on Voice</span><span>13</span></div>
   <div class="band"></div>
 </section>
 

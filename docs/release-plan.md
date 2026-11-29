@@ -2,12 +2,14 @@
 
 ## How the demo works today (and why)
 
-Anyone who opens the link gets their own demo shop, "Balaji Medical Store": 40 medicines, a week of bills, suppliers and udhaar customers. Everything they do is real. Bills take stock, the ledger changes, orders are created, and every action shows in the activity list with undo. All of it is saved in their own browser (IndexedDB), so it survives a reload, and "Reset demo shop" on the More screen starts over.
+Anyone who opens the link gets their own demo shop, "Balaji Medical Store": 40 medicines, a month of bills, suppliers and credit customers. Everything they do is real. Bills take stock, the ledger changes, orders are created, and every action shows in the activity list with undo. All of it is saved in their own browser (IndexedDB), so it survives a reload, and "Reset demo shop" on the More screen starts over.
 
-There is no server and no API key. That was deliberate for the demo:
+The shop's data never leaves the device; a small relay (`brain/`) holds the only keys:
 - Two people testing at the same time never see each other's changes.
-- Nothing can go down during a demo.
-- Voice uses the browser's own speech service, so the running cost is zero.
+- Nothing can go down during a demo: everyday lines are understood on the device, with no network and no cost.
+- Speech is Sarvam (Saaras v4 to hear, Bulbul v3 to speak, streamed); if Sarvam stops, Groq Whisper and then the browser's own speech take over.
+- Unclear lines go to an open AI model on Groq (OpenRouter free models as backup), with no shop data; if it stops, the app asks a question back.
+- `docker compose up` runs the app with no keys at all.
 
 ## Deploying on Railway (static app, today)
 

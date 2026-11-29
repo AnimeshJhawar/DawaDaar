@@ -13,7 +13,7 @@ http://localhost:3000.
 | Command | What it does |
 |---|---|
 | `npm ci && npm run dev` | dev server (Node 20.19+ or 22.12+) |
-| `npm test` | the full suite, about 1,100 tests in 63 files (Vitest) |
+| `npm test` | the full suite, about 1,160 tests in 67 files (Vitest) |
 | `npx tsc --noEmit -p .` | type check (strict, no unused locals) |
 | `npm run eval:names` | malformed medicine names, report in `eval-reports/names.txt` |
 | `npm run eval:redteam` / `eval:redteam4` | red-team rounds 3 and 4, reports in `eval-reports/` |
