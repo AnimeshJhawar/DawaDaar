@@ -1,3 +1,4 @@
+import { strengthsOf, type CatalogueHit, type Product } from '../domain/catalogue';
 import { interpret, parseExpiry, type BillItem, type Intent, type Payment, type Pending } from '../domain/intents';
 import { expiryProblem, nearExpiry, stockOf, substitutes, toBase } from '../domain/inventory';
 import { mostMissed } from '../domain/insights';
@@ -142,11 +143,20 @@ export function handle(text: string): Reply {
  * The same as handle(), but a line the rules cannot parse (with no question pending) is first shown to the AI.
  * The AI's reading is read back and runs through handle() only on "yes", so every rule and guardrail still applies.
  */
-export async function handleAsync(text: string, ask?: (r: UnderstandReq) => Promise<Understood>): Promise<Reply> {
+export async function handleAsync(text: string, ask?: (r: UnderstandReq) => Promise<Understood>, find?: (text: string) => Promise<CatalogueHit | null>): Promise<Reply> {
   const s = store.getState();
   const intent = interpret(text, { pending: pending?.parse ?? null, meds: s.meds, customers: s.customers, suppliers: s.suppliers });
-  if (intent.type !== 'unclear' || intent.notStocked || pending || !ask || !s.meds.length) return press(intent);
+  if (intent.type !== 'unclear' || pending || !s.meds.length) return press(intent);
   const mine = ++turn;
+  // The medicine catalogue first: a real medicine the shop does not stock, or whether a strength exists at all.
+  const hit = find ? await find(text).catch(() => null) : null;
+  if (turn !== mine) return { text: '', buttons: [], stale: true };
+  if (intent.notStocked) {
+    if (hit && normalize(intent.notStocked.medicine.name).split(' ')[0] === hit.brand) intent.notStocked.real = strengthsOf(hit.products);
+    return press(intent);
+  }
+  if (hit) return realNotStocked(hit);
+  if (!ask) return press(intent);
   // Closest guesses first, then the rest, at most 300 names: the relay keeps the request small.
   const guessed = new Set(intent.guesses.map((m) => m.id));
   const meds = [...intent.guesses, ...s.meds.filter((m) => !guessed.has(m.id))].slice(0, 300);
@@ -258,6 +268,7 @@ function route(i: Intent): Reply {
     }
     case 'many': queue = [...i.intents.slice(1), ...queue]; return route(i.intents[0]);
     case 'brief': return brief();
+    case 'catalogue.add': return offerAdd(i.product, i.heard);
     case 'chat':
       if (i.kind === 'thanks') return reply('आपका स्वागत है!', "You're welcome!");
       if (i.kind === 'who') return reply(`मैं दवादार हूँ, आपकी दुकान का सहायक। बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालता हूँ। जैसे ${example('hi')}।`, `I'm Dawadar, your shop assistant. I handle bills, stock, orders and udhaar by voice. Try ${example('en')}.`, { again: true });
@@ -273,8 +284,15 @@ function route(i: Intent): Reply {
         const said = i.notStocked.said;
         const strip = have.unit === 'strip';
         const give: Intent = { type: 'bill.add', items: [{ medicine: have, qty: 1, unit: strip ? 'strip' : 'piece', sure: true }] };
+        // The catalogue knows the real strengths: "पैंटोसिड 50 आती ही नहीं (20, 40, 80 आती है)".
+        const n = Number(said.split(' ').find((w) => /^\d+$/.test(w)));
+        const real = i.notStocked.real ?? [];
+        const none = real.length > 0 && !real.includes(n);
+        const head = none
+          ? L(`"${said}" आती ही नहीं (${real.join(', ')} आती है)।`, `"${said}" does not exist (it comes in ${real.join(', ')}).`)
+          : L(`"${said}" दुकान की लिस्ट में नहीं है।`, `"${said}" is not on the shop's list.`);
         return confirm(
-          () => L(`"${said}" दुकान की लिस्ट में नहीं है। ${name(have)} है, ${strip ? 'एक पत्ता' : 'एक'} दे दूँ?`, `"${said}" is not on the shop's list. We have ${name(have)}. Give ${strip ? 'one strip' : 'one'}?`),
+          () => `${head} ${L(`${name(have)} है, ${strip ? 'एक पत्ता' : 'एक'} दे दूँ?`, `We have ${name(have)}. Give ${strip ? 'one strip' : 'one'}?`)}`,
           () => route(give),
           () => reply('ठीक है। दूसरी दवा बोलिए।', 'OK. Say another medicine.', { again: true }),
         );
@@ -292,6 +310,39 @@ function route(i: Intent): Reply {
     }
     default: return reply('अभी कोई सवाल नहीं पूछा है।', "There's no question to answer right now.");
   }
+}
+
+// ---------- real medicines the shop does not stock (medicine catalogue) ----------
+function realNotStocked(hit: CatalogueHit): Reply {
+  fails = 0;
+  if (hit.picked) return offerAdd(hit.picked, hit.said);
+  const brand = hit.products[0].label.split(' ')[0];
+  const options = hit.products.slice(0, 4);
+  return reply(`${brand} दुकान की लिस्ट में नहीं है। कौन सी पूछी गई?`, `${brand} is not on the shop's list. Which one was asked for?`, {
+    buttons: options.map((p) => ({ label: p.label, intent: { type: 'catalogue.add', product: p, heard: hit.said } as Intent })),
+  });
+}
+
+function offerAdd(p: Product, heard: string): Reply {
+  return confirm(
+    () => L(`${p.label} दुकान की लिस्ट में नहीं है। लिस्ट में जोड़कर मिस नोट करूँ?`, `${p.label} is not on the shop's list. Add it and note the missed sale?`),
+    () => addAndMiss(p, heard),
+    () => reply('ठीक है।', 'OK.', { again: true }),
+  );
+}
+
+/** Adds the catalogue medicine (no stock) once, notes the missed sale, and offers to order it. */
+function addAndMiss(p: Product, heard: string): Reply {
+  const said = heard.split(' ')[0];
+  const nameHi = /[ऀ-ॿ]/.test(said) ? [said, ...p.label.split(' ').slice(1)].join(' ') : p.label;
+  const m = store.getState().meds.find((x) => x.name.toLowerCase() === p.label.toLowerCase())
+    ?? store.addMedicine({ name: p.label, nameHi, salt: p.salt, unit: p.unit, packSize: p.unit === 'strip' ? p.packSize : 1, mrp: p.mrp, reorderLevel: 5, defaultSupplierId: null });
+  store.recordDemand(m.id, m.packSize, 'counter');
+  return confirm(
+    () => L(`${m.nameHi} लिस्ट में जोड़ दी और मिस नोट किया। ऑर्डर में डालूँ?`, `Added ${m.name} to the list and noted the missed sale. Put it on the order?`),
+    () => orderFlow(m, null),
+    () => reply('ठीक है।', 'OK.'),
+  );
 }
 
 const startOfDay = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };

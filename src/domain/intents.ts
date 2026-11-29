@@ -1,3 +1,4 @@
+import type { Product } from './catalogue';
 import { findMedicine, matchName, neverMedicine, normalize, SURE, wordScore, type MedMatch } from './match';
 import { readNumber } from './numbers';
 import type { Medicine, SaleUnit, Screen } from './types';
@@ -50,7 +51,10 @@ export type Intent =
   | { type: 'name'; name: string }
   | { type: 'chat'; kind: 'greet' | 'thanks' | 'who' }
   | { type: 'brief' }
-  | { type: 'unclear'; guesses: Medicine[]; notStocked?: { medicine: Medicine; said: string } };
+  /** notStocked.real: the strengths the brand really comes in (from the medicine catalogue), when known. */
+  | { type: 'unclear'; guesses: Medicine[]; notStocked?: { medicine: Medicine; said: string; real?: number[] } }
+  /** A real medicine from the catalogue that the shop does not stock (chosen from buttons). */
+  | { type: 'catalogue.add'; product: Product; heard: string };
 
 const N = (list: string[]) => list.map(normalize);
 // Everyday verbs and fillers that must never fuzzy-match a medicine ("डाल" is not डोलो).

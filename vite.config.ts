@@ -32,6 +32,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,woff2,png,svg,ico}'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
+        // The medicine catalogue is not precached (21 MB); each file is kept once it has been used, for offline.
+        runtimeCaching: [{ urlPattern: /\/catalogue\/[a-z0-9]+\.json$/, handler: 'CacheFirst', options: { cacheName: 'catalogue', expiration: { maxEntries: 260 } } }],
       },
     }),
   ],
