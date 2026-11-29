@@ -1,47 +1,27 @@
-import { distinct, strengthsOf, type CatalogueHit, type Product } from '../domain/catalogue';
+import { strengthsOf } from '../domain/catalogue';
 import { ACTION_LINES, AMBIGUOUS_PLACE, CLEAR_PLACE, actionById, matchExample } from '../domain/actions';
-import { canon, interpret, numbersSaid, parseExpiry, type BillItem, type Intent, type Payment, type Pending } from '../domain/intents';
-import { expiryProblem, nearExpiry, stockOf, stockSummary, substitutes, toBase } from '../domain/inventory';
-import { mostMissed, topSellers } from '../domain/insights';
-import { billsIn, periodRange, salesSummary, type Period } from '../domain/periods';
+import { canon, interpret, numbersSaid, type BillItem, type Intent, type Pending } from '../domain/intents';
+import { nearExpiry, stockSummary, substitutes } from '../domain/inventory';
 import { todayNumbers } from '../domain/today';
 import { balance } from '../domain/ledger';
-import { findMedicine, matchName, normalize, SURE, wordScore } from '../domain/match';
-import type { Customer, Medicine, SaleUnit, Screen, Supplier } from '../domain/types';
+import { matchName, normalize } from '../domain/match';
+import type { Medicine, SaleUnit, Screen } from '../domain/types';
 import * as store from '../store/store';
 import type { RouteReq, Routed, Understood } from './brain';
 import { forget, recall, remember } from './memory';
 import { list, monthWords } from './spoken';
+import { addMedicineByVoice, addPerson, Find, newMedicineForm, offerAdd, offerAddOnly, onListAs, realNotStocked, swap, within } from './flows/catalogue';
+import { addItems, billSummary, pay, sendLastBill, setBillFor, withCustomer } from './flows/billing';
+import { stockInFlow, stockout } from './flows/stock';
+import { orderFlow, orderList } from './flows/orders';
+import { brief, salesAnswer, stockAnswer, topAnswer } from './flows/records';
+import { L, cancelButton, example, lang, merge, money, name, prefix, qtyLabel, reply, startOfDay, yesNo } from './say';
+import type { Button, Card, Reply } from './say';
+import { onlyName, PRONOUNS, resolveMedicine, saidInLine, SCREENS, withPronouns } from './understanding';
 
-export type Button = { label: string; intent: Intent };
-/** Detail shown under the app's line in the chat (spec Part C). The voice says only the reply's text. */
-export type Card =
-  | { kind: 'bill'; rows: { name: string; qty: string; amount: number }[]; total: number; payment?: Payment }
-  | { kind: 'list'; title: string; rows: { name: string; detail: string }[] }
-  | { kind: 'stock'; name: string; qty: string; expiry: string | null; status: 'ok' | 'low' | 'out' }
-  | { kind: 'udhaar'; name: string; balance: number }
-  | { kind: 'chart'; title: string; bars: { label: string; value: number }[] };
-export type Reply = {
-  text: string;
-  buttons: Button[];
-  nav?: Screen;
-  openForm?: { kind: 'medicine' | 'stockin'; prefill: Record<string, string | number> };
-  /** A link the UI opens (WhatsApp share). */
-  share?: string;
-  /** Ask the UI to open the tap list of medicines. */
-  tapList?: boolean;
-  /** The person should simply say it again (the voice session keeps listening). */
-  again?: boolean;
-  /** An AI answer that arrived after the conversation moved on: show and say nothing. */
-  stale?: boolean;
-  card?: Card;
-  /** The record this reply touched, highlighted on the screen it opens. */
-  spot?: Spot;
-  /** The period the Reports screen should show. */
-  period?: Period;
-};
-export type Spot = { kind: 'bill' | 'order' | 'customer' | 'medicine'; id: string };
-
+export type { Button, Card, Reply, Spot } from './say';
+export { qtyLabel } from './say';
+export { startRequests } from './flows/orders';
 type Step = { parse: Pending; ask: () => Reply; on: (i: Intent) => Reply | null };
 
 let pending: Step | null = null;
@@ -50,45 +30,21 @@ let fails = 0;
 /** Whether a voice session is open: a bill saved then counts as made by voice. */
 let voiceOpen = false;
 export function setVoiceSession(open: boolean) { voiceOpen = open; }
+/** Shared with the flows: whether a voice session is open, the turn counter, the miss counter, the waiting question. */
+export const isVoiceSession = () => voiceOpen;
+export const nextTurn = () => ++turn;
+export const currentTurn = () => turn;
+export function resetFails() { fails = 0; }
+export function clearPending() { pending = null; }
 /** Bumped by every line, tap and cancel, so a slow AI answer can tell the conversation has moved on. */
 let turn = 0;
 
-// ---------- language helpers ----------
-const lang = () => store.getState().lang;
-const L = (hi: string, en: string) => (lang() === 'hi' ? hi : en);
-const reply = (hi: string, en: string, extra: Partial<Reply> = {}): Reply => ({ text: L(hi, en), buttons: [], ...extra });
-const name = (m: Medicine) => (lang() === 'hi' ? m.nameHi : m.name);
-const money = (n: number) => `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(n)}`;
-const monthText = (expiry: string) => { const [y, m] = expiry.split('-'); return `${m}/${y}`; };
-
-/** "2 पत्ते", "1 पत्ता 5 गोली", "3 बोतल" in the current language. */
-export function qtyLabel(m: Medicine, qtyBase: number): string {
-  if (m.unit !== 'strip') {
-    const word = m.unit === 'bottle' ? L('बोतल', qtyBase === 1 ? 'bottle' : 'bottles') : L('ट्यूब', qtyBase === 1 ? 'tube' : 'tubes');
-    return `${qtyBase} ${word}`;
-  }
-  const strips = Math.floor(qtyBase / m.packSize);
-  const tabs = qtyBase % m.packSize;
-  const parts: string[] = [];
-  if (strips) parts.push(`${strips} ${L(strips === 1 ? 'पत्ता' : 'पत्ते', strips === 1 ? 'strip' : 'strips')}`);
-  if (tabs || !strips) parts.push(`${tabs} ${L('गोली', tabs === 1 ? 'tablet' : 'tablets')}`);
-  return parts.join(' ');
-}
-const orderQtyLabel = (m: Medicine, qty: number) => qtyLabel(m, m.unit === 'strip' ? qty * m.packSize : qty);
-
-const cancelButton = (): Button => ({ label: L('रद्द', 'Cancel'), intent: { type: 'no' } });
-const yesNo = (): Button[] => [{ label: L('हाँ', 'Yes'), intent: { type: 'yes' } }, { label: L('नहीं', 'No'), intent: { type: 'no' } }];
-const prefix = (text: string, r: Reply): Reply => ({ ...r, text: `${text} ${r.text}`.trim() });
-function merge(a: Reply, b: Reply): Reply {
-  return { ...a, ...b, text: `${a.text} ${b.text}`.trim(), buttons: b.buttons.length ? b.buttons : a.buttons, nav: b.nav ?? a.nav, share: b.share ?? a.share, openForm: b.openForm ?? a.openForm, card: b.card ?? a.card, spot: b.spot ?? a.spot };
-}
-
 // ---------- pending questions ----------
-function ask(step: Step): Reply {
+export function ask(step: Step): Reply {
   pending = step;
   return step.ask();
 }
-function confirm(question: () => string, onYes: () => Reply, onNo: () => Reply, card?: () => Card | undefined): Reply {
+export function confirm(question: () => string, onYes: () => Reply, onNo: () => Reply, card?: () => Card | undefined): Reply {
   return ask({
     parse: { kind: 'yesno' },
     ask: () => ({ text: question(), buttons: yesNo(), card: card?.() }),
@@ -99,7 +55,7 @@ function confirm(question: () => string, onYes: () => Reply, onNo: () => Reply, 
     },
   });
 }
-function askText(question: () => string, then: (text: string) => Reply | null, buttons: () => Button[] = () => [], onNo?: () => Reply): Reply {
+export function askText(question: () => string, then: (text: string) => Reply | null, buttons: () => Button[] = () => [], onNo?: () => Reply): Reply {
   return ask({
     parse: { kind: 'name' },
     ask: () => ({ text: question(), buttons: [...buttons(), cancelButton()] }),
@@ -115,7 +71,7 @@ function askText(question: () => string, then: (text: string) => Reply | null, b
     },
   });
 }
-function askQty(m: Medicine, then: (qty: number, unit: SaleUnit) => Reply): Reply {
+export function askQty(m: Medicine, then: (qty: number, unit: SaleUnit) => Reply): Reply {
   return ask({
     parse: { kind: 'qty', medicine: m },
     ask: () => ({
@@ -131,19 +87,10 @@ function askQty(m: Medicine, then: (qty: number, unit: SaleUnit) => Reply): Repl
   });
 }
 /** A weak match is never acted on silently: ask "<name>?" first. */
-function ifSure(m: Medicine, sure: boolean, then: () => Reply): Reply {
+export function ifSure(m: Medicine, sure: boolean, then: () => Reply): Reply {
   if (sure) return then();
   // On "yes" the guess is settled, so it is remembered.
   return confirm(() => L(`${name(m)}?`, `${name(m)}?`), () => { remember({ type: 'ask.stock', medicine: m }, store.getState().customers); return then(); }, () => reply('ठीक है, दोबारा बोलिए।', 'OK, please say it again.', { again: true }));
-}
-
-/** A spoken example built from a medicine this shop actually has. */
-function example(l: 'hi' | 'en'): string {
-  const meds = store.getState().meds;
-  const m = meds.find((x) => x.unit === 'strip') ?? meds[0];
-  const nm = m ? (l === 'hi' ? m.nameHi : m.name) : (l === 'hi' ? 'डोलो' : 'Dolo');
-  if (!m || m.unit === 'strip') return l === 'hi' ? `"दो पत्ते ${nm}"` : `"two strips ${nm}"`;
-  return l === 'hi' ? `"एक ${nm}"` : `"one ${nm}"`;
 }
 
 function repeat(): Reply {
@@ -294,25 +241,6 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   return press(intent);
 }
 
-const SCREENS: Record<string, Screen> = { home: 'home', bill: 'bill', stock: 'stock', orders: 'orders', udhaar: 'udhaar', reports: 'insights', settings: 'more', help: 'help' };
-
-/** Whether a name the AI returned was said in the line (the recognizer's spelling allowed). */
-function saidInLine(nameSaid: string, text: string): boolean {
-  const line = canon(text).split(' ');
-  const r = findMedicine(canon(nameSaid).split(' '), store.getState().meds);
-  if (r.status === 'one' && findMedicine(line, [r.medicine]).status !== 'none') return true;
-  return canon(nameSaid).split(' ').some((w) => w.length > 2 && !/^\d+$/.test(w) && line.includes(w));
-}
-
-/** A name the AI heard, checked against the shop's own list. */
-function resolveMedicine(said: string): { medicine: Medicine } | { candidates: Medicine[] } | { guesses: Medicine[] } {
-  const r = findMedicine(canon(said).split(' '), store.getState().meds);
-  // A weak match ("Zincold" for Zincovit) is not the shop's medicine: it is offered as a close name.
-  if (r.status === 'one') return r.score >= SURE ? { medicine: r.medicine } : { guesses: [r.medicine] };
-  if (r.status === 'ambiguous') return { candidates: r.candidates };
-  return { guesses: r.status === 'none' ? r.guesses.slice(0, 3) : [] };
-}
-
 /** The AI's action, turned into the app's own intent: names checked, numbers kept only if said, one yes per change. */
 function fromAI(u: Extract<Routed, { kind: 'action' }>, text: string): Reply | null {
   const a = actionById(u.action);
@@ -373,43 +301,6 @@ function whichAction(ids: string[]): Reply | null {
 /** An action asked about with no medicine ("किस दवा को ऑर्डर बुक में डालूँ?"): the next medicine named fills it. */
 let wanted: string | null = null;
 
-// "इसे / इसको / it / same": the medicine just discussed; "इनका / उनका": the customer. Possessives keep their "का".
-const PRONOUNS: [string, 'medicine' | 'customer' | 'either', string][] = ([
-  ['इसे', 'medicine', ''], ['इसको', 'medicine', ''], ['उसे', 'medicine', ''], ['उसको', 'medicine', ''], ['it', 'medicine', ''], ['this', 'medicine', ''], ['same', 'medicine', ''], ['वही', 'medicine', ''], ['यही', 'medicine', ''],
-  ['इसका', 'either', 'का'], ['उसका', 'either', 'का'], ['इसकी', 'either', 'की'], ['उसकी', 'either', 'की'], ['इसके', 'either', 'के'], ['उसके', 'either', 'के'],
-  ['इनका', 'customer', 'का'], ['उनका', 'customer', 'का'], ['इनकी', 'customer', 'की'], ['उनकी', 'customer', 'की'], ['इनके', 'customer', 'के'], ['उनके', 'customer', 'के'],
-  ['इन्हें', 'customer', 'को'], ['उन्हें', 'customer', 'को'], ['इनको', 'customer', 'को'], ['उनको', 'customer', 'को'],
-] as [string, 'medicine' | 'customer' | 'either', string][]).map(([w, k, suffix]) => [canon(w), k, suffix]);
-const CUSTOMER_INTENTS = new Set<Intent['type']>(['ask.udhaar', 'udhaar.give', 'udhaar.pay']);
-const flatIntents = (i: Intent): Intent[] => (i.type === 'many' ? i.intents.flatMap(flatIntents) : [i]);
-const mentions = (i: Intent, m: Medicine) => flatIntents(i).some((x) => medicineOf(x)?.id === m.id);
-
-/** The line with a pronoun replaced by what was just discussed, when that reading is about it; else the line. */
-function withPronouns(text: string, ctx: { meds: Medicine[]; customers: Customer[]; suppliers: Supplier[] }): string {
-  const tokens = canon(text).split(' ');
-  if (!tokens.some((t) => PRONOUNS.some(([w]) => w === t))) return text;
-  // "register में डाल दो इसको": the order book or the bill? The pronoun is not filled in, so the AI or a question decides.
-  if (tokens.some((t) => AMBIGUOUS_PLACE.has(t)) && !tokens.some((t) => CLEAR_PLACE.has(t))) return text;
-  const { medicine, customer } = recall();
-  const sub = (kind: 'medicine' | 'customer', value: string) => tokens.flatMap((t) => {
-    const p = PRONOUNS.find(([w]) => w === t);
-    if (!p || (p[1] !== kind && p[1] !== 'either')) return [t];
-    return p[2] ? [value, p[2]] : [value];
-  }).join(' ');
-  if (customer) {
-    const t = sub('customer', customer);
-    if (CUSTOMER_INTENTS.has(interpret(t, { ...ctx, pending: null }).type)) return t;
-  }
-  if (medicine) {
-    const t = sub('medicine', medicine.name);
-    // Only a sure reading: "register में डाल दो इसको" is a guess (bill or order book?), so the AI or a question decides.
-    const i = interpret(t, { ...ctx, pending: null });
-    const guess = flatIntents(i).some((x) => ('sure' in x && x.sure === false) || (x.type === 'bill.add' && x.items.some((it) => !it.sure)));
-    if (mentions(i, medicine) && !guess) return t;
-  }
-  return text;
-}
-
 /** "डोलो 650: स्टॉक बताऊँ, बिल में जोड़ूँ, ऑर्डर बुक में डालूँ या मिस नोट करूँ?", each answer a button or a spoken pick. */
 function medicineMenu(m: Medicine): Reply {
   return reply(`${name(m)}: स्टॉक बताऊँ, बिल में जोड़ूँ, ऑर्डर बुक में डालूँ या मिस नोट करूँ?`, `${name(m)}: tell the stock, add to the bill, add to the order book, or note as missed?`, { buttons: [
@@ -418,21 +309,6 @@ function medicineMenu(m: Medicine): Reply {
     { label: L('ऑर्डर बुक में', 'To order book'), intent: { type: 'order.add', medicine: m, qty: null } },
     { label: L('मिस नोट करें', 'Note as missed'), intent: { type: 'demand', medicine: m, sure: true } },
   ] });
-}
-
-/** The line says nothing but the medicine's name (and politeness). */
-const POLITE = new Set(['जी', 'ji', 'भैया', 'bhaiya', 'please', 'प्लीज', 'वाली', 'वाला', 'wali', 'wala'].map((w) => canon(w)));
-function onlyName(text: string, m: Medicine): boolean {
-  const own = new Set([...canon(m.name).split(' '), ...canon(m.nameHi).split(' ')]);
-  return canon(text).split(' ').every((t) => own.has(t) || POLITE.has(t));
-}
-
-/** The one medicine an intent is about, if it is about exactly one. */
-function medicineOf(i: Intent): Medicine | null {
-  if (i.type === 'bill.add') return i.items.length === 1 ? i.items[0].medicine : null;
-  if (i.type === 'ask.stock' || i.type === 'order.add' || i.type === 'demand' || i.type === 'stockout' || i.type === 'ask.substitute' || i.type === 'chose') return i.medicine;
-  if (i.type === 'stockin') return i.medicine ?? null;
-  return null;
 }
 
 /** An action from the list, for one medicine, as the app's own intent. A quantity is never invented: the order flow
@@ -522,7 +398,7 @@ export function press(intent: Intent): Reply {
 }
 
 /** Options shown as buttons can be chosen by voice too ("पहला वाला", "Meftal TX वाला"). */
-function pickable(r: Reply): Reply {
+export function pickable(r: Reply): Reply {
   if (!pending && r.buttons.length && !r.share) pending = pickStep(r.buttons);
   return r;
 }
@@ -749,546 +625,3 @@ function guided(): Button[] {
   ];
 }
 
-// ---------- the shop's records ----------
-const PERIOD_WORDS: Record<Period, [string, string]> = { today: ['आज', 'today'], yesterday: ['कल', 'yesterday'], week: ['पिछले 7 दिन में', 'in the last 7 days'], month: ['पिछले 30 दिन में', 'in the last 30 days'] };
-
-/** Sales for a period, with a day-by-day chart, on the Reports screen. */
-function salesAnswer(period: Period): Reply {
-  const s = store.getState();
-  const { total, count } = salesSummary(billsIn(s.bills, periodRange(period)));
-  const [hi, en] = PERIOD_WORDS[period];
-  const days = period === 'month' ? 30 : 7;
-  const bars = Array.from({ length: days }, (_, k) => {
-    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (days - 1 - k));
-    const next = d.getTime() + 86_400_000;
-    return { label: d.toLocaleDateString(lang() === 'hi' ? 'hi-IN' : 'en-IN', days === 7 ? { weekday: 'short' } : { day: 'numeric' }), value: s.bills.filter((b) => b.at >= d.getTime() && b.at < next).reduce((n, b) => n + b.total, 0) };
-  });
-  return reply(`यह रिपोर्ट है: ${hi} ${money(total)} की सेल, ${count} बिल।`, `This is Reports: ${money(total)} in sales ${en}, from ${count} bills.`, {
-    nav: 'insights', period, card: { kind: 'chart', title: L(`पिछले ${days} दिन की सेल`, `Sales, last ${days} days`), bars },
-  });
-}
-
-/** What sells most, by amount over the last 30 days. */
-function topAnswer(): Reply {
-  const s = store.getState();
-  const top = topSellers(billsIn(s.bills, periodRange('month')), s.meds, 5);
-  if (!top.length) return reply('अभी कोई बिक्री दर्ज नहीं है।', 'No sales recorded yet.', { nav: 'insights' });
-  const names = top.slice(0, 3).map((x) => name(x.medicine));
-  return reply(`यह रिपोर्ट है: सबसे ज़्यादा बिकती हैं ${list(names, 'hi')}।`, `This is Reports: your best sellers are ${list(names, 'en')}.`, {
-    nav: 'insights', period: 'month', card: { kind: 'chart', title: L('सबसे ज़्यादा बिकी (30 दिन)', 'Top sellers (30 days)'), bars: top.map((x) => ({ label: name(x.medicine), value: x.amount })) },
-  });
-}
-
-// ---------- real medicines the shop does not stock (medicine catalogue) ----------
-function realNotStocked(hit: CatalogueHit): Reply {
-  fails = 0;
-  if (hit.picked) return offerAdd(hit.picked, hit.said);
-  const brand = hit.products[0].label.split(' ')[0];
-  const options = distinct(hit.products).slice(0, 4);
-  return reply(`${brand} दुकान की लिस्ट में नहीं है। कौन सी पूछी गई?`, `${brand} is not on the shop's list. Which one was asked for?`, {
-    buttons: options.map((p) => ({ label: p.label, intent: { type: 'catalogue.add', product: p, heard: hit.said } as Intent })),
-  });
-}
-
-function offerAdd(p: Product, heard: string): Reply {
-  return confirm(
-    () => L(`${p.label} दुकान की लिस्ट में नहीं है। लिस्ट में जोड़कर मिस नोट करूँ?`, `${p.label} is not on the shop's list. Add it and note the missed sale?`),
-    () => addAndMiss(p, heard),
-    () => reply('ठीक है।', 'OK.', { again: true }),
-  );
-}
-
-type Find = (text: string, named?: boolean) => Promise<CatalogueHit | null>;
-
-/** Latin names in title case ("rahul sharma" is Rahul Sharma); Devanagari as said. */
-const titled = (n: string) => n.replace(/[।.,!?]/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b[a-z]/g, (c) => c.toUpperCase());
-
-/** "नया ग्राहक जोड़ो राहुल शर्मा": read back, add on yes, never twice. */
-function addPerson(kind: 'customer' | 'supplier', spoken: string): Reply {
-  const nameSaid = titled(spoken);
-  if (!nameSaid) return reply('नाम समझ नहीं आया।', "I didn't catch the name.", { again: true });
-  const list = kind === 'customer' ? store.getState().customers : store.getState().suppliers;
-  const same = matchName(nameSaid, list);
-  if (same && same.score >= 0.9) {
-    const who = list.find((x) => x.id === same.id)!;
-    return reply(`${who.name} पहले से ${kind === 'customer' ? 'ग्राहकों' : 'सप्लायरों'} में है।`, `${who.name} is already on the ${kind} list.`);
-  }
-  return confirm(
-    () => L(`नया ${kind === 'customer' ? 'ग्राहक' : 'सप्लायर'} ${nameSaid}, जोड़ दूं?`, `New ${kind} ${nameSaid}. Add them?`),
-    () => { const x = kind === 'customer' ? store.addCustomer(nameSaid) : store.addSupplier(nameSaid); return reply(`${x.name} जोड़ दिया।`, `Added ${x.name}.`); },
-    () => reply('ठीक है, नहीं जोड़ा।', 'OK, not added.'),
-  );
-}
-
-/** Without the catalogue: already on the list, or the new-medicine form with the name filled in. */
-function newMedicineForm(spoken: string): Reply {
-  const have = onList(spoken);
-  if (have) return reply(`${name(have)} पहले से लिस्ट में है।`, `${name(have)} is already on the list.`);
-  return confirm(
-    () => L(`"${spoken}" दवाओं की लिस्ट में नहीं मिला। नई दवा का फॉर्म खोल दूँ?`, `"${spoken}" was not found in the medicine list. Open the new-medicine form?`),
-    () => reply('फॉर्म खोल दिया। बाकी जानकारी भरिए।', 'Form opened. Fill in the rest.', { nav: 'stock', openForm: { kind: 'medicine', prefill: { name: titled(spoken) } } }),
-    () => reply('ठीक है।', 'OK.'),
-  );
-}
-/** A shop medicine whose name covers every word said ("मेफ्टाल स्पास" is not Meftal 500: "स्पास" is not in its name). */
-const onList = (spoken: string) => {
-  const said = normalize(spoken).split(' ').filter(Boolean);
-  const r = findMedicine(said, store.getState().meds);
-  if (r.status !== 'one' || r.score < SURE) return null;
-  const own = normalize(`${r.medicine.name} ${r.medicine.nameHi} ${r.medicine.variant.join(' ')}`).split(' ');
-  return said.every((t) => own.some((o) => o === t || wordScore(t, o) >= 0.8)) ? r.medicine : null;
-};
-
-/** "नई दवा जोड़ो meftal spas": the real medicine from the catalogue is added (no stock) on yes. */
-async function addMedicineByVoice(spoken: string, find?: Find): Promise<Reply> {
-  const have = onList(spoken);
-  if (have) return reply(`${name(have)} पहले से लिस्ट में है।`, `${name(have)} is already on the list.`);
-  const mine = ++turn;
-  const hit = find ? await find(spoken, true).catch(() => null) : null;
-  if (turn !== mine) return { text: '', buttons: [], stale: true };
-  if (!hit) return press({ type: 'medicine.add', spokenName: spoken });
-  if (hit.picked) return offerAddOnly(hit.picked, hit.said);
-  const options = distinct(hit.products).slice(0, 4);
-  const r = reply(`${options[0].label.split(' ')[0]} की कौन सी?`, `Which ${options[0].label.split(' ')[0]}?`, {
-    buttons: options.map((p) => ({ label: p.label, intent: { type: 'catalogue.add', product: p, heard: hit.said, miss: false } as Intent })),
-  });
-  return pickable(r);
-}
-
-/** Adds a catalogue medicine to the list (no stock, no missed sale), after a read-back. */
-function offerAddOnly(p: Product, heardName: string): Reply {
-  const pack = p.unit === 'strip' ? L(`, ${p.packSize} का पत्ता`, `, ${p.packSize} per strip`) : '';
-  return confirm(
-    () => L(`${p.label} (${p.salt}${pack}, ₹${p.mrp}) लिस्ट में जोड़ दूँ?`, `Add ${p.label} (${p.salt}${pack}, ₹${p.mrp}) to the list?`),
-    () => { const m = addFromCatalogue(p, heardName); return reply(`${m.nameHi} लिस्ट में जोड़ दी। माल आए तो बोलिए, जैसे "${m.nameHi} के 10 पत्ते आए"।`, `Added ${m.name}. When stock comes, say "10 strips of ${m.name} arrived".`); },
-    () => reply('ठीक है, नहीं जोड़ी।', 'OK, not added.'),
-  );
-}
-
-const compact = (n: string) => n.toLowerCase().replace(/[^a-z0-9]/g, '');
-/** The shop's own medicine for a catalogue product, by name ignoring spaces and dashes, or a sure match. */
-function onListAs(p: Product): Medicine | null {
-  const meds = store.getState().meds;
-  return meds.find((x) => compact(x.name) === compact(p.label)) ?? onList(p.label);
-}
-const within = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
-
-function addFromCatalogue(p: Product, heardName: string): Medicine {
-  // The Hindi name is what was heard ("मेफ्टाल स्पास", "ऑगमेंटिन 625") plus the product's other words ("Duo").
-  const heardWords = heardName.split(' ');
-  const brandWords = heardWords.filter((w) => !/^\d+$/.test(w)).length;
-  const extra = p.label.split(/[\s-]+/).slice(brandWords).filter((w) => !heardWords.includes(w));
-  const nameHi = /[ऀ-ॿ]/.test(heardWords[0]) ? [...heardWords, ...extra].join(' ') : p.label;
-  return onListAs(p)
-    ?? store.addMedicine({ name: p.label, nameHi, salt: p.salt, unit: p.unit, packSize: p.unit === 'strip' ? p.packSize : 1, mrp: p.mrp, reorderLevel: 5, defaultSupplierId: null });
-}
-
-/** Adds the catalogue medicine (no stock) once, notes the missed sale, and offers to order it. */
-function addAndMiss(p: Product, heardAs: string): Reply {
-  const m = addFromCatalogue(p, heardAs);
-  store.recordDemand(m.id, m.packSize, 'counter');
-  return confirm(
-    () => L(`${m.nameHi} लिस्ट में जोड़ दी और मिस नोट किया। ऑर्डर में डालूँ?`, `Added ${m.name} to the list and noted the missed sale. Put it on the order?`),
-    () => orderFlow(m, null),
-    () => reply('ठीक है।', 'OK.'),
-  );
-}
-
-const startOfDay = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
-
-function swap(i: Intent, from: Medicine, to: Medicine): Intent {
-  if (i.type === 'bill.add') return { ...i, items: i.items.map((x) => (x.medicine.id === from.id ? { ...x, medicine: to, sure: true } : x)) };
-  if (i.type === 'many') return { ...i, intents: i.intents.map((x) => swap(x, from, to)) };
-  if (i.type === 'ambiguous') return { ...i, then: swap(i.then, from, to) };
-  if ('medicine' in i && i.medicine && i.medicine.id === from.id) return { ...i, medicine: to, ...('sure' in i ? { sure: true } : {}) } as Intent;
-  return i;
-}
-
-// ---------- billing ----------
-const available = (medId: string) => {
-  const s = store.getState();
-  return Math.max(0, stockOf(medId, s.batches) - s.openBill.filter((l) => l.medicineId === medId).reduce((n, l) => n + l.qty, 0));
-};
-const unitFor = (m: Medicine, qtyBase: number): SaleUnit => (m.unit !== 'strip' ? 'piece' : qtyBase % m.packSize === 0 ? 'strip' : 'tablet');
-
-/** Big numbers are where speech goes wrong most (पांच vs पचास), so they are read back first. */
-const isBig = (qty: number, unit: SaleUnit) => (unit === 'tablet' ? qty >= 50 : qty >= 20);
-
-function addItems(items: BillItem[], k: number, bigOk = false): Reply {
-  if (k >= items.length) return billSummary(true);
-  const item = items[k];
-  const m = item.medicine;
-  const next = () => addItems(items, k + 1);
-  if (!bigOk && isBig(item.qty, item.unit)) {
-    return confirm(
-      () => L(`${m.nameHi}, ${qtyLabel(m, toBase(m, item.qty, item.unit))}? सही है?`, `${m.name}, ${qtyLabel(m, toBase(m, item.qty, item.unit))}? Is that right?`),
-      () => addItems(items, k, true),
-      () => prefix(L(`ठीक है, ${m.nameHi} नहीं जोड़ी।`, `OK, ${m.name} not added.`), next()),
-    );
-  }
-  return ifSure(m, item.sure, () => {
-    const want = toBase(m, item.qty, item.unit);
-    const avail = available(m.id);
-    if (avail >= want) { store.addToBill(m.id, want, item.unit); const r = next(); return { ...r, spot: r.spot ?? { kind: 'bill', id: m.id } }; }
-    if (avail > 0) {
-      return confirm(
-        () => L(`${m.nameHi} सिर्फ ${qtyLabel(m, avail)} है, ${qtyLabel(m, avail)} दे दूं?`, `Only ${qtyLabel(m, avail)} of ${m.name} left. Give ${qtyLabel(m, avail)}?`),
-        () => { store.addToBill(m.id, avail, unitFor(m, avail)); store.recordDemand(m.id, want - avail, 'bill'); return afterShort(m, want - avail, next); },
-        () => { store.recordDemand(m.id, want, 'bill'); return afterShort(m, want, next); },
-      );
-    }
-    store.recordDemand(m.id, want, 'bill');
-    return prefix(L(`${m.nameHi} नहीं है, मिस नोट किया।`, `${m.name} is out of stock, noted as missed.`), afterShort(m, want, next));
-  });
-}
-
-/** After a shortfall: offer a same-salt substitute that is in stock, then offer to add the medicine to the order book. */
-function afterShort(m: Medicine, missing: number, next: () => Reply): Reply {
-  const s = store.getState();
-  const sub = substitutes(m, s.meds, s.batches).find((x) => available(x.id) > 0);
-  if (sub) {
-    return confirm(
-      () => L(`${sub.nameHi} है, वो दे दूं?`, `${sub.name} is in stock. Give that instead?`),
-      () => { const give = Math.min(missing, available(sub.id)); store.addToBill(sub.id, give, unitFor(sub, give)); return offerOrder(m, next); },
-      () => offerOrder(m, next),
-    );
-  }
-  return offerOrder(m, next);
-}
-function offerOrder(m: Medicine, next: () => Reply): Reply {
-  if (store.getState().orders.some((o) => o.medicineId === m.id && o.status === 'open')) return next();
-  return confirm(
-    () => L(`${m.nameHi} ऑर्डर में डालूं?`, `Add ${m.name} to the order book?`),
-    () => { store.addOrder(m.id, m.reorderLevel); return prefix(L('ऑर्डर में डाला।', 'Added to orders.'), next()); },
-    next,
-  );
-}
-
-/** added: the reply to adding something, which says so and asks how it was paid. */
-function billSummary(added = false): Reply {
-  const s = store.getState();
-  if (!s.openBill.length) return reply('बिल खाली है।', 'The bill is empty.', { nav: 'bill' });
-  const lines = s.openBill.map((l) => { const m = s.meds.find((x) => x.id === l.medicineId)!; return `${name(m)} ${qtyLabel(m, l.qty)}`; }).join(', ');
-  const total = store.openBillTotal();
-  return {
-    text: added
-      ? L(`बिल में जोड़ा: ${lines}। कुल ${money(total)}। पैसे नकद, UPI या उधार?`, `Added to the bill: ${lines}. Total ${money(total)}. Paid by cash, UPI or credit?`)
-      : L(`बिल: ${lines}। कुल ${money(total)}।`, `Bill: ${lines}. Total ${money(total)}.`),
-    buttons: [
-      { label: L('नकद', 'Cash'), intent: { type: 'bill.pay', payment: 'cash', customerName: null } },
-      { label: 'UPI', intent: { type: 'bill.pay', payment: 'upi', customerName: null } },
-      { label: L('उधार', 'Credit'), intent: { type: 'bill.pay', payment: 'udhaar', customerName: null } },
-    ],
-    nav: 'bill',
-    card: billCard(s.openBill.length ? priceRows() : [], total),
-  };
-}
-
-/** The open bill as table rows (medicine, quantity, amount). */
-function priceRows(): Extract<Card, { kind: 'bill' }>['rows'] {
-  const s = store.getState();
-  return store.priceOpenBill().lines.map((l) => { const m = s.meds.find((x) => x.id === l.medicineId)!; return { name: name(m), qty: qtyLabel(m, l.qty), amount: l.amount }; });
-}
-const billCard = (rows: Extract<Card, { kind: 'bill' }>['rows'], total: number, payment?: Payment): Card => ({ kind: 'bill', rows, total, ...(payment ? { payment } : {}) });
-
-function withCustomer(spoken: string, then: (customerId: string, who: string) => Reply): Reply {
-  const s = store.getState();
-  const found = matchName(spoken, s.customers);
-  if (found) return then(found.id, s.customers.find((c) => c.id === found.id)!.name);
-  return confirm(
-    () => L(`नया ग्राहक ${spoken}, जोड़ दूं?`, `New customer ${spoken}. Add them?`),
-    () => { const c = store.addCustomer(spoken); return then(c.id, c.name); },
-    () => reply('ठीक है, नहीं जोड़ा।', 'OK, not added.'),
-  );
-}
-
-/** Who the open bill is for, as on the customer list when they are on it. */
-function setBillFor(said: string | null) {
-  const s = store.getState();
-  const c = said ? matchName(said, s.customers) : null;
-  store.setBillFor(c ? s.customers.find((x) => x.id === c.id)!.name : said);
-}
-
-function pay(payment: Payment, customerName: string | null): Reply {
-  const s = store.getState();
-  if (!s.openBill.length) { store.setBillFor(null); return reply('बिल खाली है।', 'The bill is empty.'); }
-  const billFor = s.billFor ?? null;
-  // A cash or UPI bill made for a customer is saved under their name too.
-  if (payment !== 'udhaar') {
-    const c = billFor ? matchName(billFor, s.customers) : null;
-    return confirmSave(payment, c?.id ?? null, billFor);
-  }
-  customerName ??= billFor;
-  if (!customerName) {
-    return askText(() => L('किसके खाते में?', 'Whose account?'), (who) => pay('udhaar', who),
-      () => store.getState().customers.slice(0, 4).map((c) => ({ label: c.name, intent: { type: 'name', name: c.name } as Intent })));
-  }
-  return withCustomer(customerName, (cid, who) => confirmSave('udhaar', cid, who));
-}
-
-/** Cuts the open bill to what stock can still fill; the cut part is a missed sale. Returns what to tell the helper, or null. */
-function fixShort(): string | null {
-  const cut = store.trimOpenBill();
-  if (!cut.length) return null;
-  const s = store.getState();
-  for (const c of cut) store.recordDemand(c.medicineId, c.missing, 'bill');
-  const names = cut.map((c) => name(s.meds.find((m) => m.id === c.medicineId)!)).join(', ');
-  return L(`${names} का स्टॉक कम है, बिल उतना कर दिया।`, `Not enough ${names} in stock, so the bill was reduced.`);
-}
-
-/** The bill as a WhatsApp message (the owner picks the customer's chat and sends it). */
-function billLink(bill: { at: number; lines: { medicineId: string; qty: number; amount: number }[]; total: number; payment: Payment }): string {
-  const s = store.getState();
-  const lines = bill.lines.map((l) => { const m = s.meds.find((x) => x.id === l.medicineId); return m ? `${m.name} x ${qtyLabel(m, l.qty)}: ${money(l.amount)}` : ''; }).filter(Boolean);
-  const text = `${s.shopName}\n${new Date(bill.at).toLocaleString('en-IN')}\n${lines.join('\n')}\nTotal: ${money(bill.total)} (${bill.payment})`;
-  return `https://wa.me/?text=${encodeURIComponent(text)}`;
-}
-
-/** "बिल भेज दो": the last saved bill, to send on WhatsApp. An open bill is finished first. */
-function sendLastBill(): Reply {
-  const s = store.getState();
-  if (s.openBill.length) return prefix(L('पहले बिल पूरा करें: नकद, UPI या उधार?', 'Finish the bill first: cash, UPI or credit?'), billSummary());
-  const last = [...s.bills].sort((a, b) => b.at - a.at)[0];
-  if (!last) return reply('अभी कोई बिल नहीं बना है।', 'No bill has been made yet.');
-  return reply(`पिछला बिल, ${money(last.total)}। व्हाट्सएप बटन दबाइए और ग्राहक की चैट चुनिए।`, `The last bill, ${money(last.total)}. Tap the WhatsApp button and pick the customer's chat.`, { share: billLink(last), nav: 'bill' });
-}
-
-function confirmSave(payment: Payment, customerId: string | null, who: string | null): Reply {
-  const note = fixShort();
-  if (note && !store.getState().openBill.length) return reply(`${note} बिल खाली है।`, `${note} The bill is empty.`, { nav: 'bill' });
-  if (note) return prefix(note, confirmSave(payment, customerId, who));
-  const total = store.openBillTotal();
-  const how = payment === 'cash' ? L('नकद', 'cash') : payment === 'upi' ? 'UPI' : L(`${who} के खाते में`, `on ${who}'s account`);
-  return confirm(
-    () => L(`कुल ${money(total)}, ${how}। बिल सेव कर दूं?`, `Total ${money(total)}, ${how}. Save the bill?`),
-    () => {
-      // The bill may have changed by tap since the total was read back: never save an amount that was not confirmed.
-      if (store.priceOpenBill().short > 0 || store.openBillTotal() !== total) return prefix(L('बिल बदल गया है।', 'The bill has changed.'), confirmSave(payment, customerId, who));
-      const bill = store.finishBill(payment, customerId, voiceOpen);
-      if (!bill) return reply('बिल सेव नहीं हो सका, स्टॉक देखिए।', 'The bill could not be saved. Please check the stock.', { nav: 'bill' });
-      const meds = store.getState().meds;
-      const rows = bill.lines.map((l) => { const m = meds.find((x) => x.id === l.medicineId)!; return { name: name(m), qty: qtyLabel(m, l.qty), amount: l.amount }; });
-      return reply(`बिल सेव हुआ, ${money(bill.total)}।`, `Bill saved, ${money(bill.total)}.`, { share: billLink(bill), nav: 'bill', card: billCard(rows, bill.total, payment) });
-    },
-    () => reply('ठीक है, बिल अभी खुला है।', 'OK, the bill is still open.'),
-    () => billCard(priceRows(), total, payment),
-  );
-}
-
-// ---------- stock ----------
-function stockAnswer(m: Medicine): Reply {
-  const s = store.getState();
-  const q = stockOf(m.id, s.batches);
-  const soonest = s.batches.filter((b) => b.medicineId === m.id && b.qty > 0).map((b) => b.expiry).sort()[0];
-  const exp = soonest ? L(`, सबसे पास एक्सपायरी ${monthText(soonest)}`, `, earliest expiry ${monthText(soonest)}`) : '';
-  const st = stockSummary(s.meds, s.batches).each.get(m.id)?.status;
-  const card: Card = { kind: 'stock', name: name(m), qty: qtyLabel(m, q), expiry: soonest ? monthText(soonest) : null, status: q <= 0 ? 'out' : st === 'low' ? 'low' : 'ok' };
-  return q > 0 ? reply(`${m.nameHi}: ${qtyLabel(m, q)}${exp}।`, `${m.name}: ${qtyLabel(m, q)}${exp}.`, { card, nav: 'stock', spot: { kind: 'medicine', id: m.id } }) : reply(`${m.nameHi} स्टॉक में नहीं है।`, `${m.name} is out of stock.`, { card, nav: 'stock', spot: { kind: 'medicine', id: m.id } });
-}
-
-function stockout(m: Medicine): Reply {
-  const q = stockOf(m.id, store.getState().batches);
-  const done = () => reply(`${m.nameHi} का स्टॉक खत्म नोट किया।`, `Noted: ${m.name} is out of stock.`);
-  if (q === 0) { store.recordStockout(m.id, false); return done(); }
-  return confirm(
-    () => L(`स्टॉक में ${qtyLabel(m, q)} दिख रहे हैं, शून्य कर दूं?`, `Stock shows ${qtyLabel(m, q)}. Set it to zero?`),
-    () => { store.recordStockout(m.id, true); return done(); },
-    () => { store.recordStockout(m.id, false); return done(); },
-  );
-}
-
-type StockInDraft = { medicine: Medicine; qtyBase: number | null; supplierId: string | null; supplierName: string | null; batchNo: string | null; expiry: string | null; mrp: number; noSupplier?: boolean };
-
-function stockInFlow(i: Extract<Intent, { type: 'stockin' }>): Reply {
-  if (!i.medicine) {
-    return reply(`${i.spokenName ?? 'यह दवा'} लिस्ट में नहीं है। फॉर्म में जोड़िए।`, `${i.spokenName ?? 'This medicine'} is not in the list. Please add it with the form.`,
-      { nav: 'stock', openForm: { kind: 'medicine', prefill: { name: i.spokenName ?? '' } } });
-  }
-  const m = i.medicine;
-  const draft: StockInDraft = { medicine: m, qtyBase: i.qty === null ? null : toBase(m, i.qty, i.unit ?? (m.unit === 'strip' ? 'strip' : 'piece')), supplierId: null, supplierName: null, batchNo: i.batchNo, expiry: i.expiry, mrp: i.mrp ?? m.mrp };
-  if (i.supplierName) {
-    const s = store.getState();
-    const found = matchName(i.supplierName, s.suppliers);
-    if (found) { draft.supplierId = found.id; draft.supplierName = s.suppliers.find((x) => x.id === found.id)!.name; return stockInSteps(draft); }
-    const spoken = i.supplierName;
-    return confirm(
-      () => L(`नया सप्लायर ${spoken}, जोड़ दूं?`, `New supplier ${spoken}. Add them?`),
-      () => { const x = store.addSupplier(spoken); draft.supplierId = x.id; draft.supplierName = x.name; return stockInSteps(draft); },
-      () => stockInSteps(draft),
-    );
-  }
-  return stockInSteps(draft);
-}
-
-function stockInSteps(d: StockInDraft): Reply {
-  const m = d.medicine;
-  if (d.qtyBase === null) return askQty(m, (qty, unit) => { d.qtyBase = toBase(m, qty, unit); return stockInSteps(d); });
-  if (!d.supplierId && m.defaultSupplierId) {
-    const sup = store.getState().suppliers.find((x) => x.id === m.defaultSupplierId);
-    if (sup) { d.supplierId = sup.id; d.supplierName = sup.name; }
-  }
-  if (!d.supplierId && !d.noSupplier) {
-    const skip = () => { d.noSupplier = true; return stockInSteps(d); };
-    return askText(() => L('किस सप्लायर से आया?', 'Which supplier is it from?'), (spoken) => {
-      const s = store.getState();
-      const found = matchName(spoken, s.suppliers);
-      if (found) { d.supplierId = found.id; d.supplierName = s.suppliers.find((x) => x.id === found.id)!.name; return stockInSteps(d); }
-      return confirm(
-        () => L(`नया सप्लायर ${spoken}, जोड़ दूं?`, `New supplier ${spoken}. Add them?`),
-        () => { const x = store.addSupplier(spoken); d.supplierId = x.id; d.supplierName = x.name; return stockInSteps(d); },
-        skip,
-      );
-    }, () => store.getState().suppliers.slice(0, 4).map((x) => ({ label: x.name, intent: { type: 'name', name: x.name } as Intent })), skip);
-  }
-  if (!d.expiry) {
-    return askText(() => L('एक्सपायरी कब की है? जैसे मार्च 2027', 'What is the expiry? For example March 2027'), (spoken) => {
-      const exp = parseExpiry(normalize(spoken).split(' '));
-      if (!exp) return null;
-      d.expiry = exp;
-      return stockInSteps(d);
-    });
-  }
-  const problem = expiryProblem(d.expiry);
-  if (problem === 'expired') {
-    return reply(`यह माल ${monthText(d.expiry)} में एक्सपायर हो चुका है, स्टॉक में नहीं जोड़ा। सप्लायर को वापस कीजिए।`,
-      `This stock expired in ${monthText(d.expiry)}, so it was not added. Please return it to the supplier.`);
-  }
-  const qty = qtyLabel(m, d.qtyBase);
-  const batch = d.batchNo ?? '-';
-  const from = d.supplierName ?? '-';
-  const soon = problem === 'soon' ? L(' ध्यान दें: एक्सपायरी में 3 महीने से कम बचे हैं।', ' Note: less than 3 months to expiry.') : '';
-  const mrpJump = m.mrp > 0 && Math.abs(d.mrp - m.mrp) / m.mrp > 0.25 ? L(` पहले MRP ${money(m.mrp)} था।`, ` The MRP was ${money(m.mrp)} before.`) : '';
-  return confirm(
-    () => L(`${m.nameHi}, ${qty}, बैच ${batch}, एक्सपायरी ${monthText(d.expiry!)}, MRP ${money(d.mrp)}, ${from} से।${soon}${mrpJump} सही है?`,
-      `${m.name}, ${qty}, batch ${batch}, expiry ${monthText(d.expiry!)}, MRP ${money(d.mrp)}, from ${from}.${soon}${mrpJump} Correct?`),
-    () => {
-      store.stockIn({ medicineId: m.id, qtyBase: d.qtyBase!, batchNo: d.batchNo, expiry: d.expiry!, mrp: d.mrp, supplierId: d.supplierId });
-      const total = stockOf(m.id, store.getState().batches);
-      return reply(`स्टॉक में जोड़ा। अब ${qtyLabel(m, total)}।`, `Added to stock. Now ${qtyLabel(m, total)}.`, { nav: 'stock' });
-    },
-    () => reply('ठीक है, नहीं जोड़ा।', 'OK, not added.'),
-  );
-}
-
-// ---------- orders ----------
-function orderFlow(m: Medicine, qty: number | null): Reply {
-  if (qty === null) return askQty(m, (q) => orderFlow(m, q));
-  const existing = store.getState().orders.find((o) => o.medicineId === m.id && o.status === 'open');
-  if (existing) {
-    if (existing.qty === qty) return reply(`${m.nameHi} पहले से ऑर्डर में है।`, `${m.name} is already on the order list.`, { nav: 'orders', spot: { kind: 'order', id: m.id } });
-    return confirm(
-      () => L(`${m.nameHi} पहले ${orderQtyLabel(m, existing.qty)}, अब ${orderQtyLabel(m, qty)} कर दूं?`, `${m.name} is ${orderQtyLabel(m, existing.qty)}. Change it to ${orderQtyLabel(m, qty)}?`),
-      () => { store.setOrderQty(existing.id, qty); return reply('बदल दिया।', 'Changed.', { nav: 'orders', spot: { kind: 'order', id: m.id } }); },
-      () => reply('ठीक है, पुरानी मात्रा रखी।', 'OK, kept the old quantity.'),
-    );
-  }
-  const add = () => { store.addOrder(m.id, qty); return reply(`${m.nameHi}, ${orderQtyLabel(m, qty)} ऑर्डर में डाले।`, `Added ${orderQtyLabel(m, qty)} of ${m.name} to orders.`, { nav: 'orders', spot: { kind: 'order', id: m.id } }); };
-  if (qty >= 50) return confirm(() => L(`${m.nameHi}, ${orderQtyLabel(m, qty)} ऑर्डर करूं? सही है?`, `Order ${orderQtyLabel(m, qty)} of ${m.name}? Is that right?`), add, () => reply('ठीक है, ऑर्डर नहीं डाला।', 'OK, not ordered.'));
-  return add();
-}
-
-/** "DawaDaar speaks first": the day in one breath, from the shop's own records, ending with the order list. */
-function brief(): Reply {
-  // Said like a person, one thing per sentence: the screen and the voice share this text.
-  const s = store.getState();
-  const lg = lang();
-  const from = startOfDay();
-  const bills = s.bills.filter((b) => b.at >= from);
-  const sales = bills.reduce((n, b) => n + b.total, 0);
-  const parts: string[] = [bills.length
-    ? L(`आज ${bills.length} बिल बने, कुल ${money(sales)} की सेल हुई।`, `You made ${bills.length} ${bills.length === 1 ? 'bill' : 'bills'} today, ${money(sales)} in sales.`)
-    : L('आज अभी तक कोई बिक्री नहीं हुई।', 'No sales yet today.')];
-  const missed = mostMissed(s.demand.filter((d) => d.at >= from), s.meds, 3);
-  // The count is every medicine missed today; only the top three are named.
-  const missedCount = new Set(s.demand.filter((d) => d.at >= from).map((d) => d.medicineId)).size;
-  if (missed.length) {
-    const rest = missedCount - missed.length;
-    const names = rest > 0 ? `${missed.map((x) => name(x.medicine)).join(', ')} ${L(`और ${rest} और`, `and ${rest} more`)}` : list(missed.map((x) => name(x.medicine)), lg);
-    parts.push(missedCount === 1
-      ? L(`एक दवा ग्राहक ने माँगी जो हमारे पास नहीं थी: ${names}।`, `One medicine a customer asked for was not in stock: ${names}.`)
-      : L(`${missedCount} दवाएं ग्राहकों ने माँगीं जो हमारे पास नहीं थीं: ${names}।`, `${missedCount} medicines customers asked for were not in stock: ${names}.`));
-  }
-  const expiring = nearExpiry(s.batches).sort((a, b) => a.expiry.localeCompare(b.expiry));
-  if (expiring.length) {
-    const first = s.meds.find((m) => m.id === expiring[0].medicineId);
-    const when = monthWords(expiring[0].expiry, lg);
-    parts.push(first
-      ? L(`${name(first)} का एक बैच ${when} में एक्सपायर होगा।`, `A batch of ${name(first)} expires in ${when}.`)
-      : L(`एक बैच ${when} में एक्सपायर होगा।`, `A batch expires in ${when}.`));
-    if (expiring.length > 1) parts.push(L(`कुल ${expiring.length} बैच जल्दी एक्सपायर होने वाले हैं।`, `${expiring.length} batches are expiring soon in all.`));
-  }
-  const owed = s.customers.map((c) => ({ c, due: balance(c.id, s.ledger) })).filter((x) => x.due > 0).sort((a, b) => b.due - a.due);
-  if (owed.length) {
-    const total = owed.reduce((n, x) => n + x.due, 0);
-    parts.push(L(`उधार में ${money(total)} बाकी है, सबसे ज़्यादा ${owed[0].c.name} का।`, `${money(total)} of credit is due, the most from ${owed[0].c.name}.`));
-  }
-  const text = parts.join(' ');
-  const toOrder = missed.length > 0 || s.orders.some((o) => o.status === 'open');
-  if (!toOrder) return { text, buttons: [] };
-  return confirm(() => `${text} ${L('ऑर्डर लिस्ट सप्लायर को भेज दूँ?', 'Shall I send the order list to the supplier?')}`, () => orderList(), () => reply('ठीक है।', 'OK.'));
-}
-
-function orderList(): Reply {
-  const s = store.getState();
-  const open = s.orders.filter((o) => o.status === 'open');
-  const ordered = new Set(open.map((o) => o.medicineId));
-  const suggested = [...new Set(s.demand.filter((d) => d.at >= startOfDay() && !ordered.has(d.medicineId)).map((d) => d.medicineId))].map((id) => s.meds.find((m) => m.id === id)!).filter(Boolean);
-  if (!open.length && !suggested.length) return reply('ऑर्डर लिस्ट खाली है।', 'The order list is empty.', { nav: 'orders' });
-  if (!open.length) {
-    const names = list(suggested.map(name), lang());
-    return reply(`कोई खुला ऑर्डर नहीं है। आज ये माँगी गईं पर नहीं थीं: ${names}। मंगवानी हों तो बोलिए, जैसे "${suggested[0].nameHi} दस पत्ते मंगवाने हैं"।`,
-      `There are no open orders. Asked for today but not in stock: ${names}. To order one, say for example "order ten strips of ${suggested[0].name}".`, { nav: 'orders' });
-  }
-  const groups = new Map<string, string[]>();
-  for (const o of open) {
-    const m = s.meds.find((x) => x.id === o.medicineId)!;
-    const sup = s.suppliers.find((x) => x.id === o.supplierId)?.name ?? L('बिना सप्लायर', 'No supplier');
-    groups.set(sup, [...(groups.get(sup) ?? []), `${name(m)} ${orderQtyLabel(m, o.qty)}`]);
-  }
-  const lg = lang();
-  const said = [...groups.entries()].map(([sup, items]) => L(`${sup} से: ${list(items, lg)}।`, `From ${sup}: ${list(items, lg)}.`)).join(' ');
-  const sugg = suggested.length ? L(` आज इनकी भी माँग थी: ${list(suggested.map(name), lg)}।`, ` Also asked for today: ${list(suggested.map(name), lg)}.`) : '';
-  const ids = open.map((o) => o.id);
-  const message = `${s.shopName} order\n${[...groups.entries()].map(([sup, items]) => `${sup}:\n${items.map((x) => `- ${x}`).join('\n')}`).join('\n')}${suggested.length ? `\nSuggested: ${suggested.map((m) => m.name).join(', ')}` : ''}`;
-  return confirm(
-    () => L(`${said}${sugg} भेज दूँ?`, `${said}${sugg} Shall I send it?`),
-    () => {
-      const r = confirm(
-        () => L('व्हाट्सऐप वाला बटन दबाकर भेजिए। भेज दी?', 'Tap the WhatsApp button to send it. Sent?'),
-        () => { if (ids.length) store.markSent(ids); return reply('भेजी हुई मार्क कर दी।', 'Marked as sent.', { nav: 'orders' }); },
-        () => reply('ठीक है, लिस्ट खुली है।', 'OK, the list stays open.'),
-      );
-      return { ...r, share: `https://wa.me/?text=${encodeURIComponent(message)}` };
-    },
-    () => reply('ठीक है।', 'OK.', { nav: 'orders' }),
-    () => ({ kind: 'list', title: L('ऑर्डर बुक', 'Order book'), rows: open.map((o) => { const m = s.meds.find((x) => x.id === o.medicineId)!; return { name: name(m), detail: `${orderQtyLabel(m, o.qty)}, ${s.suppliers.find((x) => x.id === o.supplierId)?.name ?? L('बिना सप्लायर', 'No supplier')}` }; }) }),
-  );
-}
-
-// ---------- customer refill requests ----------
-/** Reads the oldest unanswered request aloud and waits for है or नहीं. */
-export function startRequests(): Reply {
-  const s = store.getState();
-  for (const req of s.requests) {
-    const index = req.items.findIndex((x) => x.status === 'pending');
-    if (index < 0) continue;
-    const item = req.items[index];
-    const m = item.medicineId ? s.meds.find((x) => x.id === item.medicineId) : null;
-    return ask({
-      parse: { kind: 'reply' },
-      ask: () => ({
-        text: m ? L(`ग्राहक पूछ रहे हैं: ${m.nameHi}। है या नहीं?`, `A customer asks for ${m.name}. In stock?`) : L(`ग्राहक का संदेश: "${req.transcript || 'आवाज़ सुनिए'}"। है या नहीं?`, `Customer message: "${req.transcript || 'listen to the voice note'}". In stock?`),
-        buttons: [{ label: L('है', 'Yes, in stock'), intent: { type: 'reply', inStock: true } }, { label: L('नहीं है', 'Not in stock'), intent: { type: 'reply', inStock: false } }],
-        nav: 'customer',
-      }),
-      on: (a) => {
-        if (a.type === 'no') { pending = null; return reply('ठीक है, बाद में।', 'OK, later.'); }
-        if (a.type !== 'reply') return null;
-        pending = null;
-        store.answerRequest(req.id, index, a.inStock);
-        return prefix(L('ग्राहक को बता दिया।', 'Customer informed.'), startRequests());
-      },
-    });
-  }
-  return reply('कोई नया सवाल नहीं है।', 'No new customer requests.');
-}
