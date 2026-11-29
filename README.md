@@ -14,7 +14,7 @@ Built for the India Runs on Voice hackathon (Scaler x Wispr Flow), Healthcare ac
 
 ## Try it live
 
-**https://dawadar.netlify.app**
+**https://dawadaar.up.railway.app**
 
 Open it in Chrome or Edge and allow the microphone. It opens with a demo shop ("Balaji Medical Store") holding 40 common medicines, a week of sales, suppliers and udhaar customers. On a phone, use "Add to Home screen" to install it; after the first load it works without internet (taps work offline; voice recognition needs a connection, see Limits).
 
@@ -31,7 +31,7 @@ Then open **http://localhost:3000** in Chrome or Edge and allow the microphone.
 - No API keys and no `.env` file are needed.
 - The microphone only works on `localhost` or `https`, so open it on the machine that runs Docker.
 - Without Docker: `npm ci && npm run dev` (Node 20.19+ or 22.12+).
-- On Railway (or any host that sets `$PORT`): deploy the repo; the Dockerfile listens on `$PORT`. See [docs/release-plan.md](docs/release-plan.md).
+- On Railway (or any host that sets `$PORT`): deploy the repo; the Dockerfile listens on `$PORT`. The hosted demo runs two Railway services: `web` (this Dockerfile, with `BRAIN_URL` set to the relay's https address and `NGINX_RESOLVER=8.8.8.8`) and `brain` (the relay in `brain/`). See [docs/release-plan.md](docs/release-plan.md).
 
 ## Browser support
 
@@ -120,7 +120,7 @@ Everyday lines are understood instantly by the rules above, on the device, for f
 - Lines that are not shop work (weather, cricket, jokes) are turned down politely.
 - If the relay is off, slow (8 to 9 s), or unsure, the app answers exactly as it would without it.
 
-It is optional. `docker compose up` runs without it and without any key. To turn it on locally, put a free key in `.env` (see `.env.example`) and run `docker compose --profile brain up --build`. The hosted demo proxies `/api/*` to the relay on Railway.
+It is optional. `docker compose up` runs without it and without any key. To turn it on locally, put a free key in `.env` (see `.env.example`) and run `docker compose --profile brain up --build`. The hosted demo's web service proxies `/api/*` to the relay, a second Railway service. If Groq's free models are throttled, it falls back to OpenRouter's free models in order (set `BACKUP_*`, see `.env.example`).
 
 Measured on the live relay (`openai/gpt-oss-120b` on Groq's free plan, with `gpt-oss-20b` and `qwen3.8-27b` as fallbacks when a model is throttled): 30 of 30 messy Hindi, English and Hinglish lines right, no command ever made from a non-shop or symptom line, median under 1 s. See `docs/qc-report.md`.
 
