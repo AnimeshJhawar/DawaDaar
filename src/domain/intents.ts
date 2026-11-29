@@ -95,6 +95,8 @@ function english(text: string): string {
   }
   return out.join(' ');
 }
+/** A line as the rules read it: normalised, with Hindi spellings of English words mapped to English. */
+export const canon = (text: string) => english(normalize(text));
 // Every phrase list goes through the same mapping as the line, so "नया सप्लायर" still matches "नया supplier".
 const N = (list: string[]) => list.map((w) => english(normalize(w)));
 // Everyday verbs and fillers that must never fuzzy-match a medicine ("डाल" is not डोलो).

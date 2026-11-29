@@ -1,6 +1,6 @@
 import { lowStock } from '../domain/inventory';
 import { getState } from '../store/store';
-import { cancelPending, getPending, handleAsync, setVoiceSession } from '../voice/conversation';
+import { cancelPending, endConversation, getPending, handleAsync, setVoiceSession } from '../voice/conversation';
 import { understand } from '../voice/brain';
 import { catalogueFor } from './catalogue';
 import { createSession, voiceActive } from '../voice/session';
@@ -47,7 +47,7 @@ export const assistant = createSession({
   onTurn: (who, text) => addTurn({ who, text }),
   onInterim: setInterim,
   onNotice: setNotice,
-  cancel: cancelPending,
+  cancel: endConversation,
   wait: (ms) => new Promise((r) => setTimeout(r, ms)),
 });
 

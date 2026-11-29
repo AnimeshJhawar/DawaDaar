@@ -1,12 +1,14 @@
 import { distinct, strengthsOf, type CatalogueHit, type Product } from '../domain/catalogue';
-import { interpret, parseExpiry, type BillItem, type Intent, type Payment, type Pending } from '../domain/intents';
+import { actionById, matchExample } from '../domain/actions';
+import { canon, interpret, parseExpiry, type BillItem, type Intent, type Payment, type Pending } from '../domain/intents';
 import { expiryProblem, nearExpiry, stockOf, stockSummary, substitutes, toBase } from '../domain/inventory';
 import { mostMissed } from '../domain/insights';
 import { balance } from '../domain/ledger';
 import { findMedicine, matchName, normalize, SURE, wordScore } from '../domain/match';
-import type { Medicine, SaleUnit, Screen } from '../domain/types';
+import type { Customer, Medicine, SaleUnit, Screen, Supplier } from '../domain/types';
 import * as store from '../store/store';
 import type { Understood, UnderstandReq } from './brain';
+import { forget, recall, remember } from './memory';
 import { list, monthWords } from './spoken';
 
 export type Button = { label: string; intent: Intent };
@@ -136,7 +138,9 @@ function repeat(): Reply {
 // ---------- entry points ----------
 /** The question waiting for an answer. Options shown as buttons are not one: they never hold the conversation. */
 export function getPending(): Pending | null { return pending && pending.parse.kind !== 'pick' ? pending.parse : null; }
-export function cancelPending() { pending = null; queue = []; turn++; }
+export function cancelPending() { pending = null; queue = []; wanted = null; turn++; }
+/** The panel closed: the conversation's memory goes with it. */
+export function endConversation() { cancelPending(); forget(); }
 
 export function handle(text: string): Reply {
   return press(parseLine(text));
@@ -152,10 +156,11 @@ let medicineNameNext = false;
  * always picks; the option's own words pick unless the line is also a command on its own; anything else drops the
  * options and runs as a new line.
  */
-function parseLine(text: string): Intent {
-  heard = text.trim();
+function parseLine(raw: string): Intent {
+  heard = raw.trim();
   const s = store.getState();
   const ctx = { meds: s.meds, customers: s.customers, suppliers: s.suppliers };
+  const text = pending?.parse.kind === 'name' ? raw : withPronouns(raw, ctx);
   if (pending?.parse.kind === 'pick') {
     const asPick = interpret(text, { ...ctx, pending: pending.parse });
     if (asPick.type === 'pick' && asPick.ordinal) return asPick;
@@ -191,6 +196,20 @@ export async function handleAsync(text: string, ask?: (r: UnderstandReq) => Prom
   medicineNameNext = false;
   const intent = parseLine(text);
   if (intent.type === 'medicine.add' && intent.spokenName) return addMedicineByVoice(intent.spokenName, find);
+  // The answer to "किस दवा को ऑर्डर बुक में डालूँ?": a medicine named now fills the action that was asked about.
+  if (wanted) {
+    const id = wanted;
+    wanted = null;
+    const m = medicineOf(intent);
+    if (m) { pending = null; queue = []; return pickable(actOn(id, m)); }
+  }
+  // A close variant of something the app does ("Order book में add करो", "तुम और क्या क्या can do"): from the
+  // action list's example phrases, with the medicine just discussed filled in.
+  if (intent.type === 'unclear' && !intent.notStocked && s.meds.length) {
+    const id = matchExample(text);
+    const r = id ? byExample(id) : null;
+    if (r) { turn++; return pickable(r); }
+  }
   if (intent.type !== 'unclear' || pending || !s.meds.length) return press(intent);
   const mine = ++turn;
   // The medicine catalogue first: a real medicine the shop does not stock, or whether a strength exists at all.
@@ -228,6 +247,84 @@ export async function handleAsync(text: string, ask?: (r: UnderstandReq) => Prom
     return confirm(() => L(`समझा: "${cmd}"। सही है?`, `Understood: "${cmd}". Is that right?`), () => handle(cmd), () => reply('ठीक है, दोबारा बोलिए।', 'OK, please say it again.', { again: true }));
   }
   return press(intent);
+}
+
+// ---------- memory, pronouns and the action list (understanding v2) ----------
+/** An action asked about with no medicine ("किस दवा को ऑर्डर बुक में डालूँ?"): the next medicine named fills it. */
+let wanted: string | null = null;
+
+// "इसे / इसको / it / same": the medicine just discussed; "इनका / उनका": the customer. Possessives keep their "का".
+const PRONOUNS: [string, 'medicine' | 'customer' | 'either', string][] = ([
+  ['इसे', 'medicine', ''], ['इसको', 'medicine', ''], ['उसे', 'medicine', ''], ['उसको', 'medicine', ''], ['it', 'medicine', ''], ['this', 'medicine', ''], ['same', 'medicine', ''], ['वही', 'medicine', ''], ['यही', 'medicine', ''],
+  ['इसका', 'either', 'का'], ['उसका', 'either', 'का'], ['इसकी', 'either', 'की'], ['उसकी', 'either', 'की'], ['इसके', 'either', 'के'], ['उसके', 'either', 'के'],
+  ['इनका', 'customer', 'का'], ['उनका', 'customer', 'का'], ['इनकी', 'customer', 'की'], ['उनकी', 'customer', 'की'], ['इनके', 'customer', 'के'], ['उनके', 'customer', 'के'],
+  ['इन्हें', 'customer', 'को'], ['उन्हें', 'customer', 'को'], ['इनको', 'customer', 'को'], ['उनको', 'customer', 'को'],
+] as [string, 'medicine' | 'customer' | 'either', string][]).map(([w, k, suffix]) => [canon(w), k, suffix]);
+const CUSTOMER_INTENTS = new Set<Intent['type']>(['ask.udhaar', 'udhaar.give', 'udhaar.pay']);
+const flatIntents = (i: Intent): Intent[] => (i.type === 'many' ? i.intents.flatMap(flatIntents) : [i]);
+const mentions = (i: Intent, m: Medicine) => flatIntents(i).some((x) => medicineOf(x)?.id === m.id);
+
+/** The line with a pronoun replaced by what was just discussed, when that reading is about it; else the line. */
+function withPronouns(text: string, ctx: { meds: Medicine[]; customers: Customer[]; suppliers: Supplier[] }): string {
+  const tokens = canon(text).split(' ');
+  if (!tokens.some((t) => PRONOUNS.some(([w]) => w === t))) return text;
+  const { medicine, customer } = recall();
+  const sub = (kind: 'medicine' | 'customer', value: string) => tokens.flatMap((t) => {
+    const p = PRONOUNS.find(([w]) => w === t);
+    if (!p || (p[1] !== kind && p[1] !== 'either')) return [t];
+    return p[2] ? [value, p[2]] : [value];
+  }).join(' ');
+  if (customer) {
+    const t = sub('customer', customer);
+    if (CUSTOMER_INTENTS.has(interpret(t, { ...ctx, pending: null }).type)) return t;
+  }
+  if (medicine) {
+    const t = sub('medicine', medicine.name);
+    if (mentions(interpret(t, { ...ctx, pending: null }), medicine)) return t;
+  }
+  return text;
+}
+
+/** The one medicine an intent is about, if it is about exactly one. */
+function medicineOf(i: Intent): Medicine | null {
+  if (i.type === 'bill.add') return i.items.length === 1 ? i.items[0].medicine : null;
+  if (i.type === 'ask.stock' || i.type === 'order.add' || i.type === 'demand' || i.type === 'stockout' || i.type === 'ask.substitute' || i.type === 'chose') return i.medicine;
+  if (i.type === 'stockin') return i.medicine ?? null;
+  return null;
+}
+
+/** An action from the list, for one medicine. A quantity is never invented: the handler asks for it. */
+function actOn(id: string, m: Medicine): Reply {
+  switch (id) {
+    case 'order.add': return route({ type: 'order.add', medicine: m, qty: null });
+    case 'bill.add': return route({ type: 'bill.add', items: [{ medicine: m, qty: 1, unit: m.unit === 'strip' ? 'strip' : 'piece', sure: true }] });
+    case 'stockout': return route({ type: 'stockout', medicine: m, sure: true });
+    case 'demand': return route({ type: 'demand', medicine: m, sure: true });
+    default: return route({ type: 'ask.stock', medicine: m });
+  }
+}
+
+/** A line that is one of an action's example phrases: run it, ask "shall I?" with the remembered medicine, or ask which. */
+function byExample(id: string): Reply | null {
+  const a = actionById(id);
+  if (!a) return null;
+  const simple: Record<string, Intent> = {
+    'help.can': { type: 'chat', kind: 'can' }, 'order.list': { type: 'order.list' }, 'bill.total': { type: 'bill.total' }, brief: { type: 'brief' },
+    'ask.sales': { type: 'ask.sales' }, 'ask.expiry': { type: 'ask.expiry' }, 'ask.low': { type: 'ask.stockAll', kind: 'low' },
+  };
+  if (simple[id]) { pending = null; queue = []; return route(simple[id]); }
+  const { medicine: m, customer } = recall();
+  if (a.needs.includes('medicine')) {
+    pending = null;
+    queue = [];
+    if (!m) { wanted = id; return a.which ? reply(a.which.hi, a.which.en, { again: true }) : reply('कौन सी दवा? नाम बोलिए।', 'Which medicine? Say its name.', { again: true }); }
+    if (!a.changes || !a.ask) return actOn(id, m);
+    // The medicine was not said, only remembered: one "shall I?" names it (a bill adds one, said out loud).
+    const label = id === 'bill.add' ? `${name(m)}, ${qtyLabel(m, m.unit === 'strip' ? m.packSize : 1)}` : name(m);
+    return confirm(() => L(a.ask!.hi(label), a.ask!.en(label)), () => actOn(id, m), () => reply('ठीक है, नहीं किया।', 'OK, not done.'));
+  }
+  if (id === 'ask.udhaar' && customer) { pending = null; queue = []; return route({ type: 'ask.udhaar', customerName: customer }); }
+  return null;
 }
 
 /** Intents that only show or tell: an AI reading of one of these runs without "सही है?". */
@@ -291,7 +388,7 @@ export function tapPress(intent: Intent): Reply {
 
 // ---------- routing ----------
 function route(i: Intent): Reply {
-  if (i.type !== 'unclear') fails = 0;
+  if (i.type !== 'unclear') { fails = 0; remember(i, store.getState().customers); }
   switch (i.type) {
     case 'bill.add': {
       // A new bill (the last one saved or cancelled) starts with no customer unless this line names one.
@@ -435,14 +532,24 @@ function route(i: Intent): Reply {
         fails = 0;
         if (i.guesses.length) return reply('इनमें से कोई?', 'One of these?', { buttons: i.guesses.map((m) => ({ label: name(m), intent: { type: 'bill.add', items: [{ medicine: m, qty: 1, unit: m.unit === 'strip' ? 'strip' : 'piece', sure: true }] } as Intent })) });
         // Buttons keep the conversation open and sit inside the panel, where the owner is looking.
-        return reply('अब भी समझ नहीं आया। मदद देखिए, या दवा की लिस्ट से चुनिए; दवा लिस्ट में न हो तो स्टॉक में "नई दवा" से जोड़िए।', "Still didn't get that. See Help, or pick from the medicine list; if the medicine is not on it, add it under Stock, New medicine.", {
-          buttons: [{ label: L('मदद', 'Help'), intent: { type: 'nav', screen: 'help' } }, { label: L('दवा की लिस्ट', 'Medicine list'), intent: { type: 'nav', screen: 'bill' } }],
-        });
+        return reply(`किस बारे में है? बिल, स्टॉक, ऑर्डर या उधार चुनिए, या दवा का नाम बोलिए, जैसे ${example('hi')}। दवा लिस्ट में न हो तो स्टॉक में "नई दवा" से जोड़िए।`, `Which is it about? Pick bill, stock, orders or udhaar, or say a medicine, like ${example('en')}. If a medicine is not on the list, add it under Stock, New medicine.`, { buttons: guided(), again: true });
       }
-      return reply(`समझ नहीं आया। दवा का नाम बोलिए, जैसे ${example('hi')}, या "मदद" बोलिए।`, `I didn't understand that. Say a medicine, like ${example('en')}, or say "help".`, { again: true });
+      // A question back, not "didn't understand" (spec: understanding v2, goal 4).
+      return reply('दवा, बिल, स्टॉक, ऑर्डर या उधार, किस बारे में?', 'Medicines, bills, stock, orders or udhaar: which one?', { buttons: guided(), again: true });
     }
     default: return reply('अभी कोई सवाल नहीं पूछा है। बोलिए क्या करना है।', "There's no question to answer right now. Tell me what to do.", { again: true });
   }
+}
+
+/** The guided question's answers: each opens its screen, which then says what it is. */
+function guided(): Button[] {
+  return [
+    { label: L('बिल', 'Bill'), intent: { type: 'nav', screen: 'bill' } },
+    { label: L('स्टॉक', 'Stock'), intent: { type: 'nav', screen: 'stock' } },
+    { label: L('ऑर्डर', 'Orders'), intent: { type: 'nav', screen: 'orders' } },
+    { label: L('उधार', 'Udhaar'), intent: { type: 'nav', screen: 'udhaar' } },
+    { label: L('मदद', 'Help'), intent: { type: 'nav', screen: 'help' } },
+  ];
 }
 
 // ---------- real medicines the shop does not stock (medicine catalogue) ----------
