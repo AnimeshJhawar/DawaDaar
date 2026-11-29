@@ -8,7 +8,8 @@ const MAX_IN = 300;
 const MAX_OUT = 120;
 const PER_MINUTE = 20;
 // The relay's address is public and visitor addresses can be forged, so all visitors together are capped too.
-const ALL_PER_MINUTE = 60;
+// Groq's free plan allows 30 requests a minute; staying under it keeps answers coming instead of errors.
+const ALL_PER_MINUTE = 25;
 const TIMEOUT_MS = 8000;
 
 const json = (status, obj) => ({ status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }, body: JSON.stringify(obj) });
@@ -26,7 +27,11 @@ function check(content) {
 
 export function createHandler({ fetchImpl = globalThis.fetch, env = process.env, now = Date.now } = {}) {
   const key = env.LLM_API_KEY || '';
-  const model = env.LLM_MODEL || 'llama-3.1-8b-instant';
+  // Groq's free plan (checked 30 Nov 2026) offers gpt-oss-120b, gpt-oss-20b and qwen3.8-27b; all three reason before answering.
+  const model = env.LLM_MODEL || 'openai/gpt-oss-120b';
+  const reasoning = model.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : model.startsWith('qwen/') ? { reasoning_effort: 'none' } : {};
+  // Thinking tokens count against the limit, so a reasoning model needs room or its answer is cut off.
+  const maxTokens = 'reasoning_effort' in reasoning ? 600 : 80;
   const base = (env.LLM_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
   const seen = new Map();
   let all = [];
@@ -61,7 +66,7 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
         body: JSON.stringify({
-          model, temperature: 0, max_tokens: 80, response_format: { type: 'json_object' },
+          model, temperature: 0, max_tokens: maxTokens, ...reasoning, response_format: { type: 'json_object' },
           messages: messages({ text, lang: req.lang === 'en' ? 'en' : 'hi', medicines: strings(req.medicines, 300, 80), customers: strings(req.customers, 100, 40) }),
         }),
         signal: ctl.signal,

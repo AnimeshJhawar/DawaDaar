@@ -50,13 +50,39 @@ describe('relay', () => {
     t = 61_000;
     expect((await post(h, body(good))).status).toBe(200);
   });
-  it('caps all visitors together at 60 lines a minute, so a forged address cannot drain the key (review I2)', async () => {
+  it('caps all visitors together at 25 lines a minute (under the Groq free limit of 30), so a forged address cannot drain the key (review I2)', async () => {
     const h = createHandler({ fetchImpl: modelSays('{"kind":"not_shop"}').fetchImpl, env, now: () => 0 });
-    for (let i = 0; i < 60; i++) expect((await post(h, body(good), `9.9.9.${i}`)).status).toBe(200);
+    for (let i = 0; i < 25; i++) expect((await post(h, body(good), `9.9.9.${i}`)).status).toBe(200);
     expect((await post(h, body(good), '8.8.8.8')).status).toBe(429);
   });
   it('health says whether the AI is on, without the key', async () => {
     const r = await createHandler({ fetchImpl: modelSays('{}').fetchImpl, env })({ method: 'GET', path: '/health', ip: '1', body: '' });
     expect(JSON.parse(r.body)).toEqual({ ok: true, ai: true, model: 'test-model' });
+  });
+});
+
+describe('relay model settings (Groq free plan, checked 30 Nov 2026: gpt-oss and qwen are reasoning models)', () => {
+  const sent = (m: ReturnType<typeof modelSays>) => JSON.parse(String(m.calls[0].init.body));
+  it('defaults to openai/gpt-oss-120b with low reasoning and room for its thinking', async () => {
+    const m = modelSays('{"kind":"not_shop"}');
+    await post(createHandler({ fetchImpl: m.fetchImpl, env: { LLM_API_KEY: 'k' } }), body(good));
+    const b = sent(m);
+    expect(b.model).toBe('openai/gpt-oss-120b');
+    expect(b.reasoning_effort).toBe('low');
+    expect(b.max_tokens).toBeGreaterThanOrEqual(400);
+  });
+  it('turns reasoning off for qwen', async () => {
+    const m = modelSays('{"kind":"not_shop"}');
+    await post(createHandler({ fetchImpl: m.fetchImpl, env: { LLM_API_KEY: 'k', LLM_MODEL: 'qwen/qwen3.8-27b' } }), body(good));
+    expect(sent(m).reasoning_effort).toBe('none');
+  });
+  it('sends no reasoning setting to other models (Ollama, Llama)', async () => {
+    const m = modelSays('{"kind":"not_shop"}');
+    await post(createHandler({ fetchImpl: m.fetchImpl, env }), body(good));
+    expect(sent(m).reasoning_effort).toBeUndefined();
+  });
+  it('/health names the model in use', async () => {
+    const r = await createHandler({ env: { LLM_API_KEY: 'k' } })({ method: 'GET', path: '/health', ip: '', body: '' });
+    expect(JSON.parse(r.body)).toMatchObject({ ai: true, model: 'openai/gpt-oss-120b' });
   });
 });
