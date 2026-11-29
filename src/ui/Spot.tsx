@@ -20,3 +20,17 @@ export function JustNow({ lang }: { lang: 'hi' | 'en' }) {
     </span>
   );
 }
+
+/** A list row or table row that glows, with a "just now" badge, when a voice action just touched it. */
+export function SpotItem({ kind, id, as = 'li', className = '', lang, badge = true, children }: {
+  kind: Spot['kind']; id: string; as?: 'li' | 'tr' | 'div'; className?: string; lang: 'hi' | 'en'; badge?: boolean; children: React.ReactNode;
+}) {
+  const { ref, on, cls } = useSpot<HTMLElement>(kind, id);
+  const Tag = as as 'li';
+  return (
+    <Tag ref={ref as React.Ref<HTMLLIElement>} className={`${badge ? 'relative' : ''} ${className} ${cls}`}>
+      {children}
+      {on && badge && <span className="absolute -top-2.5 right-3"><JustNow lang={lang} /></span>}
+    </Tag>
+  );
+}

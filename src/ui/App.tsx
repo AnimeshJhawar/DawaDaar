@@ -85,7 +85,7 @@ export default function App() {
           </span>
           {/* The keyboard way, said plainly (founder, 29 Nov: judges will mostly try it on a desktop). */}
           <span className="mt-2 flex items-center gap-1.5 text-xs font-semibold">
-            {hi ? <><kbd className="rounded-md bg-card px-1.5 py-0.5 text-ink">Space</kbd> दबाकर रखें और बोलें</> : <>Hold <kbd className="rounded-md bg-card px-1.5 py-0.5 text-ink">Space</kbd> and talk</>}
+            {hi ? <><kbd className="rounded-md bg-card px-1.5 py-0.5 text-ink">Space</kbd> दबाकर रखें, या दो बार दबाएं</> : <>Hold <kbd className="rounded-md bg-card px-1.5 py-0.5 text-ink">Space</kbd>, or tap it twice</>}
           </span>
         </button>
         <nav className="mt-4 flex-1 space-y-1">{NAV.map(navButton)}</nav>
@@ -112,6 +112,7 @@ export default function App() {
       </main>
 
       <Assistant />
+      {ui.status === 'closed' && <TalkButton lang={lang} />}
 
       {/* Phone: four tabs and the mic raised in the middle, like a normal app. */}
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
@@ -160,7 +161,19 @@ function SearchBox({ lang }: { lang: 'hi' | 'en' }) {
   );
 }
 
-/** The mark from the founder's logo, with the name in the language the shop is using. */
+/** Talking is one press away on every screen (desktop; phones have the mic in the bottom bar). */
+function TalkButton({ lang }: { lang: 'hi' | 'en' }) {
+  const theme = useTheme();
+  return (
+    <button onClick={openAssistant} aria-label={t('talkTo', lang)} title={t('talkTo', lang)}
+      className="fixed bottom-6 right-6 z-30 hidden items-center gap-3 rounded-full bg-saffron py-2 pl-2 pr-5 font-bold text-saffron-ink shadow-lg ring-4 ring-saffron/25 transition hover:scale-[1.03] lg:flex">
+      <img src={theme === 'dark' ? '/brand/mark-dark.png' : '/brand/mark-light.png'} alt="" width={40} height={40} className="h-10 w-10 rounded-full bg-card" />
+      <span className="text-left leading-tight">{t('talkTo', lang)}<span className="block text-xs font-semibold opacity-80">{lang === 'hi' ? 'या Space दबाएं' : 'or press Space'}</span></span>
+    </button>
+  );
+}
+
+/** The brand mark, with the name in the language the shop is using. */
 function Brand({ lang, shop }: { lang: 'hi' | 'en'; shop?: string }) {
   const theme = useTheme();
   // The logo goes Home, as on most sites.
