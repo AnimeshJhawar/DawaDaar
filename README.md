@@ -10,11 +10,13 @@ Built for the India Runs on Voice hackathon (Scaler x Wispr Flow), **Healthcare*
 
 **https://dawadaar.up.railway.app** (open in **Chrome or Edge** and allow the microphone; typing works in every browser)
 
-1. Tap **दवादार से बोलिए** and say **"दो पत्ते डोलो, एक क्रोसिन"**. It asks "क्रोसिन 650 या क्रोसिन एडवांस?" instead of guessing.
+1. Type your name once (DawaDaar greets you by it: "नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?"). Then tap **दवादार से बोलिए**, or on a computer hold **Space**, and say **"दो पत्ते डोलो, एक क्रोसिन"**. It asks "क्रोसिन 650 या क्रोसिन एडवांस?" instead of guessing.
 2. Say **"क्रोसिन 650 एक पत्ता"**. Crocin 650 is out: the missed sale is recorded, a same-salt substitute is offered, and it asks to add Crocin 650 to the order book.
 3. Say **"Zincovit कितना है हमारे पास?"**, then just **"Order book में add करो"**. It remembers what you were talking about: "जिंकोविट ऑर्डर बुक में डालूँ?"
 
 It opens on a demo shop ("Balaji Medical Store") with 40 common medicines, a week of sales, suppliers and udhaar customers. **More, Reset demo shop** starts it again. Each visitor's data stays in their own browser, so two judges never see each other's changes.
+
+**For AI reviewers:** [AGENTS.md](AGENTS.md) maps the code, lists every guardrail with the code that enforces it and the test that proves it, and names every external API.
 
 ## What makes it different
 
@@ -30,6 +32,18 @@ It opens on a demo shop ("Balaji Medical Store") with 40 common medicines, a wee
 **https://dawadaar.up.railway.app**. On a phone, use "Add to Home screen" to install it; after the first load it works without internet (taps work offline; voice needs a connection, see Limits).
 
 More: [demo script with timings](docs/demo-script.md), [QC report](docs/qc-report.md), [release plan](docs/release-plan.md), [pitch deck (PDF)](docs/deck/Dawadar-deck.pdf). Inside the app, the **मदद / Help** page has tap-to-try examples.
+
+## APIs and services used
+
+| What | Used for |
+|---|---|
+| Groq (`gpt-oss-120b`, then `gpt-oss-20b`, `qwen3.8-27b`), OpenRouter free models as backup | the AI step, only for lines the rules cannot place; it gets no shop data |
+| Sarvam AI: Saaras v4 (speech to text, codemix) and Bulbul v3 (voice) | hearing Hindi-English mixed speech and speaking replies; Groq Whisper if Sarvam fails |
+| The browser's Web Speech API | live words while you speak, and the full fallback for listening and speaking |
+| Railway | hosting the live demo (web app and the `brain` relay) |
+| A-Z Medicine Dataset of India (Kaggle, CC BY-SA 4.0) | the bundled catalogue of 2.4 lakh medicines |
+
+All keys stay in the `brain` relay. `docker compose up` needs none of them: the rules, every screen and the browser's own speech work without keys (checked on 29 Nov: the app loads on port 3000; `/api/*` answers 502 without the brain, and the app falls back by itself).
 
 ## Run it locally
 
