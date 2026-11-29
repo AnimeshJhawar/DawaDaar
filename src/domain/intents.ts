@@ -288,11 +288,18 @@ function stockIn(line: Line, meds: Medicine[]): Intent {
   };
 }
 
+const JUST_YES = new Set([...W.yes, ...W.send, ...W.filler, ...N(['कर', 'करो', 'करें', 'करिए', 'दो', 'दे', 'दें', 'दीजिए', 'do', 'de', 'karo', 'kar', 'kardo', 'save', 'सेव', 'बिल', 'bill',
+  'go', 'ahead', 'please', 'डाल', 'डालो', 'daal', 'dalo', 'लिख', 'लिखो', 'likh', 'likho', 'ले', 'लो', 'le', 'lo', 'रख', 'रखो', 'rakh', 'rakho', 'जोड़', 'जोड़ो', 'jod', 'jodo', 'add', 'ऐड',
+  'हो', 'गया', 'ho', 'gaya', 'अच्छा', 'accha', 'achha', 'acha', 'चलो', 'chalo', 'बढ़िया', 'badhiya', 'fine', 'good', 'great', 'perfect', 'ऑर्डर', 'order', 'में', 'mein', 'me',
+  'स्टॉक', 'stock', 'लिस्ट', 'list', 'भेजो', 'bhejo', 'दिया', 'diya', 'yup', 'yep', 'of', 'course', 'ना', 'na', 'हांजी', 'haanji', 'जी', 'ji', 'हैं', 'hain', 'है', 'hai', 'रद्द', 'radd', 'cancel', 'कैंसल'])].flatMap((w) => w.split(' ')));
 function yesNo(line: Line, ctx: ParseCtx): Intent | null {
   if (line.size > 5) return null;
   if (findMedicine(line.tokens, ctx.meds).status !== 'none') return null;
   if (line.has(W.no)) return { type: 'no' };
-  if (line.has(W.yes) || line.has(W.send)) return { type: 'yes' };
+  // Only a yes and nothing more is a yes: "हाँ UPI से", "हाँ 600", "हाँ रुको", "yes but 400" say something else,
+  // and run as what they say (or the question is asked again). Saving on half of a sentence saves the wrong thing.
+  if ((line.has(W.yes) || line.has(W.send)) && line.tokens.every((t) => JUST_YES.has(t))) return { type: 'yes' };
+  if (line.has(W.yes) || line.has(W.send)) return null;
   // A bare "रद्द / cancel" backs out of the question; "हाँ रद्द करो" stays a yes (checked above).
   if (line.has(W.cancel)) return { type: 'no' };
   return null;

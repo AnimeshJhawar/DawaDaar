@@ -95,3 +95,37 @@ describe('a strength said in a delivery is part of the name, never the quantity'
     expect(r.text).toMatch(/Dolo 650, 20 strips/);
   });
 });
+
+describe('a yes that says something more is not a plain yes', () => {
+  const bills = () => store.getState().bills.length;
+  it.each(['उधार कर दो', 'हाँ उधार में', 'हाँ UPI से', 'ठीक है पर UPI', 'yes credit', 'ok but upi', 'UPI कर दो'])('"%s" at the cash save question does not save it as cash', async (line) => {
+    const n = bills();
+    await say('दो पत्ते डोलो'); await say('नकद');
+    await say(line);
+    const saved = store.getState().bills.slice(n);
+    expect(saved.filter((b) => b.payment === 'cash')).toHaveLength(0);
+  });
+  it.each(['हाँ रुको', 'ok wait', 'yes wait', 'हाँ 600', 'हाँ मैं आ रहा हूँ', 'हाँ भाई बोलो'])('"%s" at the save question does not save', async (line) => {
+    const n = bills();
+    await say('दो पत्ते डोलो'); await say('नकद');
+    await say(line);
+    expect(bills()).toBe(n);
+  });
+  it.each(['हाँ', 'हाँ जी', 'हां।', 'जी हाँ', 'हाँ कर दो', 'हाँ सेव कर दो', 'yes', 'ok', 'yes go ahead', 'ठीक है', 'अच्छा ठीक है', 'हाँ बिल्कुल'])('"%s" still saves', async (line) => {
+    const n = bills();
+    await say('दो पत्ते डोलो'); await say('नकद');
+    await say(line);
+    expect(bills()).toBe(n + 1);
+  });
+  it('"हाँ UPI से" switches the payment and asks again', async () => {
+    await say('दो पत्ते डोलो'); await say('नकद');
+    const r = await say('हाँ UPI से');
+    expect(r.text).toMatch(/UPI/);
+  });
+  it('"हाँ 600" for a ₹500 payment does not record ₹500', async () => {
+    const before = store.getState().ledger.length;
+    await say('रमेश वर्मा ने 500 दिए');
+    await say('हाँ 600');
+    expect(store.getState().ledger.slice(before).filter((e) => Math.abs(e.amount) === 500)).toHaveLength(0);
+  });
+});
