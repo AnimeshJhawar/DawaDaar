@@ -56,7 +56,8 @@ describe('spoken day summary', () => {
     expect(r.text).toContain('Crocin');
     expect(r.text).toMatch(/expir/i);
     expect(r.text).toContain('₹450');
-    expect(r.text).toMatch(/Send the order list\?$/);
+    // Reworded 29 Nov (conversational summary).
+    expect(r.text).toMatch(/send the order list to the supplier\?$/);
     expect(r.buttons.map((b) => b.intent.type)).toEqual(['yes', 'no']);
   });
 

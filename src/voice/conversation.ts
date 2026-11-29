@@ -7,6 +7,7 @@ import { findMedicine, matchName, normalize, SURE, wordScore } from '../domain/m
 import type { Medicine, SaleUnit, Screen } from '../domain/types';
 import * as store from '../store/store';
 import type { Understood, UnderstandReq } from './brain';
+import { list, monthWords } from './spoken';
 
 export type Button = { label: string; intent: Intent };
 export type Reply = {
@@ -324,10 +325,10 @@ function route(i: Intent): Reply {
       const s = store.getState();
       const sum = stockSummary(s.meds, s.batches);
       if (i.kind === 'low') {
-        const few = (list: Medicine[]) => list.slice(0, 6).map(name).join(', ');
+        const few = (meds: Medicine[]) => list(meds.slice(0, 6).map(name), lang());
         if (!sum.low.length && !sum.out.length) return reply('यह स्टॉक है। कोई दवा कम नहीं है।', 'This is Stock. Nothing is running low.', { nav: 'stock' });
-        const hi = ['यह स्टॉक है।', sum.out.length ? `खत्म: ${few(sum.out)}।` : '', sum.low.length ? `कम: ${few(sum.low)}।` : ''].filter(Boolean).join(' ');
-        const en = ['This is Stock.', sum.out.length ? `Out: ${few(sum.out)}.` : '', sum.low.length ? `Low: ${few(sum.low)}.` : ''].filter(Boolean).join(' ');
+        const hi = ['यह स्टॉक है।', sum.out.length ? `${few(sum.out)} खत्म ${sum.out.length === 1 ? 'है' : 'हैं'}।` : '', sum.low.length ? `${few(sum.low)} कम ${sum.low.length === 1 ? 'है' : 'हैं'}।` : ''].filter(Boolean).join(' ');
+        const en = ['This is Stock.', sum.out.length ? `Out of stock: ${few(sum.out)}.` : '', sum.low.length ? `Running low: ${few(sum.low)}.` : ''].filter(Boolean).join(' ');
         return reply(hi, en, { nav: 'stock' });
       }
       // The screen has the details; the voice says one line.
@@ -339,8 +340,8 @@ function route(i: Intent): Reply {
     case 'ask.expiry': {
       const s = store.getState();
       // The screen shows the full list; the voice says the first three.
-      const list = nearExpiry(s.batches).slice(0, 3).map((b) => `${name(s.meds.find((m) => m.id === b.medicineId)!)} (${monthText(b.expiry)})`);
-      return list.length ? reply(`यह स्टॉक है। जल्दी एक्सपायर: ${list.join(', ')}।`, `This is Stock. Expiring soon: ${list.join(', ')}.`, { nav: 'stock' })
+      const soon = nearExpiry(s.batches).slice(0, 3).map((b) => ({ m: name(s.meds.find((x) => x.id === b.medicineId)!), when: monthWords(b.expiry, lang()) }));
+      return soon.length ? reply(`यह स्टॉक है। सबसे पहले एक्सपायर होंगी: ${list(soon.map((x) => `${x.m} ${x.when} में`), 'hi')}।`, `This is Stock. Expiring first: ${list(soon.map((x) => `${x.m} in ${x.when}`), 'en')}.`, { nav: 'stock' })
         : reply('यह स्टॉक है। अगले 60 दिन में कुछ एक्सपायर नहीं हो रहा।', 'This is Stock. Nothing expires in the next 60 days.', { nav: 'stock' });
     }
     case 'ask.substitute': {
@@ -825,30 +826,40 @@ function orderFlow(m: Medicine, qty: number | null): Reply {
 
 /** "DawaDaar speaks first": the day in one breath, from the shop's own records, ending with the order list. */
 function brief(): Reply {
+  // Said like a person, one thing per sentence (founder, 29 Nov): the screen and the voice share this text.
   const s = store.getState();
+  const lg = lang();
   const from = startOfDay();
   const bills = s.bills.filter((b) => b.at >= from);
   const sales = bills.reduce((n, b) => n + b.total, 0);
   const parts: string[] = [bills.length
-    ? L(`आज ${money(sales)} की सेल, ${bills.length} बिल।`, `Today: ${money(sales)} from ${bills.length} ${bills.length === 1 ? 'bill' : 'bills'}.`)
-    : L('आज अभी कोई बिक्री नहीं हुई।', 'No sales yet today.')];
+    ? L(`आज ${bills.length} बिल बने, कुल ${money(sales)} की सेल हुई।`, `You made ${bills.length} ${bills.length === 1 ? 'bill' : 'bills'} today, ${money(sales)} in sales.`)
+    : L('आज अभी तक कोई बिक्री नहीं हुई।', 'No sales yet today.')];
   const missed = mostMissed(s.demand.filter((d) => d.at >= from), s.meds, 3);
-  if (missed.length) parts.push(L(`माँगी गईं पर नहीं थीं: ${missed.map((x) => `${name(x.medicine)} (${x.count} बार)`).join(', ')}।`, `Asked for but not in stock: ${missed.map((x) => `${name(x.medicine)} (${x.count})`).join(', ')}.`));
+  if (missed.length) {
+    const names = list(missed.map((x) => name(x.medicine)), lg);
+    parts.push(missed.length === 1
+      ? L(`एक दवा ग्राहक ने माँगी जो हमारे पास नहीं थी: ${names}।`, `One medicine a customer asked for was not in stock: ${names}.`)
+      : L(`${missed.length} दवाएं ग्राहकों ने माँगीं जो हमारे पास नहीं थीं: ${names}।`, `${missed.length} medicines customers asked for were not in stock: ${names}.`));
+  }
   const expiring = nearExpiry(s.batches).sort((a, b) => a.expiry.localeCompare(b.expiry));
   if (expiring.length) {
     const first = s.meds.find((m) => m.id === expiring[0].medicineId);
-    const what = first ? `${name(first)} (${monthText(expiring[0].expiry)})` : monthText(expiring[0].expiry);
-    parts.push(L(`जल्दी एक्सपायर: ${expiring.length} बैच, सबसे पहले ${what}।`, `Expiring soon: ${expiring.length} ${expiring.length === 1 ? 'batch' : 'batches'}, first ${what}.`));
+    const when = monthWords(expiring[0].expiry, lg);
+    parts.push(first
+      ? L(`${name(first)} का एक बैच ${when} में एक्सपायर होगा।`, `A batch of ${name(first)} expires in ${when}.`)
+      : L(`एक बैच ${when} में एक्सपायर होगा।`, `A batch expires in ${when}.`));
+    if (expiring.length > 1) parts.push(L(`कुल ${expiring.length} बैच जल्दी एक्सपायर होने वाले हैं।`, `${expiring.length} batches are expiring soon in all.`));
   }
   const owed = s.customers.map((c) => ({ c, due: balance(c.id, s.ledger) })).filter((x) => x.due > 0).sort((a, b) => b.due - a.due);
   if (owed.length) {
     const total = owed.reduce((n, x) => n + x.due, 0);
-    parts.push(L(`उधार बाकी: ${money(total)}, सबसे ज़्यादा ${owed[0].c.name}।`, `Udhaar due: ${money(total)}, most from ${owed[0].c.name}.`));
+    parts.push(L(`उधार में ${money(total)} बाकी है, सबसे ज़्यादा ${owed[0].c.name} का।`, `${money(total)} of udhaar is due, the most from ${owed[0].c.name}.`));
   }
   const text = parts.join(' ');
   const toOrder = missed.length > 0 || s.orders.some((o) => o.status === 'open');
   if (!toOrder) return { text, buttons: [] };
-  return confirm(() => `${text} ${L('ऑर्डर लिस्ट भेज दूँ?', 'Send the order list?')}`, () => orderList(), () => reply('ठीक है।', 'OK.'));
+  return confirm(() => `${text} ${L('ऑर्डर लिस्ट सप्लायर को भेज दूँ?', 'Shall I send the order list to the supplier?')}`, () => orderList(), () => reply('ठीक है।', 'OK.'));
 }
 
 function orderList(): Reply {
@@ -858,7 +869,7 @@ function orderList(): Reply {
   const suggested = [...new Set(s.demand.filter((d) => d.at >= startOfDay() && !ordered.has(d.medicineId)).map((d) => d.medicineId))].map((id) => s.meds.find((m) => m.id === id)!).filter(Boolean);
   if (!open.length && !suggested.length) return reply('ऑर्डर लिस्ट खाली है।', 'The order list is empty.', { nav: 'orders' });
   if (!open.length) {
-    const names = suggested.map(name).join(', ');
+    const names = list(suggested.map(name), lang());
     return reply(`कोई खुला ऑर्डर नहीं है। आज ये माँगी गईं पर नहीं थीं: ${names}। मंगवानी हों तो बोलिए, जैसे "${suggested[0].nameHi} दस पत्ते मंगवाने हैं"।`,
       `There are no open orders. Asked for today but not in stock: ${names}. To order one, say for example "order ten strips of ${suggested[0].name}".`, { nav: 'orders' });
   }
@@ -868,12 +879,13 @@ function orderList(): Reply {
     const sup = s.suppliers.find((x) => x.id === o.supplierId)?.name ?? L('बिना सप्लायर', 'No supplier');
     groups.set(sup, [...(groups.get(sup) ?? []), `${name(m)} ${orderQtyLabel(m, o.qty)}`]);
   }
-  const spoken = [...groups.entries()].map(([sup, items]) => `${sup}: ${items.join(', ')}`).join('; ');
-  const sugg = suggested.length ? L(` सुझाव: ${suggested.map(name).join(', ')}।`, ` Suggested: ${suggested.map(name).join(', ')}.`) : '';
+  const lg = lang();
+  const said = [...groups.entries()].map(([sup, items]) => L(`${sup} से: ${list(items, lg)}।`, `From ${sup}: ${list(items, lg)}.`)).join(' ');
+  const sugg = suggested.length ? L(` आज इनकी भी माँग थी: ${list(suggested.map(name), lg)}।`, ` Also asked for today: ${list(suggested.map(name), lg)}.`) : '';
   const ids = open.map((o) => o.id);
   const message = `${s.shopName} order\n${[...groups.entries()].map(([sup, items]) => `${sup}:\n${items.map((x) => `- ${x}`).join('\n')}`).join('\n')}${suggested.length ? `\nSuggested: ${suggested.map((m) => m.name).join(', ')}` : ''}`;
   return confirm(
-    () => L(`${spoken}।${sugg} भेज दूं?`, `${spoken}.${sugg} Send it?`),
+    () => L(`${said}${sugg} भेज दूँ?`, `${said}${sugg} Shall I send it?`),
     () => {
       const r = confirm(
         () => L('व्हाट्सऐप वाला बटन दबाकर भेजिए। भेज दी?', 'Tap the WhatsApp button to send it. Sent?'),
