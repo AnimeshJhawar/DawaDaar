@@ -147,8 +147,9 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
       }
     }
     let other: string | null = null;
+    const raw = best;
     if (otherStrength(m, tokens, at)) { if (best >= ACCEPT) other = tokens.slice(Math.min(...at), Math.max(...at) + 2).join(' '); best = 0; }
-    return { m, score: best, at, other };
+    return { m, score: best, raw, at, other };
   });
   // "ग्लाइकोमेट जीपी 2" when GP 2 is not stocked: the जीपी belongs to a sibling, so plain Glycomet 500 is not it either.
   for (const x of scored) {
@@ -161,8 +162,12 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
   scored.sort((a, b) => b.score - a.score);
   const guesses = scored.filter((s) => s.score >= 0.5).slice(0, 3).map((s) => s.m);
   const top = scored[0];
-  if (!top || top.score < ACCEPT) {
-    const near = scored.find((s) => s.other);
+  // A stocked brand heard better than anything else, at a strength the shop lacks ("pantocid 50"), is that brand not
+  // stocked: a weaker match on the same word (Digene's "antacid") must not take its place.
+  const said = scored.filter((s) => s.other).sort((a, b) => b.raw - a.raw)[0];
+  const stolen = !!said && !!top && top.score >= ACCEPT && said.raw > top.score && top.at.some((i) => said.at.includes(i));
+  if (!top || top.score < ACCEPT || stolen) {
+    const near = stolen ? said : scored.find((s) => s.other);
     if (near?.other) return { status: 'none', guesses: [near.m, ...guesses.filter((g) => g.id !== near.m.id)].slice(0, 3), other: { medicine: near.m, said: near.other } };
     return { status: 'none', guesses };
   }

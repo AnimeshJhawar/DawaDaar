@@ -46,6 +46,15 @@ describe('a stocked brand said with another strength', () => {
     expect(i.type === 'unclear' && i.notStocked?.medicine.id).toBe('pantocid40');
     expect(i.type === 'unclear' && i.guesses[0]?.id).toBe('pantocid40');
   });
+  it.each(['pantocid 50', 'Pantocid 50', 'पेंटोसिड 50'])('"%s" is Pantocid at a strength the shop lacks, never Digene (whose "antacid" sounds like it)', (line) => {
+    const i = say(line);
+    expect(i.type).toBe('unclear');
+    expect(i.type === 'unclear' && i.notStocked?.medicine.id).toBe('pantocid40');
+  });
+  it('"antacid" alone still finds Digene', () => {
+    const i = say('antacid ek bottle');
+    expect(i.type === 'bill.add' && i.items[0].medicine.id).toBe('digene');
+  });
   it('"टेल्मा 80 एक पत्ता" names Telma 40, and bills nothing', () => {
     const i = say('टेल्मा 80 एक पत्ता');
     expect(i.type).toBe('unclear');

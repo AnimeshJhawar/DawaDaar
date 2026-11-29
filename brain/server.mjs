@@ -25,13 +25,17 @@ function check(content) {
   return UNSURE;
 }
 
-export function createHandler({ fetchImpl = globalThis.fetch, env = process.env, now = Date.now } = {}) {
+export function createHandler({ fetchImpl = globalThis.fetch, env = process.env, now = Date.now, log = () => {} } = {}) {
   const key = env.LLM_API_KEY || '';
   // Groq's free plan (checked 30 Nov 2026) offers gpt-oss-120b, gpt-oss-20b and qwen3.8-27b; all three reason before answering.
   const model = env.LLM_MODEL || 'openai/gpt-oss-120b';
-  const reasoning = model.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : model.startsWith('qwen/') ? { reasoning_effort: 'none' } : {};
-  // Thinking tokens count against the limit, so a reasoning model needs room or its answer is cut off.
-  const maxTokens = 'reasoning_effort' in reasoning ? 600 : 80;
+  // Groq limits each model separately, so when the default is throttled (429) the next free model answers instead.
+  const models = env.LLM_MODEL ? [model] : [model, 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
+  const settings = (m) => {
+    const reasoning = m.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : m.startsWith('qwen/') ? { reasoning_effort: 'none' } : {};
+    // Thinking tokens count against the limit, so a reasoning model needs room or its answer is cut off.
+    return { model: m, max_tokens: 'reasoning_effort' in reasoning ? 600 : 80, ...reasoning };
+  };
   const base = (env.LLM_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
   const seen = new Map();
   let all = [];
@@ -62,19 +66,28 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
     try {
-      const res = await fetchImpl(`${base}/chat/completions`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-        body: JSON.stringify({
-          model, temperature: 0, max_tokens: maxTokens, ...reasoning, response_format: { type: 'json_object' },
-          messages: messages({ text, lang: req.lang === 'en' ? 'en' : 'hi', medicines: strings(req.medicines, 300, 80), customers: strings(req.customers, 100, 40) }),
-        }),
-        signal: ctl.signal,
-      });
-      if (!res.ok) return json(200, UNSURE);
-      const data = await res.json();
-      return json(200, check(data?.choices?.[0]?.message?.content ?? ''));
-    } catch {
+      const msgs = messages({ text, lang: req.lang === 'en' ? 'en' : 'hi', medicines: strings(req.medicines, 300, 80), customers: strings(req.customers, 100, 40) });
+      for (const m of models) {
+        const res = await fetchImpl(`${base}/chat/completions`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+          body: JSON.stringify({ ...settings(m), temperature: 0, response_format: { type: 'json_object' }, messages: msgs }),
+          signal: ctl.signal,
+        });
+        if (res.status === 429) { log(`model ${m} 429, trying the next`); continue; }
+        if (!res.ok) {
+          // Logged without the key or the line: just why the model refused.
+          log(`model ${m} ${res.status} ${String(await res.text().catch(() => '')).slice(0, 200)}`);
+          return json(200, UNSURE);
+        }
+        const data = await res.json();
+        const out = check(data?.choices?.[0]?.message?.content ?? '');
+        log(`model ${m} ok ${out.kind} tokens ${data?.usage?.prompt_tokens ?? '?'}+${data?.usage?.completion_tokens ?? '?'}`);
+        return json(200, out);
+      }
+      return json(200, UNSURE);
+    } catch (e) {
+      log(`model error ${e?.name ?? 'unknown'}`);
       return json(200, UNSURE);
     } finally {
       clearTimeout(timer);
@@ -84,7 +97,7 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
 
 // Started directly (not imported by tests): serve on $PORT.
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const handle = createHandler();
+  const handle = createHandler({ log: (m) => console.log(m) });
   const port = Number(process.env.PORT || 8080);
   http.createServer((req, res) => {
     let body = '';

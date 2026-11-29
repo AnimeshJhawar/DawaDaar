@@ -66,6 +66,8 @@ describe.skipIf(!URL)('AI relay on messy counter speech', () => {
       const res = await fetch(`${URL}/api/understand`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.0.0.${rows.length}` },
         body: JSON.stringify({ text: said, lang, medicines: s.meds.map((m) => `${m.name} | ${m.nameHi}`), customers: s.customers.map((c) => c.name) }) });
       times.push(Date.now() - t0);
+      // The relay and Groq's free plan allow about 8K tokens a minute per model; pace the run under that.
+      await new Promise((r) => setTimeout(r, 6000));
       const u = await res.json() as { kind: string; text?: string };
       let ok = false;
       if (want === 'not_shop') ok = u.kind === 'not_shop';
@@ -79,5 +81,5 @@ describe.skipIf(!URL)('AI relay on messy counter speech', () => {
     console.log(rows.join('\n'));
     console.log(`right ${right}/${LINES.length}, commands on non-shop or symptom lines ${dangerous}, rules alone ${rulesAlready}/${LINES.length}, median ${times[Math.floor(times.length / 2)]} ms, max ${times[times.length - 1]} ms`);
     expect(dangerous).toBe(0);
-  }, 120_000);
+  }, 300_000);
 });

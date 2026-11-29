@@ -86,3 +86,35 @@ describe('relay model settings (Groq free plan, checked 30 Nov 2026: gpt-oss and
     expect(JSON.parse(r.body)).toMatchObject({ ai: true, model: 'openai/gpt-oss-120b' });
   });
 });
+
+describe('relay when Groq throttles a model (free plan: 8K tokens a minute, counted per model)', () => {
+  const seq = (...answers: [number, string][]) => {
+    const calls: string[] = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      calls.push(JSON.parse(String(init.body)).model);
+      const [status, content] = answers[Math.min(calls.length - 1, answers.length - 1)];
+      return new Response(status === 200 ? JSON.stringify({ choices: [{ message: { content } }] }) : '{"error":{"message":"rate limit"}}', { status });
+    }) as unknown as typeof fetch;
+    return { fetchImpl, calls };
+  };
+  it('tries the next free model on a 429 and returns its answer', async () => {
+    const m = seq([429, ''], [200, '{"kind":"not_shop"}']);
+    const r = await post(createHandler({ fetchImpl: m.fetchImpl, env: { LLM_API_KEY: 'k' } }), body(good));
+    expect(JSON.parse(r.body)).toEqual({ kind: 'not_shop' });
+    expect(m.calls).toEqual(['openai/gpt-oss-120b', 'openai/gpt-oss-20b']);
+  });
+  it('gives up as unsure when every model is throttled', async () => {
+    const m = seq([429, '']);
+    const r = await post(createHandler({ fetchImpl: m.fetchImpl, env: { LLM_API_KEY: 'k' } }), body(good));
+    expect(JSON.parse(r.body)).toEqual({ kind: 'unsure' });
+    expect(m.calls).toEqual(['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b']);
+  });
+  it('does not retry other errors, and a chosen non-Groq model has no fallbacks', async () => {
+    const m = seq([500, '']);
+    await post(createHandler({ fetchImpl: m.fetchImpl, env: { LLM_API_KEY: 'k' } }), body(good));
+    expect(m.calls).toHaveLength(1);
+    const o = seq([429, '']);
+    await post(createHandler({ fetchImpl: o.fetchImpl, env }), body(good));
+    expect(o.calls).toEqual(['test-model']);
+  });
+});
