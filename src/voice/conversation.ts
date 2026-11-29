@@ -1,7 +1,8 @@
 import { strengthsOf } from '../domain/catalogue';
 import { ACTION_LINES, ADD_WORDS, AMBIGUOUS_PLACE, CLEAR_PLACE, actionById, matchExample } from '../domain/actions';
 import { canon, interpret, numbersSaid, type BillItem, type Intent, type Pending } from '../domain/intents';
-import { nearExpiry, stockSummary, substitutes } from '../domain/inventory';
+import { nearExpiry, stockSummary, substitutes, toBase } from '../domain/inventory';
+import { firstNumber, Line } from '../domain/line';
 import { todayNumbers } from '../domain/today';
 import { balance } from '../domain/ledger';
 import { matchName, normalize } from '../domain/match';
@@ -160,6 +161,35 @@ const COMMANDS = new Set<Intent['type']>(['nav', 'bill.add', 'bill.remove', 'bil
   'ask.stock', 'ask.sales', 'ask.expiry', 'ask.substitute', 'ask.udhaar', 'ask.udhaarAll', 'ask.top', 'ask.stockAll', 'ask.meaning', 'chat',
   'udhaar.give', 'udhaar.pay', 'ambiguous', 'many', 'brief', 'customer.add', 'supplier.add', 'medicine.add']);
 
+// "make it 3", "तीन कर दो", "नहीं, तीन पत्ते": the quantity of what is on the bill is changed, never added to.
+const SET_QTY = new Set(['kar', 'कर', 'karo', 'करो', 'make', 'change', 'बदल', 'बदलो', 'badal', 'badlo', 'set', 'instead'].map(canon));
+const NOT_SET = new Set(['और', 'aur', 'more', 'extra', 'add', 'ऐड', 'plus', 'जोड़', 'जोड़ो', 'jod', 'jodo', 'another'].map(canon));
+const NO_FIRST = new Set(['नहीं', 'नही', 'nahi', 'nahin', 'no', 'not'].map(canon));
+function changeQty(text: string, intent: Intent): Reply | null {
+  const s = store.getState();
+  if (!s.openBill.length || (pending && pending.parse.kind !== 'pick')) return null;
+  const words = canon(text).split(' ').filter(Boolean);
+  if (words.some((w) => NOT_SET.has(w))) return null;
+  const setting = words.some((w) => SET_QTY.has(w)) || NO_FIRST.has(words[0]);
+  if (!setting) return null;
+  const onBill = (id: string) => s.openBill.find((l) => l.medicineId === id);
+  let rows: { id: string; qty: number }[] = [];
+  if (intent.type === 'bill.add' && intent.items.length && intent.items.every((it) => onBill(it.medicine.id)) && numbersSaid(text).length) {
+    rows = intent.items.map((it) => ({ id: it.medicine.id, qty: toBase(it.medicine, it.qty, it.unit) }));
+  } else if (intent.type === 'unclear' || intent.type === 'qty') {
+    // No medicine named: the line last added. Only a short line that is a quantity and nothing else.
+    const n = firstNumber(new Line(text));
+    const last = s.openBill.at(-1)!;
+    const m = s.meds.find((x) => x.id === last.medicineId);
+    if (!n || !m || words.length > 5) return null;
+    rows = [{ id: m.id, qty: toBase(m, n.value, n.unit ?? last.saleUnit) }];
+  }
+  if (!rows.length || rows.some((r) => !(r.qty > 0))) return null;
+  for (const r of rows) store.setBillQty(r.id, r.qty);
+  pending = null;
+  return pickable(billSummary());
+}
+
 /**
  * The same as handle(), but a line the rules cannot parse (with no question pending) is first shown to the AI.
  * The AI's reading is read back and runs through handle() only on "yes", so every rule and guardrail still applies.
@@ -171,6 +201,8 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   medicineNameNext = false;
   const intent = parseLine(text);
   if (intent.type === 'medicine.add' && intent.spokenName) return addMedicineByVoice(intent.spokenName, find);
+  const changed = changeQty(text, intent);
+  if (changed) return changed;
   // "रमेश वर्मा" alone while a bill with no name is open: the bill is in that customer's name.
   if (!pending && intent.type === 'unclear' && s.openBill.length && !s.billFor) {
     const c = matchName(text, s.customers);

@@ -160,7 +160,7 @@ function personBefore(line: Line, ends: string[]): string | null {
 }
 
 /** "रमेश वर्मा के नाम दो पत्ते डोलो", "two dolo for Ramesh": a sale in a known customer's name, without the word बिल. */
-const FOR_NAME = N(['के नाम', 'ke naam', 'ke nam', 'naam se', 'नाम से', 'for']);
+const FOR_NAME = N(['के नाम', 'ke naam', 'ke nam', 'naam se', 'नाम से', 'for', 'के लिए', 'ke liye', 'ke lie']);
 
 /** Words at the edge of a spoken name that are not part of it: "for ramesh", "sunita ke". */
 const NAME_EDGE = N(['for', 'of', 'to', 'from', 'ka', 'ki', 'ke', 'का', 'की', 'के', 'in', 'me', 'mein', 'में', 'account', 's', 'has', 'also']);

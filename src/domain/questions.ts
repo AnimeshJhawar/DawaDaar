@@ -1,6 +1,6 @@
 // Questions about the whole shop: credit, sales and best sellers, what is on order, the whole stock, and wiping refused.
 
-import { findMedicine, matchName, normalize } from './match';
+import { findMedicine, matchName, nameInText, normalize } from './match';
 import type { Period } from './periods';
 import { arrivalSaid, customerName, Intent } from './intents';
 import { ALL_SHOP, ALL_WORDS, CREDIT_ASK, CREDIT_W, EVERY, FUTURE, LOW_STRONG, LOW_WEAK, LYING, MEDICINE_WORDS, MONTH, MOVES, N, NOT_A_NAME, ORDER_DO, ORDER_Q, ORDER_WORD, ORDERED, SALE_W, SHOP_WORDS, STOCK_WORDS, TAKE_AWAY, TO_COME, TOP_ALONE, TOP_W, W, WEEK, WIPE, YESTERDAY } from './vocabulary';
@@ -78,5 +78,9 @@ export function recordsQuestion(line: Line, ctx: ParseCtx): Intent | null {
 /** A customer on the list whose name appears anywhere in the line, in either script. */
 export function customerIn(line: Line, customers: { id: string; name: string }[]): string | null {
   const text = line.tokens.join(' ');
-  return customers.find((c) => matchName(c.name, [{ id: 'x', name: text }]) || text.includes(normalize(c.name).split(' ')[0]))?.name ?? null;
+  const whole = customers.find((c) => matchName(c.name, [{ id: 'x', name: text }]) || text.includes(normalize(c.name).split(' ')[0]));
+  if (whole) return whole.name;
+  // One of the name's words in another script ("Ramesh ka bill" for रमेश वर्मा): only a close match counts.
+  const hit = nameInText(text, customers);
+  return hit && hit.score >= 0.85 ? customers.find((c) => c.id === hit.id)!.name : null;
 }

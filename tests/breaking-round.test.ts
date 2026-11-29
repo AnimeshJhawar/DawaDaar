@@ -1,0 +1,72 @@
+// Lines a shopkeeper says every day that broke when the app was pushed hard: each case is one break found and fixed.
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { existsSync, readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Shard } from '../src/domain/catalogue';
+
+const get = (k: string) => { const f = `public/catalogue/${k}.json`; return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) as Shard : undefined; };
+let store: typeof import('../src/store/store');
+let conv: typeof import('../src/voice/conversation');
+let find: (t: string, named?: boolean) => Promise<import('../src/domain/catalogue').CatalogueHit | null>;
+const say = (t: string) => conv.handleAsync(t, undefined, find);
+
+beforeEach(async () => {
+  globalThis.indexedDB = new IDBFactory();
+  vi.resetModules();
+  store = await import('../src/store/store');
+  conv = await import('../src/voice/conversation');
+  const cat = await import('../src/domain/catalogue');
+  const { normalize } = await import('../src/domain/match');
+  await store.init();
+  store.setLang('hi');
+  const s = store.getState();
+  const people = new Set([...s.customers, ...s.suppliers].flatMap((p) => normalize(p.name).split(' ')));
+  find = async (t, named) => cat.findInCatalogue(normalize(t).split(' '), get, [], people, named);
+});
+
+describe('a customer named by first name only, in any script', () => {
+  it.each(['Ramesh ka bill, 2 strip dolo', 'bill for Ramesh, 2 strips dolo', 'Ramesh ke naam bill, dolo 2 strip', '2 strip dolo Ramesh ke liye'])('"%s" is Ramesh Verma\'s bill', async (line) => {
+    store.setLang('en');
+    await say(line);
+    expect(store.getState().billFor).toBe('रमेश वर्मा');
+  });
+});
+
+describe('changing a quantity already on the bill sets it, never adds to it', () => {
+  const dolo = () => store.getState().openBill.find((l) => store.getState().meds.find((m) => m.id === l.medicineId)?.name === 'Dolo 650')?.qty;
+  it.each([
+    ['en', 'dolo 2 strip', 'make it 3'],
+    ['en', 'dolo 2 strip', 'make it 3 strips'],
+    ['en', 'dolo 2 strip', 'dolo 3 strip kar do'],
+    ['en', 'dolo 2 strip', 'change dolo to 3 strips'],
+    ['hi', 'डोलो दो पत्ते', 'तीन कर दो'],
+    ['hi', 'डोलो दो पत्ते', 'नहीं, तीन पत्ते'],
+    ['hi', 'डोलो दो पत्ते', 'डोलो तीन पत्ते कर दो'],
+  ] as const)('%s: "%s" then "%s" is 3 strips', async (lang, first, change) => {
+    store.setLang(lang);
+    await say(first);
+    const r = await say(change);
+    expect(dolo()).toBe(45);
+    expect(r.text).toMatch(/3 (पत्ते|strips)/);
+  });
+  it('"एक और डोलो" still adds one more', async () => {
+    await say('डोलो दो पत्ते');
+    await say('एक और डोलो');
+    expect(dolo()).toBe(45);
+  });
+  it('"पैन 40 एक पत्ता कर दो" adds Pan, which is not on the bill yet, and leaves Dolo alone', async () => {
+    await say('डोलो दो पत्ते');
+    await say('पैन 40 एक पत्ता कर दो');
+    expect(dolo()).toBe(30);
+    expect(store.getState().openBill).toHaveLength(2);
+  });
+});
+
+describe('a number in another kind of line never changes the bill', () => {
+  it.each(['रमेश वर्मा ने 200 दिए', '200 उधार कर दो रमेश वर्मा का', 'नहीं, UPI', 'UPI kar do'])('"%s" with Dolo on the bill leaves Dolo at 2 strips', async (line) => {
+    await say('डोलो दो पत्ते');
+    await say(line);
+    expect(store.getState().openBill.find((l) => l.qty !== 30)).toBeUndefined();
+  });
+});
