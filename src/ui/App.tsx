@@ -2,6 +2,7 @@ import { Wordmark } from './Wordmark';
 import { ChartColumn, CircleHelp, ClipboardList, House, Mic, Moon, Package, Receipt, Search, Sun, Wallet } from 'lucide-react';
 import { Component, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { useOwner } from './owner';
+import { dayGreeting } from './greet';
 import { SPACE_HELP, SPACE_SHORT } from './spaceHelp';
 import Welcome from './Welcome';
 import { stockSummary } from '../domain/inventory';
@@ -65,9 +66,7 @@ export default function App() {
   const Current = SCREENS[ui.screen];
   const current = NAV.find((n) => n.screen === ui.screen);
   const hi = lang === 'hi';
-  const hour = new Date().getHours();
-  const greeting = hi ? 'नमस्ते' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const today = new Date().toLocaleDateString(hi ? 'hi-IN' : 'en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+  const { greeting, today } = dayGreeting(hi);
   const navButton = (n: (typeof NAV)[number]) => (
     <button key={n.screen} onClick={() => setScreen(n.screen)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left font-semibold ${ui.screen === n.screen ? 'bg-green/10 text-green' : 'text-ink hover:bg-bg'}`}>
       <n.icon size={20} /> <span className="flex-1">{t(n.key, lang)}</span>

@@ -10,12 +10,16 @@ import { money, startOfDay } from '../format';
 import { setScreen } from '../ui';
 import { HOME_EXAMPLES } from '../examples';
 import { openAssistant, tryLine } from '../voiceSession';
+import { dayGreeting } from '../greet';
+import { useOwner } from '../owner';
 
 type Row = { key: string; count: number; title: string; sub: string; action: string; tone: string; go: () => void };
 
 export default function Home() {
   const s = useAppState((x) => x);
   const hi = s.lang === 'hi';
+  const owner = useOwner();
+  const { greeting, today } = dayGreeting(hi);
   const L = (h: string, e: string) => (hi ? h : e);
   const name = (m: Medicine) => (hi ? m.nameHi : m.name);
   const n = todayNumbers(s);
@@ -40,17 +44,22 @@ export default function Home() {
 
   return (
     <div className="space-y-4">
+      {/* On a phone the header has no room for the greeting: it opens the home screen, as on a computer. */}
+      <div className="lg:hidden">
+        <h1 className="truncate text-xl font-bold">{greeting}{owner ? `, ${owner.name}` : ''}</h1>
+        <p className="text-sm text-muted">{today}</p>
+      </div>
       {/* Voice: visible, not a banner. Orange is only ever voice. */}
-      <section className="rounded-2xl border border-saffron/40 bg-saffron/10 p-4">
+      <section className="rounded-2xl border border-saffron/40 bg-saffron/10 p-3 md:p-4">
         <div className="flex items-center gap-3">
-          <button onClick={openAssistant} aria-label={L('बोलिए', 'Tap and talk')} title={L('बोलिए', 'Tap and talk')} className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-saffron text-saffron-ink shadow ring-4 ring-saffron/25"><Mic size={26} /></button>
+          <button onClick={openAssistant} aria-label={L('बोलिए', 'Tap and talk')} title={L('बोलिए', 'Tap and talk')} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-saffron text-saffron-ink shadow ring-4 ring-saffron/25 md:h-14 md:w-14"><Mic size={24} /></button>
           <div className="min-w-0 flex-1">
-            <p className="text-lg font-bold leading-tight">{L('बोलकर काम करें', 'Talk to DawaDaar')}</p>
-            <p className="text-sm text-muted md:hidden">{L('बिल, स्टॉक या उधार। हिंदी या अंग्रेज़ी।', 'Bill, stock or credit. Hindi or English.')}</p>
+            <p className="truncate text-lg font-bold leading-tight">{L('बोलकर काम करें', 'Talk to DawaDaar')}</p>
+            <p className="truncate text-sm text-muted md:hidden">{L('बिल, स्टॉक या उधार, हिंदी या अंग्रेज़ी में', 'Bill, stock or credit, in Hindi or English')}</p>
             <p className="hidden text-sm text-muted md:block">{L('माइक दबाएं, या Space दबाए रखें (दो बार दबाएं तो सुनता रहूँगा, एक बार दबाएं तो बंद)। हिंदी, अंग्रेज़ी या दोनों मिलाकर। सेव से पहले पढ़कर सुनाऊँगा।', 'Tap the mic, or hold Space to talk (tap it twice to keep listening, once to stop). Hindi, English or both mixed. I read it back before saving.')}</p>
           </div>
-          <button onClick={() => tryLine(hi ? 'आज का हिसाब' : "today's summary")} aria-label={L('हिसाब सुनिए', 'Hear summary')} title={L('हिसाब सुनिए', 'Hear summary')} className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-card px-3 font-semibold md:px-4">
-            <Volume2 size={18} /><span className="text-sm md:hidden">{L('हिसाब', 'Summary')}</span><span className="hidden md:inline">{L('हिसाब सुनिए', 'Hear summary')}</span>
+          <button onClick={() => tryLine(hi ? 'आज का हिसाब' : "today's summary")} aria-label={L('हिसाब सुनिए', 'Hear summary')} title={L('हिसाब सुनिए', 'Hear summary')} className="flex h-11 w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-card font-semibold md:w-auto md:px-4">
+            <Volume2 size={18} /><span className="hidden md:inline">{L('हिसाब सुनिए', 'Hear summary')}</span>
           </button>
         </div>
         {/* On a phone the examples are one row that scrolls sideways, so the voice card stays short. */}
@@ -63,16 +72,16 @@ export default function Home() {
 
       {/* The day in numbers. */}
       <section className="rounded-2xl border border-line bg-card">
-        <div className="grid grid-cols-3 gap-y-3 p-4 md:grid-cols-[repeat(4,minmax(0,1fr))_auto] md:items-center md:gap-0 md:p-0">
-          <div className="col-span-3 md:col-span-1 md:border-r md:border-line md:p-4">
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line md:grid-cols-[repeat(4,minmax(0,1fr))_auto] md:items-center md:gap-0 md:bg-transparent">
+          <div className="bg-card p-3 md:border-r md:border-line md:p-4">
             <p className="text-sm text-muted">{L('आज की सेल', "Today's sales")}</p>
-            <p className="text-3xl font-bold">{money(n.sales)}</p>
-            {n.vsYesterday !== null && <p className={`text-sm font-semibold ${n.vsYesterday >= 0 ? 'text-green' : 'text-danger'}`}>{n.vsYesterday >= 0 ? '↑' : '↓'} {Math.abs(n.vsYesterday)}% {L('कल से', 'vs yesterday')}</p>}
+            <p className="text-xl font-bold md:text-3xl">{money(n.sales)}</p>
+            {n.vsYesterday !== null && <p className={`text-xs font-semibold md:text-sm ${n.vsYesterday >= 0 ? 'text-green' : 'text-danger'}`}>{n.vsYesterday >= 0 ? '↑' : '↓'} {Math.abs(n.vsYesterday)}% {L('कल से', 'vs yesterday')}</p>}
           </div>
           <Stat label={L('बिल', 'Bills')} value={String(n.bills)} sub={L(`${n.byVoice} बोलकर`, `${n.byVoice} by voice`)} />
           <Stat label={L('उधार बाकी', 'Credit due')} value={money(n.udhaarDue)} sub={L(`${n.udhaarCustomers} ग्राहक`, `${n.udhaarCustomers} customers`)} />
           <Stat label={L('छूटी बिक्री', 'Missed sales')} value={String(n.missed)} sub={L('स्टॉक में नहीं', 'Not in stock')} subTone="text-danger" />
-          <div className="col-span-3 md:col-span-1 md:p-4">
+          <div className="col-span-2 bg-card p-3 md:col-span-1 md:p-4">
             <button onClick={() => setScreen('bill')} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-green px-5 font-semibold text-green-ink md:w-auto"><Plus size={20} />{L('नया बिल', 'New bill')}</button>
           </div>
         </div>
@@ -132,7 +141,7 @@ export default function Home() {
 
 function Stat({ label, value, sub, subTone = 'text-muted' }: { label: string; value: string; sub: string; subTone?: string }) {
   return (
-    <div className="md:border-r md:border-line md:p-4">
+    <div className="bg-card p-3 md:border-r md:border-line md:p-4">
       <p className="text-sm text-muted">{label}</p>
       <p className="text-xl font-bold md:text-3xl">{value}</p>
       <p className={`text-xs md:text-sm ${subTone}`}>{sub}</p>
