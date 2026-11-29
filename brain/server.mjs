@@ -157,7 +157,8 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
   }
 
   const audioOut = (buf) => ({ status: 200, headers: { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' }, body: buf });
-  /** Text to speech with Sarvam Bulbul; the same line again comes from memory. 503 means the browser speaks instead. */
+  /** Text to speech with Sarvam Bulbul in a female voice (priya for Hindi, ishita for English: Sarvam's recommended female
+   *  voices); the same line again comes from memory. 503 means the browser speaks instead. */
   async function speak(body, ip) {
     let req;
     try { req = JSON.parse(body); } catch { return json(400, { error: 'bad json' }); }
@@ -173,7 +174,7 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
       const res = await fetchImpl(`${SARVAM}/text-to-speech`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'api-subscription-key': sarvamKey },
-        body: JSON.stringify({ text, target_language_code: lang === 'hi' ? 'hi-IN' : 'en-IN', model: 'bulbul:v3', speaker: env.SARVAM_SPEAKER || 'priya', pace: 1.1, output_audio_codec: 'mp3' }),
+        body: JSON.stringify({ text, target_language_code: lang === 'hi' ? 'hi-IN' : 'en-IN', model: 'bulbul:v3', speaker: lang === 'hi' ? env.SARVAM_SPEAKER_HI || 'priya' : env.SARVAM_SPEAKER_EN || 'ishita', pace: 1.1, output_audio_codec: 'mp3' }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       log(`tts sarvam ${res.status}`);

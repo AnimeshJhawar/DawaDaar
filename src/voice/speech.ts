@@ -93,15 +93,23 @@ function voiceFor(lang: Lang): SpeechSynthesisVoice | null {
   const mine = voices.filter((v) => v.lang.toLowerCase().startsWith(lang === 'hi' ? 'hi' : 'en'));
   if (!mine.length) return null;
   const indian = (v: SpeechSynthesisVoice) => v.lang.toLowerCase().endsWith('-in');
-  if (lang === 'hi') return mine.find((v) => indian(v) && v.localService) ?? mine.find(indian) ?? mine[0];
+  // A female voice everywhere (founder, 29 Nov). Names, since the Web Speech API does not say a voice's gender.
+  const female = (v: SpeechSynthesisVoice) => FEMALE_VOICE.test(v.name ?? '');
+  const male = (v: SpeechSynthesisVoice) => !female(v) && MALE_VOICE.test(v.name ?? '');
+  if (lang === 'hi') {
+    const hiRank = (v: SpeechSynthesisVoice) => (male(v) ? 4 : 0) + (indian(v) && v.localService ? 0 : indian(v) ? 1 : 2);
+    return [...mine].sort((a, b) => hiRank(a) - hiRank(b))[0];
+  }
   const rank = (v: SpeechSynthesisVoice) => {
-    const google = /google/i.test(v.name ?? '');
-    if (google) return indian(v) ? 0 : /female/i.test(v.name ?? '') ? 1 : 2;
-    if (indian(v)) return /rishi/i.test(v.name ?? '') ? 5 : 3;
+    if (female(v)) return indian(v) ? 0 : 1;
+    if (male(v)) return indian(v) ? 6 : 5;
+    if (/google/i.test(v.name ?? '')) return indian(v) ? 2 : 3;
     return 4;
   };
   return [...mine].sort((a, b) => rank(a) - rank(b))[0];
 }
+const FEMALE_VOICE = /female|veena|tara|lekha|kalpana|heera|kajal|swara|neerja|priya|ishita|samantha|karen|moira|tessa|fiona|victoria|zira|susan|serena|kate/i;
+const MALE_VOICE = /\bmale\b|rishi|aman|ravi|hemant|prabhat|madhur|daniel|alex|fred|oliver|thomas|arthur|george/i;
 /** The voice name used for a language (for tests and the settings screen). */
 export const voiceName = (lang: Lang) => voiceFor(lang)?.name ?? null;
 /** Quotation marks are read aloud badly (650" is "650 inches"): never spoken. */

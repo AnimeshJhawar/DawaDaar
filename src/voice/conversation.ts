@@ -6,7 +6,6 @@ import { balance } from '../domain/ledger';
 import { findMedicine, matchName, normalize, SURE, wordScore } from '../domain/match';
 import type { Medicine, SaleUnit, Screen } from '../domain/types';
 import * as store from '../store/store';
-import { t } from '../i18n/strings';
 import type { Understood, UnderstandReq } from './brain';
 
 export type Button = { label: string; intent: Intent };
@@ -228,7 +227,21 @@ export async function handleAsync(text: string, ask?: (r: UnderstandReq) => Prom
 }
 
 /** Intents that only show or tell: an AI reading of one of these runs without "सही है?". */
-const READ_ONLY = new Set<Intent['type']>(['nav', 'ask.stock', 'ask.stockAll', 'ask.sales', 'ask.expiry', 'ask.substitute', 'ask.udhaar', 'brief', 'bill.total', 'chat']);
+const READ_ONLY = new Set<Intent['type']>(['nav', 'ask.stock', 'ask.stockAll', 'ask.sales', 'ask.expiry', 'ask.substitute', 'ask.udhaar', 'brief', 'bill.total', 'chat', 'refuse']);
+
+/** What each screen is, said when voice opens it ("यह स्टॉक है..."), so the screen answers and the voice guides. */
+const GUIDE: Record<Screen, [string, string]> = {
+  home: ['यह होम है। यहाँ से बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालिए।', 'This is Home. From here, run bills, stock, orders and udhaar by voice.'],
+  bill: ['यह बिल है। दवा का नाम और कितना बोलिए, बिल बनता जाएगा।', 'This is the Bill. Say a medicine and how much, and it adds up.'],
+  stock: ['यह स्टॉक है। हर दवा कितनी है, कौन सी कम है, खत्म है या जल्दी एक्सपायर होगी, सब यहीं है।', 'This is Stock. How much of each medicine, and what is low, out or expiring, is all here.'],
+  orders: ['यह ऑर्डर है। सप्लायर को भेजने वाली लिस्ट यहाँ बनती है।', 'This is Orders. The list for your suppliers is made here.'],
+  udhaar: ['यह उधार है। किसका कितना बाकी है, यहाँ दिखता है।', 'This is Udhaar. Who owes how much is shown here.'],
+  insights: ['यह रिपोर्ट है। सेल, छूटी बिक्री और सबसे ज़्यादा माँगी गई दवाएं यहाँ हैं।', 'This is Reports. Sales, missed sales and the most asked-for medicines are here.'],
+  more: ['यह सेटिंग है। भाषा, थीम और दुकान की जानकारी यहाँ है।', 'This is Settings. Language, theme and shop details are here.'],
+  customer: ['यह ग्राहक की तरफ़ का पेज है।', 'This is the customer view.'],
+  help: ['यह मदद है। बोलकर किए जाने वाले हर काम के उदाहरण यहाँ हैं।', 'This is Help. Examples of everything you can say are here.'],
+};
+const REFUSED: Record<Extract<Intent, { type: 'refuse' }>['what'], Screen> = { stock: 'stock', bills: 'bill', udhaar: 'udhaar', customers: 'udhaar', everything: 'home' };
 
 export function press(intent: Intent): Reply {
   turn++;
@@ -305,27 +318,30 @@ function route(i: Intent): Reply {
     case 'ask.sales': {
       const today = store.getState().bills.filter((b) => b.at >= startOfDay());
       const total = today.reduce((n, b) => n + b.total, 0);
-      return reply(`आज ${money(total)} की सेल, ${today.length} बिल।`, `Today's sales: ${money(total)} from ${today.length} bills.`);
+      return reply(`यह रिपोर्ट है: आज ${money(total)} की सेल, ${today.length} बिल।`, `This is Reports: today's sales are ${money(total)} from ${today.length} bills.`, { nav: 'insights' });
     }
     case 'ask.stockAll': {
       const s = store.getState();
       const sum = stockSummary(s.meds, s.batches);
       if (i.kind === 'low') {
         const few = (list: Medicine[]) => list.slice(0, 6).map(name).join(', ');
-        if (!sum.low.length && !sum.out.length) return reply('कोई दवा कम नहीं है।', 'Nothing is running low.', { nav: 'stock' });
-        const hi = [sum.out.length ? `खत्म: ${few(sum.out)}।` : '', sum.low.length ? `कम: ${few(sum.low)}।` : ''].filter(Boolean).join(' ');
-        const en = [sum.out.length ? `Out: ${few(sum.out)}.` : '', sum.low.length ? `Low: ${few(sum.low)}.` : ''].filter(Boolean).join(' ');
+        if (!sum.low.length && !sum.out.length) return reply('यह स्टॉक है। कोई दवा कम नहीं है।', 'This is Stock. Nothing is running low.', { nav: 'stock' });
+        const hi = ['यह स्टॉक है।', sum.out.length ? `खत्म: ${few(sum.out)}।` : '', sum.low.length ? `कम: ${few(sum.low)}।` : ''].filter(Boolean).join(' ');
+        const en = ['This is Stock.', sum.out.length ? `Out: ${few(sum.out)}.` : '', sum.low.length ? `Low: ${few(sum.low)}.` : ''].filter(Boolean).join(' ');
         return reply(hi, en, { nav: 'stock' });
       }
+      // The screen has the details; the voice says one line.
       return reply(
-        `दुकान में ${sum.all} दवाएं हैं: ${sum.low.length} कम, ${sum.out.length} खत्म, ${sum.expiring} जल्दी एक्सपायर होने वाली। कुल माल ${money(sum.value)} का।`,
-        `${sum.all} medicines in stock: ${sum.low.length} low, ${sum.out.length} out, ${sum.expiring} expiring soon. Stock worth ${money(sum.value)}.`,
+        `यह आपका स्टॉक है: ${sum.all} दवाएं, ${sum.low.length} कम, ${sum.out.length} खत्म, ${sum.expiring} जल्दी एक्सपायर।`,
+        `This is your stock: ${sum.all} medicines, ${sum.low.length} low, ${sum.out.length} out, ${sum.expiring} expiring soon.`,
         { nav: 'stock' });
     }
     case 'ask.expiry': {
       const s = store.getState();
-      const list = nearExpiry(s.batches).slice(0, 5).map((b) => `${name(s.meds.find((m) => m.id === b.medicineId)!)} (${monthText(b.expiry)})`);
-      return list.length ? reply(`जल्दी एक्सपायर होने वाली: ${list.join(', ')}।`, `Expiring soon: ${list.join(', ')}.`, { nav: 'stock' }) : reply('अगले 60 दिन में कुछ एक्सपायर नहीं हो रहा।', 'Nothing expires in the next 60 days.');
+      // The screen shows the full list; the voice says the first three.
+      const list = nearExpiry(s.batches).slice(0, 3).map((b) => `${name(s.meds.find((m) => m.id === b.medicineId)!)} (${monthText(b.expiry)})`);
+      return list.length ? reply(`यह स्टॉक है। जल्दी एक्सपायर: ${list.join(', ')}।`, `This is Stock. Expiring soon: ${list.join(', ')}.`, { nav: 'stock' })
+        : reply('यह स्टॉक है। अगले 60 दिन में कुछ एक्सपायर नहीं हो रहा।', 'This is Stock. Nothing expires in the next 60 days.', { nav: 'stock' });
     }
     case 'ask.substitute': {
       const s = store.getState();
@@ -351,7 +367,10 @@ function route(i: Intent): Reply {
         () => reply('ठीक है, नहीं लिखा।', 'OK, not recorded.'),
       );
     });
-    case 'nav': return reply(`${t(i.screen, 'hi')} खोल दिया।`, `Opened ${t(i.screen, 'en')}.`, { nav: i.screen });
+    case 'nav': return reply(GUIDE[i.screen][0], GUIDE[i.screen][1], { nav: i.screen });
+    case 'refuse':
+      return reply('यह मैं बोलकर नहीं करता: सब एक साथ मिटाना जोखिम का काम है, एक गलत सुना शब्द पूरी दुकान खाली कर सकता है। एक-एक चीज़ बताइए, जैसे "डोलो खत्म हो गया"।',
+        'I won\'t do that by voice: clearing all at once is too risky, one misheard word could empty the shop. Tell me one item at a time, like "Dolo is out of stock".', { nav: REFUSED[i.what] });
     case 'ambiguous': {
       const then = i.then;
       return ask({

@@ -64,7 +64,9 @@ export type Intent =
   | { type: 'customer.add' | 'supplier.add'; name: string | null }
   | { type: 'medicine.add'; spokenName: string | null }
   /** The whole stock ("क्या क्या स्टॉक पड़ा है") or what is low or out ("low stock dikhao"). */
-  | { type: 'ask.stockAll'; kind: 'all' | 'low' };
+  | { type: 'ask.stockAll'; kind: 'all' | 'low' }
+  /** "clear all my stock", "सब कुछ मिटा दो": never done by voice; said back with the safe way instead. */
+  | { type: 'refuse'; what: 'stock' | 'bills' | 'udhaar' | 'customers' | 'everything' };
 
 // Chrome's Hindi recognizer writes English words in Devanagari ("टू स्ट्रिप्स", "ऐड करो", "आज की सेल्स"): read them as the
 // English words the rules know (29 Nov: 8 of 52 mixed lines did the wrong thing without this). Only words that are not
@@ -569,6 +571,8 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
   const line = new Line(ctx.pending ? text : dropCorrections(text));
   if (!line.size) return { type: 'unclear', guesses: [] };
   if (ctx.pending) return answer(line, ctx.pending, ctx);
+  const wipe = bulkWipe(line, ctx);
+  if (wipe) return wipe;
 
   // Navigation and whole-shop commands.
   if (line.has(N(['नया बिल', 'naya bill', 'new bill']))) return { type: 'nav', screen: 'bill' };
@@ -764,6 +768,30 @@ function stockAll(line: Line, ctx: ParseCtx): Intent | null {
   if (line.has(LOW_WEAK) && line.has(MEDICINE_WORDS)) return { type: 'ask.stockAll', kind: 'low' };
   if (about && (line.has(ALL_WORDS) || (line.has(LYING) && line.has(W.question)))) return { type: 'ask.stockAll', kind: 'all' };
   return null;
+}
+
+// Wiping many records at once is never done by voice (founder, 29 Nov): one misheard line must not empty a shop.
+const WIPE = N(['clear', 'delete', 'wipe', 'reset', 'erase', 'khali kar', 'खाली कर', 'empty', 'मिटा', 'मिटाओ', 'मिटा दो', 'mita', 'mitao', 'zero kar', 'ज़ीरो कर', 'जीरो कर', 'saaf kar', 'साफ कर']);
+const TAKE_AWAY = N(['remove', 'hata', 'hatao', 'हटा', 'हटाओ', 'khatam kar', 'खत्म कर', 'nikal do', 'निकाल दो', 'maaf kar', 'माफ कर', 'माफ़ कर', 'band kar', 'बंद कर']);
+const EVERY = N(['all', 'sab', 'सब', 'saara', 'sara', 'saari', 'sari', 'सारा', 'सारी', 'सारे', 'sare', 'poora', 'pura', 'पूरा', 'पूरी', 'everything', 'sab kuch', 'सब कुछ', 'entire', 'whole', 'every']);
+const BULK_TARGETS: [Extract<Intent, { type: 'refuse' }>['what'], string[]][] = [
+  ['stock', N(['stock', 'स्टॉक', 'माल', 'maal', 'inventory', 'medicine', 'medicines', 'दवा', 'दवाई', 'दवाइयां', 'दवाइयाँ', 'dawa', 'dawai', 'dawaiyan'])],
+  ['bills', N(['bills', 'बिल', 'bill'])],
+  ['udhaar', N(['udhaar', 'udhar', 'उधार', 'khata', 'खाता', 'credit'])],
+  ['customers', N(['customers', 'customer', 'ग्राहक', 'grahak', 'suppliers', 'supplier', 'orders', 'order'])],
+  ['everything', N(['everything', 'sab kuch', 'सब कुछ', 'data', 'डेटा', 'shop', 'दुकान', 'dukaan', 'app'])],
+];
+function bulkWipe(line: Line, ctx: ParseCtx): Intent | null {
+  const strong = line.has(WIPE);
+  if (!strong && !line.has(TAKE_AWAY)) return null;
+  if (findMedicine(line.tokens, ctx.meds).status !== 'none') return null;
+  const target = BULK_TARGETS.find(([, words]) => line.has(words));
+  const every = line.has(EVERY);
+  if (!target && !every) return null;
+  const what = target?.[0] ?? 'everything';
+  // "हटा दो" or "remove" needs "सब/all"; "clear the bill" is the open bill, not every bill.
+  if (!every && (!strong || what === 'bills')) return null;
+  return { type: 'refuse', what };
 }
 
 /** "आई थी क्या?", "aaya kya": asking whether something came, not saying it arrived. */
