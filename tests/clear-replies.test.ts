@@ -33,13 +33,13 @@ describe('adding to the bill says so', () => {
 });
 
 describe('a bare medicine name asks what to do', () => {
-  it('"डोलो" asks bill, stock or order book, with buttons that voice can pick', async () => {
+  it('"डोलो" asks stock, bill, order book or missed, with buttons that voice can pick', async () => {
     const before = store.getState().openBill.length;
     const r = await say('डोलो');
-    expect(r.text).toBe('डोलो 650: बिल में जोड़ूँ, स्टॉक बताऊँ या ऑर्डर बुक में डालूँ?');
-    expect(r.buttons.map((b) => b.intent.type)).toEqual(['bill.add', 'ask.stock', 'order.add']);
+    expect(r.text).toBe('डोलो 650: स्टॉक बताऊँ, बिल में जोड़ूँ, ऑर्डर बुक में डालूँ या मिस नोट करूँ?');
+    expect(r.buttons.map((b) => b.intent.type)).toEqual(['ask.stock', 'bill.add', 'order.add', 'demand']);
     expect(store.getState().openBill.length).toBe(before);
-    const pick = await say('दूसरा');
+    const pick = await say('पहला');
     expect(pick.text).toMatch(/डोलो 650: \d+ पत्ते/);
   });
   it('a name with a quantity or a verb still bills', async () => {

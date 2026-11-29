@@ -1,6 +1,7 @@
 import type { Product } from './catalogue';
 import { findMedicine, isNeverMedicine, matchName, nameInText, neverMedicine, normalize, SURE, wordScore, type MedMatch } from './match';
 import { readNumber } from './numbers';
+import type { Period } from './periods';
 import type { Medicine, SaleUnit, Screen } from './types';
 
 export type Pending =
@@ -36,7 +37,9 @@ export type Intent =
   | { type: 'order.add'; medicine: Medicine; qty: number | null }
   | { type: 'order.list' }
   | { type: 'ask.stock'; medicine: Medicine }
-  | { type: 'ask.sales' }
+  | { type: 'ask.sales'; period?: Period }
+  /** What sells most (top sellers by amount). */
+  | { type: 'ask.top' }
   | { type: 'ask.expiry' }
   | { type: 'ask.substitute'; medicine: Medicine }
   | { type: 'ask.udhaar'; customerName: string }
@@ -154,7 +157,7 @@ const W = {
   nameEnd: N(['का', 'की', 'के', 'ने', 'पर', 'ka', 'ki', 'ke', 'ne', 'par']),
   enNameEnd: N(['owes', 'owe', 'paid', 'pays', 'gave', 'has']),
   // The spoken day summary. Bare "हिसाब" is left alone: "शर्मा जी का हिसाब" is a person's account.
-  orderListQ: N(['क्या क्या मंगाना', 'क्या क्या मंगवाना', 'kya kya mangana', 'kya kya mangwana', 'what to order', 'what all to order']),
+  orderListQ: N(['क्या क्या मंगाना', 'क्या क्या मंगवाना', 'kya kya mangana', 'kya kya mangwana', 'what to order', 'what all to order', 'what have i ordered', 'what did i order']),
   brief: N(['दिन भर का', 'पूरा हिसाब', 'pura hisab', 'poora hisab', 'हिसाब किताब', 'hisab kitab', 'आज का हिसाब', 'हिसाब सुनाओ', 'हिसाब बताओ', 'दिन कैसा रहा', 'आज कैसा रहा', 'aaj ka hisab', 'aaj ka hisaab', 'hisab sunao', 'hisaab sunao', "today's summary", 'todays summary', 'day summary', 'daily summary', 'how was today', 'summary sunao', 'summary batao', 'summary bolo',
     'aaj ka summary', 'aaj ki summary', 'din ka summary', 'समरी सुनाओ', 'समरी बताओ', 'आज का समरी', 'आज की समरी', 'दिन का समरी']),
   hisab: N(['हिसाब', 'hisab', 'hisaab']),
@@ -596,9 +599,11 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
   // "शर्मा जी को उधार मत देना", "combiflam nahi chahiye": a rule or a refusal, never an action (red-team round 3).
   if (line.has(N(['मत', 'mat', "don't", 'dont'])) && (line.has(UDHAAR) || line.has(W.account))) return { type: 'unclear', guesses: [] };
   if (line.has(N(['नहीं चाहिए', 'नही चाहिए', 'nahi chahiye', 'nahin chahiye', 'nai chahiye', "don't want", 'not needed', 'no need']))) return { type: 'unclear', guesses: [] };
-  // Credit asked about, in any of the ways people ask (round 3): one customer's, or the whole shop's.
+  // Credit asked about, in any of the ways people ask: one customer's, or the whole shop's.
   const credit = creditQuestion(line, ctx);
   if (credit) return credit;
+  const records = recordsQuestion(line, ctx);
+  if (records) return records;
 
   // Navigation and whole-shop commands.
   if (line.has(N(['नया बिल', 'naya bill', 'new bill']))) return { type: 'nav', screen: 'bill' };
@@ -853,6 +858,27 @@ function creditQuestion(line: Line, ctx: ParseCtx): Intent | null {
   return null;
 }
 const NOT_A_NAME = new Set(N(['कितना', 'कितनी', 'कितने', 'kitna', 'kitni', 'kitne', 'है', 'हैं', 'hai', 'बाकी', 'baki', 'baaki', 'कुल', 'kul', 'total', 'टोटल', 'सब', 'sab', 'सबका', 'sabka', 'सबकी', 'सारा', 'saara', 'all', 'is', 'due', 'how', 'much', 'pending', 'left', 'का', 'की', 'के', 'ka', 'ki', 'ke', 'उधार', 'उधारी', 'udhaar', 'udhar', 'udhari']));
+const SALE_W = N(['सेल', 'sale', 'sales', 'बिक्री', 'bikri', 'कमाई', 'kamai', 'धंधा', 'धन्धा', 'dhandha', 'dhanda', 'collection', 'कलेक्शन', 'गल्ला', 'galla', 'बिका', 'bika', 'बिकी', 'biki', 'बिके', 'bike', 'बिकता', 'bikta', 'बिकती', 'bikti', 'sold', 'sell', 'sells', 'selling', 'business', 'बिज़नेस']);
+const TOP_W = N(['सबसे ज्यादा', 'सबसे ज़्यादा', 'sabse zyada', 'sabse jyada', 'sabse jada', 'top', 'the most', 'best seller', 'best selling', 'most sold', 'zyada bikne', 'ज्यादा बिकने', 'ज़्यादा बिकने']);
+const YESTERDAY = N(['कल', 'kal', 'yesterday']);
+const FUTURE = N(['आना', 'aana', 'आएगा', 'aayega', 'आएगी', 'tomorrow', 'सुबह', 'subah', 'करेंगे', 'karenge', 'मिलेगा', 'milega', 'देना', 'dena']);
+const WEEK = N(['7 दिन', 'सात दिन', '7 din', 'saat din', 'हफ्ते', 'हफ्ता', 'हफ़्ते', 'hafte', 'hafta', 'week', 'weekly']);
+const MONTH = N(['महीने', 'महीना', 'mahine', 'mahina', 'month', 'monthly', '30 दिन', 'तीस दिन', '30 din']);
+const ORDERED = N(['मंगवाई', 'मंगवाया', 'मंगवाए', 'मंगाई', 'मंगाया', 'mangwai', 'mangwaya', 'mangwaye', 'mangai', 'mangaya', 'ordered', 'pending order', 'order pending', 'on order']);
+
+/** Sales by period, what sells most, and what is on order: questions the shop's own records answer. */
+function recordsQuestion(line: Line, ctx: ParseCtx): Intent | null {
+  const noMedicine = () => findMedicine(line.tokens, ctx.meds).status === 'none';
+  if (line.has(ORDERED) && (line.has(W.howMuch) || line.has(N(['क्या', 'kya', 'what']))) && noMedicine()) return { type: 'order.list' };
+  if (!line.has(SALE_W)) return null;
+  if (line.has(TOP_W) && noMedicine()) return { type: 'ask.top' };
+  const period: Period | null = line.has(MONTH) ? 'month' : line.has(WEEK) ? 'week' : line.has(YESTERDAY) && !line.has(FUTURE) ? 'yesterday' : null;
+  if (!noMedicine()) return null;
+  if (period) return { type: 'ask.sales', period };
+  if (line.has(W.howMuch) || line.has(N(['आज', 'aaj', 'today', 'आज की', 'aaj ki', 'आज का', 'aaj ka']))) return { type: 'ask.sales', period: 'today' };
+  return null;
+}
+
 const CAN_DO = N(['what can you do', 'what all can you do', 'how can you help', 'what do you do', 'क्या क्या कर सकते', 'क्या क्या कर सकती', 'kya kya kar sakte', 'kya kya kar sakti', 'तुम क्या करते', 'आप क्या करते', 'tum kya karte', 'aap kya karte', 'features', 'feature', 'फीचर', 'फीचर्स', 'capabilities', 'kya kya hota', 'क्या क्या होता']);
 const GENERIC = new Set(N(['दवा', 'दवाई', 'dawa', 'dawai', 'medicine', 'medicines', 'पत्ता', 'पत्ते', 'patta', 'patte', 'गोली', 'goli', 'tablet', 'strip', 'कुछ', 'kuch', 'एक', 'ek', 'वो', 'wo', 'वाली', 'वाला']));
 const WHATSAPP = N(['whatsapp', 'व्हाट्सएप', 'वॉट्सऐप', 'व्हाट्सऐप', 'watsapp', 'whats app']);

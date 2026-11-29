@@ -54,6 +54,36 @@ export function ChatCard({ card, lang }: { card: Card; lang: Lang }) {
       </div>
     );
   }
+  if (card.kind === 'chart') {
+    const max = Math.max(1, ...card.bars.map((b) => b.value));
+    const many = card.bars.length > 10;
+    return (
+      <div className={`${box} px-3 py-2`}>
+        <p className="mb-2 text-xs font-semibold text-muted">{card.title}</p>
+        {many || card.bars.every((b) => b.label.length <= 4) ? (
+          // Columns for days: tall enough to compare, labelled under each.
+          <div className="flex h-24 items-end gap-1" role="img" aria-label={card.bars.map((b) => `${b.label} ${money(b.value)}`).join(', ')}>
+            {card.bars.map((b, i) => (
+              <span key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-0.5">
+                <span className="w-full rounded-t bg-green" style={{ height: `${(b.value / max) * 100}%`, minHeight: b.value ? 3 : 0 }} />
+                {(!many || i % 5 === 4) && <span className="text-[10px] text-muted">{b.label}</span>}
+              </span>
+            ))}
+          </div>
+        ) : (
+          // Rows for named things (top sellers): a bar under each name.
+          <ul className="space-y-1.5">
+            {card.bars.map((b, i) => (
+              <li key={i}>
+                <span className="flex justify-between gap-2"><span className="truncate">{b.label}</span><span className="tabular-nums">{money(b.value)}</span></span>
+                <span className="mt-0.5 block h-1.5 rounded-full bg-line"><span className="block h-1.5 rounded-full bg-green" style={{ width: `${(b.value / max) * 100}%` }} /></span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
   return (
     <div className={`${box} flex items-center justify-between gap-3 px-3 py-2`}>
       <span className="font-semibold">{card.name}</span>

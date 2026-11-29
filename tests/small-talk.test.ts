@@ -30,10 +30,10 @@ describe('small talk gets a friendly answer and the conversation stays open', ()
     expect(r.text).toContain('DawaDaar');
     expect(r.again).toBe(true);
   });
-  it('"thank you" is a polite goodbye that lets the panel close', () => {
+  it('"thank you" gets a welcome and "anything else?", and keeps listening', () => {
     const r = conv.handle('thank you');
-    expect(r.text).toMatch(/welcome/i);
-    expect(r.again).toBeFalsy();
+    expect(r.text).toMatch(/welcome.*anything else/i);
+    expect(r.again).toBe(true);
     expect(r.buttons).toEqual([]);
   });
   it('greets in Hindi in Hindi mode', () => {

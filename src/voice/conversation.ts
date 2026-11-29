@@ -2,7 +2,8 @@ import { distinct, strengthsOf, type CatalogueHit, type Product } from '../domai
 import { ACTION_LINES, AMBIGUOUS_PLACE, CLEAR_PLACE, actionById, matchExample } from '../domain/actions';
 import { canon, interpret, numbersSaid, parseExpiry, type BillItem, type Intent, type Payment, type Pending } from '../domain/intents';
 import { expiryProblem, nearExpiry, stockOf, stockSummary, substitutes, toBase } from '../domain/inventory';
-import { mostMissed } from '../domain/insights';
+import { mostMissed, topSellers } from '../domain/insights';
+import { billsIn, periodRange, salesSummary, type Period } from '../domain/periods';
 import { todayNumbers } from '../domain/today';
 import { balance } from '../domain/ledger';
 import { findMedicine, matchName, normalize, SURE, wordScore } from '../domain/match';
@@ -18,7 +19,8 @@ export type Card =
   | { kind: 'bill'; rows: { name: string; qty: string; amount: number }[]; total: number; payment?: Payment }
   | { kind: 'list'; title: string; rows: { name: string; detail: string }[] }
   | { kind: 'stock'; name: string; qty: string; expiry: string | null; status: 'ok' | 'low' | 'out' }
-  | { kind: 'udhaar'; name: string; balance: number };
+  | { kind: 'udhaar'; name: string; balance: number }
+  | { kind: 'chart'; title: string; bars: { label: string; value: number }[] };
 export type Reply = {
   text: string;
   buttons: Button[];
@@ -35,6 +37,8 @@ export type Reply = {
   card?: Card;
   /** The record this reply touched, highlighted on the screen it opens. */
   spot?: Spot;
+  /** The period the Reports screen should show. */
+  period?: Period;
 };
 export type Spot = { kind: 'bill' | 'order' | 'customer' | 'medicine'; id: string };
 
@@ -235,15 +239,11 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
       ] }));
     }
   }
-  // Only a medicine's name ("डोलो"): bill it, tell its stock, or order it? Asked, never assumed (founder, 29 Nov).
-  if (!pending && intent.type === 'bill.add' && intent.items.length === 1 && intent.items[0].sure && !numbersSaid(text).length && onlyName(text, intent.items[0].medicine)) {
-    const m = intent.items[0].medicine;
+  // Only a medicine's name ("डोलो 650", "zincovit"): what to do with it is asked, never assumed. Its strength is not
+  // a quantity.
+  if (!pending && intent.type === 'bill.add' && intent.items.length === 1 && intent.items[0].sure && onlyName(text, intent.items[0].medicine)) {
     turn++;
-    return pickable(reply(`${name(m)}: बिल में जोड़ूँ, स्टॉक बताऊँ या ऑर्डर बुक में डालूँ?`, `${name(m)}: add to the bill, tell the stock, or add to the order book?`, { buttons: [
-      { label: L('बिल में जोड़ें', 'Add to bill'), intent: intentFor('bill.add', m, null)! },
-      { label: L('स्टॉक बताएं', 'Tell stock'), intent: { type: 'ask.stock', medicine: m } },
-      { label: L('ऑर्डर बुक में', 'To order book'), intent: { type: 'order.add', medicine: m, qty: null } },
-    ] }));
+    return pickable(medicineMenu(intent.items[0].medicine));
   }
   // A close variant of something the app does ("Order book में add करो", "तुम और क्या क्या can do"): from the
   // action list's example phrases, with the medicine just discussed filled in.
@@ -408,6 +408,16 @@ function withPronouns(text: string, ctx: { meds: Medicine[]; customers: Customer
     if (mentions(i, medicine) && !guess) return t;
   }
   return text;
+}
+
+/** "डोलो 650: स्टॉक बताऊँ, बिल में जोड़ूँ, ऑर्डर बुक में डालूँ या मिस नोट करूँ?", each answer a button or a spoken pick. */
+function medicineMenu(m: Medicine): Reply {
+  return reply(`${name(m)}: स्टॉक बताऊँ, बिल में जोड़ूँ, ऑर्डर बुक में डालूँ या मिस नोट करूँ?`, `${name(m)}: tell the stock, add to the bill, add to the order book, or note as missed?`, { buttons: [
+    { label: L('स्टॉक बताएं', 'Tell stock'), intent: { type: 'ask.stock', medicine: m } },
+    { label: L('बिल में जोड़ें', 'Add to bill'), intent: intentFor('bill.add', m, null)! },
+    { label: L('ऑर्डर बुक में', 'To order book'), intent: { type: 'order.add', medicine: m, qty: null } },
+    { label: L('मिस नोट करें', 'Note as missed'), intent: { type: 'demand', medicine: m, sure: true } },
+  ] });
 }
 
 /** The line says nothing but the medicine's name (and politeness). */
@@ -577,11 +587,8 @@ function routeOnce(i: Intent): Reply {
     case 'order.add': return orderFlow(i.medicine, i.qty);
     case 'order.list': return orderList();
     case 'ask.stock': return stockAnswer(i.medicine);
-    case 'ask.sales': {
-      const today = store.getState().bills.filter((b) => b.at >= startOfDay());
-      const total = today.reduce((n, b) => n + b.total, 0);
-      return reply(`यह रिपोर्ट है: आज ${money(total)} की सेल, ${today.length} बिल।`, `This is Reports: today's sales are ${money(total)} from ${today.length} bills.`, { nav: 'insights' });
-    }
+    case 'ask.sales': return salesAnswer(i.period ?? 'today');
+    case 'ask.top': return topAnswer();
     case 'ask.stockAll': {
       const s = store.getState();
       const sum = stockSummary(s.meds, s.batches);
@@ -671,7 +678,7 @@ function routeOnce(i: Intent): Reply {
       medicineNameNext = true;
       return askText(() => L('कौन सी दवा? नाम बोलिए।', 'Which medicine? Say its name.'), () => newMedicineForm(heard));
     case 'chat':
-      if (i.kind === 'thanks') return reply('आपका स्वागत है!', "You're welcome!");
+      if (i.kind === 'thanks') return reply('आपका स्वागत है! और कुछ मदद चाहिए?', "You're welcome! Anything else I can help with?", { again: true });
       if (i.kind === 'can') {
         // A short line to hear, the whole list to read (founder, 29 Nov): each job with a line to say for it.
         const jobs: [string, string, string, string][] = [
@@ -740,6 +747,36 @@ function guided(): Button[] {
     { label: L('उधार', 'Credit'), intent: { type: 'nav', screen: 'udhaar' } },
     { label: L('मदद', 'Help'), intent: { type: 'nav', screen: 'help' } },
   ];
+}
+
+// ---------- the shop's records ----------
+const PERIOD_WORDS: Record<Period, [string, string]> = { today: ['आज', 'today'], yesterday: ['कल', 'yesterday'], week: ['पिछले 7 दिन में', 'in the last 7 days'], month: ['पिछले 30 दिन में', 'in the last 30 days'] };
+
+/** Sales for a period, with a day-by-day chart, on the Reports screen. */
+function salesAnswer(period: Period): Reply {
+  const s = store.getState();
+  const { total, count } = salesSummary(billsIn(s.bills, periodRange(period)));
+  const [hi, en] = PERIOD_WORDS[period];
+  const days = period === 'month' ? 30 : 7;
+  const bars = Array.from({ length: days }, (_, k) => {
+    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (days - 1 - k));
+    const next = d.getTime() + 86_400_000;
+    return { label: d.toLocaleDateString(lang() === 'hi' ? 'hi-IN' : 'en-IN', days === 7 ? { weekday: 'short' } : { day: 'numeric' }), value: s.bills.filter((b) => b.at >= d.getTime() && b.at < next).reduce((n, b) => n + b.total, 0) };
+  });
+  return reply(`यह रिपोर्ट है: ${hi} ${money(total)} की सेल, ${count} बिल।`, `This is Reports: ${money(total)} in sales ${en}, from ${count} bills.`, {
+    nav: 'insights', period, card: { kind: 'chart', title: L(`पिछले ${days} दिन की सेल`, `Sales, last ${days} days`), bars },
+  });
+}
+
+/** What sells most, by amount over the last 30 days. */
+function topAnswer(): Reply {
+  const s = store.getState();
+  const top = topSellers(billsIn(s.bills, periodRange('month')), s.meds, 5);
+  if (!top.length) return reply('अभी कोई बिक्री दर्ज नहीं है।', 'No sales recorded yet.', { nav: 'insights' });
+  const names = top.slice(0, 3).map((x) => name(x.medicine));
+  return reply(`यह रिपोर्ट है: सबसे ज़्यादा बिकती हैं ${list(names, 'hi')}।`, `This is Reports: your best sellers are ${list(names, 'en')}.`, {
+    nav: 'insights', period: 'month', card: { kind: 'chart', title: L('सबसे ज़्यादा बिकी (30 दिन)', 'Top sellers (30 days)'), bars: top.map((x) => ({ label: name(x.medicine), value: x.amount })) },
+  });
 }
 
 // ---------- real medicines the shop does not stock (medicine catalogue) ----------

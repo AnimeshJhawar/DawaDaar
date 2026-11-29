@@ -53,6 +53,8 @@ expectation changed. Each change follows a deliberate product change; none was m
 | 527bc6e | customer-visit.test.ts | "no demo bill is marked by voice" became "a bill without the mark is not counted as voice" | The demo shop now marks most bills as made by voice; the test keeps its intent (unmarked bills are not voice) |
 | ca1ce6d | understanding-v2.test.ts (5 lines) | lines where the AI returned a medicine the line never said now say that medicine | New guard: a name from the AI counts only if it was said (no medicine for a symptom); the old lines were exactly what the guard forbids |
 | 9e95acd | conversation.test.ts, review-fixes.test.ts | \`setLang('hi')\` added in setup | A new shop starts in English; these tests check Hindi replies and relied on Hindi being the default |
+| (this round) | small-talk.test.ts | "thank you" no longer ends the conversation; it gets "You're welcome! Anything else I can help with?" and keeps listening | Product change: thanks invites the next request |
+| (this round) | clear-replies.test.ts | a bare medicine name now offers four choices (stock, bill, order book, missed sale) instead of three | Product change: the medicine menu includes a missed sale |
 | 4967f57 | brain-path.test.ts | the line "वो डोलोवाली नई" became "वो नई वाली जो कल आई थी" | "डोलोवाली" is now understood as Dolo (joined words), so it no longer reaches the AI; the test is about what is sent to the AI |
 `;
 
