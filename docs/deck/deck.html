@@ -333,6 +333,10 @@
   .bcard th { text-align: left; font-weight: 600; color: var(--muted); padding: 4px 9px; border-bottom: 1px solid var(--line); }
   .bcard td { padding: 4px 9px; } .bcard th:last-child, .bcard td:last-child { text-align: right; } .bcard td:nth-child(2) { color: var(--muted); }
   .bcard .tot td { font-weight: 700; border-top: 1px solid var(--line); color: var(--ink); }
+  .hiline { display: flex; align-items: center; gap: 16px; margin-top: 6px; }
+  .hiline .hi { margin: 0; line-height: 1; }
+  .hiline .rule { width: 3px; height: 34px; border-radius: 2px; background: var(--saffron); }
+  .hiline .gloss { font-size: 23px; font-weight: 600; color: var(--muted); letter-spacing: 0.01em; }
   /* the mic drawn as one centred icon, at any size */
   .mic .dot { display: grid; place-items: center; flex: none; }
   .mic .dot::before, .mic .dot::after { content: none !important; }
@@ -353,7 +357,7 @@
     <div>
       <div class="wordmark">
         <img src="shots/mark-light.png" alt="DawaDaar logo">
-        <div><div class="en"><span class="dg">Dawa</span><span class="ds">Daar</span></div><div class="hi"><span class="dg">दवा</span><span class="ds">दार</span> <span style="font-size:19px; font-weight:400; color:var(--muted); margin-left:8px">means "keeper of medicines"</span></div></div>
+        <div><div class="en"><span class="dg">Dawa</span><span class="ds">Daar</span></div><div class="hiline"><span class="hi"><span class="dg">दवा</span><span class="ds">दार</span></span><span class="rule"></span><span class="gloss">keeper of medicines</span></div></div>
       </div>
       <p class="tag" style="font-size:38px; margin-top:26px">A voice-first counter for India's small chemist.</p>
       <p style="font-size:20px; line-height:1.45; color:var(--muted); margin-top:12px; max-width:600px">Say the bill, the stock, the order or the credit in Hindi, English or both. It does the work on screen, reads it back, and saves only after a yes.</p>
