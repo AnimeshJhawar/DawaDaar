@@ -99,7 +99,9 @@ export function setBillQty(medId: string, qtyBase: number) {
   });
 }
 export function removeFromBill(medId: string) { update((s) => { s.openBill = s.openBill.filter((l) => l.medicineId !== medId); }); }
-export function cancelBill() { update((s) => { s.openBill = []; }); }
+export function cancelBill() { update((s) => { s.openBill = []; s.billFor = null; }); }
+/** Names who the open bill is for: the customer's name as on the list, or as said for someone new. */
+export function setBillFor(name: string | null) { update((s) => { s.billFor = name; }); }
 export type PricedLine = { medicineId: string; qty: number; amount: number; short: number; parts: { batchId: string; qty: number; amount: number }[] };
 /** Prices the open bill exactly as it would be saved: each line from the batches that expire first, at those batches' MRP. */
 export function priceOpenBill(s: AppState = state): { lines: PricedLine[]; total: number; short: number } {
@@ -138,6 +140,7 @@ export function finishBill(payment: Bill['payment'], customerId: string | null, 
   const priced = priceOpenBill();
   if (!priced.lines.length || priced.short > 0) return null;
   return update((s) => {
+    s.billFor = null;
     const lines: Bill['lines'] = [];
     for (const p of priced.lines) {
       const open = s.openBill.find((l) => l.medicineId === p.medicineId)!;

@@ -123,4 +123,6 @@ export interface AppState {
   requests: RefillRequest[];
   activity: Activity[];
   openBill: OpenLine[];
+  /** Who the open bill is for ("शर्मा जी का बिल बनाओ"); null or absent for a walk-in customer. */
+  billFor?: string | null;
 }

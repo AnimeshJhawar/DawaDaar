@@ -75,3 +75,18 @@
 }
 html, body { background: var(--bg); color: var(--ink); font-family: 'Mukta', system-ui, sans-serif; font-size: 18px; }
 button { min-height: 44px; }
+
+/* A record a voice action just touched: a soft ring that pulses three times. */
+@keyframes just-now {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-saffron) 55%, transparent); }
+  100% { box-shadow: 0 0 0 12px transparent; }
+}
+.just-now {
+  outline: 2px solid var(--color-saffron);
+  outline-offset: 2px;
+  background-color: color-mix(in oklab, var(--color-saffron) 10%, transparent);
+  animation: just-now 1.3s ease-out 3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .just-now { animation: none; }
+}

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Intent } from '../domain/intents';
 import type { Screen } from '../domain/types';
-import { getPending, handleAsync, tapPress, type Card, type Reply } from '../voice/conversation';
+import { getPending, handleAsync, tapPress, type Card, type Reply, type Spot } from '../voice/conversation';
 import { catalogueFor } from './catalogue';
 import { route } from '../voice/brain';
 import type { SessionNotice, SessionStatus } from '../voice/session';
@@ -29,6 +29,8 @@ export type UIState = {
   saved: string | null;
   /** The sentence of the last reply being spoken now (an index into chunks(text)), to highlight it. */
   spokenPart: number | null;
+  /** The record a voice action just touched: its row is highlighted ("just now") for a few seconds. */
+  spot: (Spot & { at: number }) | null;
 };
 
 // Chat history (founder, 29 Nov): kept across openings and reloads, on this device only, the last 60 lines.
@@ -44,7 +46,7 @@ function saveChat(turns: Turn[]) { try { globalThis.localStorage?.setItem(CHAT_K
 /** Set by a new opening: the next turn is the first of a new conversation. */
 let newChatAt: number | null = Date.now();
 
-let ui: UIState = { screen: 'home', reply: null, form: null, tapList: false, notice: null, status: 'closed', turns: loadChat(), interim: '', compact: false, saved: null, stockFilter: null, spokenPart: null };
+let ui: UIState = { screen: 'home', reply: null, form: null, tapList: false, notice: null, status: 'closed', turns: loadChat(), interim: '', compact: false, saved: null, stockFilter: null, spokenPart: null, spot: null };
 /** The newest activity when the current turn began: anything newer was saved by its reply. */
 let turnMark: string | null = null;
 const lastActivity = () => getState().activity.at(-1);
@@ -81,7 +83,17 @@ export function compactAfter(r: Reply, pending: boolean): boolean {
 }
 
 /** Shows a reply on screen (navigation, forms, the tap list) without speaking it. */
+const SPOT_MS = 4500;
+let spotTimer: ReturnType<typeof setTimeout> | undefined;
+/** Whether this row is the one a voice action just touched. */
+export const isSpot = (spot: UIState['spot'], kind: Spot['kind'], id: string) => !!spot && spot.kind === kind && spot.id === id;
+
 export function showReply(r: Reply) {
+  if (r.spot) {
+    clearTimeout(spotTimer);
+    set({ spot: { ...r.spot, at: Date.now() } });
+    spotTimer = setTimeout(() => set({ spot: null }), SPOT_MS);
+  }
   const a = lastActivity();
   const saved = a && a.id !== turnMark && a.undo && !a.undone ? a.id : null;
   set({ reply: r, compact: compactAfter(r, getPending() !== null), saved, ...(r.nav ? { screen: r.nav } : {}), ...(r.openForm ? { form: r.openForm } : {}), ...(r.tapList ? { tapList: true } : {}) });

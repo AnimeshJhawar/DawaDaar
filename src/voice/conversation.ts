@@ -33,7 +33,10 @@ export type Reply = {
   /** An AI answer that arrived after the conversation moved on: show and say nothing. */
   stale?: boolean;
   card?: Card;
+  /** The record this reply touched, highlighted on the screen it opens. */
+  spot?: Spot;
 };
+export type Spot = { kind: 'bill' | 'order' | 'customer' | 'medicine'; id: string };
 
 type Step = { parse: Pending; ask: () => Reply; on: (i: Intent) => Reply | null };
 
@@ -73,7 +76,7 @@ const cancelButton = (): Button => ({ label: L('रद्द', 'Cancel'), intent
 const yesNo = (): Button[] => [{ label: L('हाँ', 'Yes'), intent: { type: 'yes' } }, { label: L('नहीं', 'No'), intent: { type: 'no' } }];
 const prefix = (text: string, r: Reply): Reply => ({ ...r, text: `${text} ${r.text}`.trim() });
 function merge(a: Reply, b: Reply): Reply {
-  return { ...a, ...b, text: `${a.text} ${b.text}`.trim(), buttons: b.buttons.length ? b.buttons : a.buttons, nav: b.nav ?? a.nav, share: b.share ?? a.share, openForm: b.openForm ?? a.openForm, card: b.card ?? a.card };
+  return { ...a, ...b, text: `${a.text} ${b.text}`.trim(), buttons: b.buttons.length ? b.buttons : a.buttons, nav: b.nav ?? a.nav, share: b.share ?? a.share, openForm: b.openForm ?? a.openForm, card: b.card ?? a.card, spot: b.spot ?? a.spot };
 }
 
 // ---------- pending questions ----------
@@ -550,7 +553,7 @@ function routeOnce(i: Intent): Reply {
   switch (i.type) {
     case 'bill.add': {
       // A new bill (the last one saved or cancelled) starts with no customer unless this line names one.
-      if (!store.getState().openBill.length) billFor = i.customerName ?? null; else if (i.customerName) billFor = i.customerName;
+      if (!store.getState().openBill.length) setBillFor(i.customerName ?? null); else if (i.customerName) setBillFor(i.customerName);
       const r = addItems(i.items, 0);
       if (!i.unknown?.length) return r;
       const names = i.unknown.join(', ');
@@ -637,7 +640,7 @@ function routeOnce(i: Intent): Reply {
       const give = i.type === 'udhaar.give';
       return confirm(
         () => (give ? L(`${who}, ${money(amt)} उधार लिख दूं?`, `Add ${money(amt)} to ${who}'s credit?`) : L(`${who} से ${money(amt)} जमा लिख दूं?`, `Record ${money(amt)} paid by ${who}?`)),
-        () => { store.addLedger(cid, give ? amt : -amt, null); const b = balance(cid, store.getState().ledger); return reply(`लिख दिया। अब ${money(b)} बाकी।`, `Done. ${who} now owes ${money(b)}.`, { nav: 'udhaar' }); },
+        () => { store.addLedger(cid, give ? amt : -amt, null); const b = balance(cid, store.getState().ledger); return reply(`लिख दिया। अब ${money(b)} बाकी।`, `Done. ${who} now owes ${money(b)}.`, { nav: 'udhaar', spot: { kind: 'customer', id: cid } }); },
         () => reply('ठीक है, नहीं लिखा।', 'OK, not recorded.'),
       );
     });
@@ -889,7 +892,7 @@ function addItems(items: BillItem[], k: number, bigOk = false): Reply {
   return ifSure(m, item.sure, () => {
     const want = toBase(m, item.qty, item.unit);
     const avail = available(m.id);
-    if (avail >= want) { store.addToBill(m.id, want, item.unit); return next(); }
+    if (avail >= want) { store.addToBill(m.id, want, item.unit); const r = next(); return { ...r, spot: r.spot ?? { kind: 'bill', id: m.id } }; }
     if (avail > 0) {
       return confirm(
         () => L(`${m.nameHi} सिर्फ ${qtyLabel(m, avail)} है, ${qtyLabel(m, avail)} दे दूं?`, `Only ${qtyLabel(m, avail)} of ${m.name} left. Give ${qtyLabel(m, avail)}?`),
@@ -962,12 +965,22 @@ function withCustomer(spoken: string, then: (customerId: string, who: string) =>
   );
 }
 
-/** The customer the open bill was spoken for ("शर्मा जी को दो पत्ते ..."), used when "उधार" names no one. */
-let billFor: string | null = null;
+/** Who the open bill is for, as on the customer list when they are on it. */
+function setBillFor(said: string | null) {
+  const s = store.getState();
+  const c = said ? matchName(said, s.customers) : null;
+  store.setBillFor(c ? s.customers.find((x) => x.id === c.id)!.name : said);
+}
 
 function pay(payment: Payment, customerName: string | null): Reply {
-  if (!store.getState().openBill.length) { billFor = null; return reply('बिल खाली है।', 'The bill is empty.'); }
-  if (payment !== 'udhaar') return confirmSave(payment, null, null);
+  const s = store.getState();
+  if (!s.openBill.length) { store.setBillFor(null); return reply('बिल खाली है।', 'The bill is empty.'); }
+  const billFor = s.billFor ?? null;
+  // A cash or UPI bill made for a customer is saved under their name too.
+  if (payment !== 'udhaar') {
+    const c = billFor ? matchName(billFor, s.customers) : null;
+    return confirmSave(payment, c?.id ?? null, billFor);
+  }
   customerName ??= billFor;
   if (!customerName) {
     return askText(() => L('किसके खाते में?', 'Whose account?'), (who) => pay('udhaar', who),
@@ -1033,7 +1046,7 @@ function stockAnswer(m: Medicine): Reply {
   const exp = soonest ? L(`, सबसे पास एक्सपायरी ${monthText(soonest)}`, `, earliest expiry ${monthText(soonest)}`) : '';
   const st = stockSummary(s.meds, s.batches).each.get(m.id)?.status;
   const card: Card = { kind: 'stock', name: name(m), qty: qtyLabel(m, q), expiry: soonest ? monthText(soonest) : null, status: q <= 0 ? 'out' : st === 'low' ? 'low' : 'ok' };
-  return q > 0 ? reply(`${m.nameHi}: ${qtyLabel(m, q)}${exp}।`, `${m.name}: ${qtyLabel(m, q)}${exp}.`, { card }) : reply(`${m.nameHi} स्टॉक में नहीं है।`, `${m.name} is out of stock.`, { card });
+  return q > 0 ? reply(`${m.nameHi}: ${qtyLabel(m, q)}${exp}।`, `${m.name}: ${qtyLabel(m, q)}${exp}.`, { card, nav: 'stock', spot: { kind: 'medicine', id: m.id } }) : reply(`${m.nameHi} स्टॉक में नहीं है।`, `${m.name} is out of stock.`, { card, nav: 'stock', spot: { kind: 'medicine', id: m.id } });
 }
 
 function stockout(m: Medicine): Reply {
@@ -1125,14 +1138,14 @@ function orderFlow(m: Medicine, qty: number | null): Reply {
   if (qty === null) return askQty(m, (q) => orderFlow(m, q));
   const existing = store.getState().orders.find((o) => o.medicineId === m.id && o.status === 'open');
   if (existing) {
-    if (existing.qty === qty) return reply(`${m.nameHi} पहले से ऑर्डर में है।`, `${m.name} is already on the order list.`);
+    if (existing.qty === qty) return reply(`${m.nameHi} पहले से ऑर्डर में है।`, `${m.name} is already on the order list.`, { nav: 'orders', spot: { kind: 'order', id: m.id } });
     return confirm(
       () => L(`${m.nameHi} पहले ${orderQtyLabel(m, existing.qty)}, अब ${orderQtyLabel(m, qty)} कर दूं?`, `${m.name} is ${orderQtyLabel(m, existing.qty)}. Change it to ${orderQtyLabel(m, qty)}?`),
-      () => { store.setOrderQty(existing.id, qty); return reply('बदल दिया।', 'Changed.', { nav: 'orders' }); },
+      () => { store.setOrderQty(existing.id, qty); return reply('बदल दिया।', 'Changed.', { nav: 'orders', spot: { kind: 'order', id: m.id } }); },
       () => reply('ठीक है, पुरानी मात्रा रखी।', 'OK, kept the old quantity.'),
     );
   }
-  const add = () => { store.addOrder(m.id, qty); return reply(`${m.nameHi}, ${orderQtyLabel(m, qty)} ऑर्डर में डाले।`, `Added ${orderQtyLabel(m, qty)} of ${m.name} to orders.`, { nav: 'orders' }); };
+  const add = () => { store.addOrder(m.id, qty); return reply(`${m.nameHi}, ${orderQtyLabel(m, qty)} ऑर्डर में डाले।`, `Added ${orderQtyLabel(m, qty)} of ${m.name} to orders.`, { nav: 'orders', spot: { kind: 'order', id: m.id } }); };
   if (qty >= 50) return confirm(() => L(`${m.nameHi}, ${orderQtyLabel(m, qty)} ऑर्डर करूं? सही है?`, `Order ${orderQtyLabel(m, qty)} of ${m.name}? Is that right?`), add, () => reply('ठीक है, ऑर्डर नहीं डाला।', 'OK, not ordered.'));
   return add();
 }
