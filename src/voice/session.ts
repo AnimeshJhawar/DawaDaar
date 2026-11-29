@@ -124,7 +124,8 @@ export function createSession(d: SessionDeps) {
     return respond(g, reply);
   }
 
-  function open() {
+  /** greet: false (Space bar) listens at once, with no greeting first. */
+  function open({ greet = true }: { greet?: boolean } = {}) {
     if (status !== 'closed') return;
     gen++;
     const g = gen;
@@ -132,9 +133,9 @@ export function createSession(d: SessionDeps) {
     silences = 0;
     mode = d.canListen() ? 'voice' : 'typing';
     d.onNotice(mode === 'typing' ? 'noMic' : null);
-    set('speaking');
+    set(greet ? 'speaking' : 'listening');
     void (async () => {
-      await say(g, d.greeting());
+      if (greet) await say(g, d.greeting());
       listenNext = false;
       if (!alive(g)) return;
       if (mode === 'typing') set('typing'); else await listenLoop(g);
@@ -192,5 +193,17 @@ export function createSession(d: SessionDeps) {
     void listenLoop(g);
   }
 
-  return { open, close, input, typing, talk, status: () => status };
+  /** Space held down: listen now, from any state (closed: open with no greeting; speaking: cut it short). */
+  function hold() {
+    if (status === 'closed') return open({ greet: false });
+    if (status === 'listening') return;
+    // Still working out the answer: listen once it has been said.
+    if (status === 'thinking') { listenNext = true; return; }
+    talk();
+  }
+  /** Space released: the turn ends now and what was said is used (no waiting for quiet). */
+  function release() {
+    if (status === 'listening') mic?.stop();
+  }
+  return { open, close, input, typing, talk, hold, release, status: () => status };
 }

@@ -234,3 +234,34 @@ describe('stop phrases', () => {
     expect(sess.isStop(t)).toBe(false);
   });
 });
+
+describe('push-to-talk and hands-free (Space bar, 29 Nov)', () => {
+  it('open({ greet: false }) listens at once, without the greeting', async () => {
+    const h = harness([]);
+    h.session.open({ greet: false });
+    await settle();
+    expect(h.log[0]).toBe('listen');
+    expect(h.log.some((l) => l.startsWith('speak:'))).toBe(false);
+  });
+  it('hold() while closed opens without the greeting and listens', async () => {
+    const h = harness([]);
+    h.session.hold();
+    await settle();
+    expect(h.log[0]).toBe('listen');
+  });
+  it('hold() while the app speaks stops the speech and listens', async () => {
+    const h = harness([]);
+    h.session.open();
+    h.session.hold();
+    await settle();
+    expect(h.log).toContain('stopSpeaking');
+    expect(h.log[h.log.length - 1]).toBe('listen');
+  });
+  it('release() while listening ends the turn so what was said is used', async () => {
+    const h = harness([]);
+    h.session.open({ greet: false });
+    await settle();
+    h.session.release();
+    expect(h.log).toContain('stop');
+  });
+});

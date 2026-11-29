@@ -7,6 +7,7 @@ import { createSession } from '../voice/session';
 import { beep, canListen, listenOnce, onVoiceStuck, speakAsync } from '../voice/speech';
 import { canRecord, cloudListen, cloudSpeak, loadEngines, shopTerms, stopCloudSpeaking, voiceEngines } from '../voice/cloud';
 import { addTurn, connectAssistant, resetTurns, say, setInterim, setNotice, setStatus, showReply } from './ui';
+import { createSpaceTalk } from './spaceTalk';
 
 let greeted = false;
 const lang = () => getState().lang;
@@ -67,4 +68,18 @@ export function tryLine(text: string) {
   cancelPending();
   if (assistant.status() === 'closed') { resetTurns(); greeted = true; assistant.open(); }
   say(text);
+}
+
+// The space bar (founder, 29 Nov): hold to talk, double-press for hands-free, Escape to close. A new session starts
+// with a clean panel, as a tap on Talk does.
+const space = createSpaceTalk({
+  status: () => assistant.status(),
+  open: (o) => { resetTurns(); assistant.open(o); },
+  hold: () => { if (assistant.status() === 'closed') resetTurns(); assistant.hold(); },
+  release: () => assistant.release(),
+  close: () => assistant.close(),
+});
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', (e) => space.keydown(e));
+  window.addEventListener('keyup', (e) => space.keyup(e));
 }
