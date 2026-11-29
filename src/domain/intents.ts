@@ -90,14 +90,14 @@ const W = {
   list: N(['लिस्ट', 'list', 'सूची', 'suchi']),
   remove: N(['हटाओ', 'hatao', 'हटा', 'hata', 'remove', 'delete', 'निकालो', 'nikalo']),
   subst: N(['कोई और', 'koi aur', 'substitute', 'alternative', 'दूसरी', 'doosri', 'dusri', 'बदले में', 'badle me', 'generic']),
-  stockQ: N(['कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'बचा', 'bacha', 'बचे', 'बची', 'how much', 'how many', 'left', 'है क्या', 'hai kya', 'milega', 'मिलेगा', 'in stock']),
+  stockQ: N(['कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'बचा', 'bacha', 'बचे', 'बची', 'how much', 'how many', 'left', 'है क्या', 'hai kya', 'milega', 'मिलेगा', 'in stock', 'available', 'is there', 'do you have', 'have you got', 'hai ki nahi', 'है कि नहीं', 'mil jayega', 'मिल जाएगा']),
   arrived: N(['आए', 'आये', 'aaye', 'aaya', 'आया', 'आई', 'aayi', 'received', 'came', 'arrived', 'मिले', 'mile', 'माल', 'स्टॉक में डालो', 'स्टॉक में डाल', 'स्टॉक में जोड़', 'stock me dalo', 'stock mein dalo', 'add to stock']),
   // Not an arrival: a phone call, or something that will come later.
   notArrived: N(['कम पड़', 'कम पड', 'kam pad', 'जाएगा', 'जाएगी', 'जाएंगे', 'jayega', 'jayegi', 'मांगने', 'माँगने', 'mangne', 'मिला नहीं', 'mila nahi', 'फोन', 'phone', 'call', 'कॉल', 'आएगी', 'आएगा', 'आएंगे', 'aayega', 'aayegi', 'कल', 'kal', 'tomorrow', 'will']),
   batch: N(['बैच', 'batch']),
   mrp: N(['mrp', 'एमआरपी', 'एम आर पी']),
   from: N(['से', 'se', 'from']),
-  out: N(['ज़ीरो हो', 'जीरो हो', 'zero ho', 'स्टॉक ज़ीरो', 'स्टॉक जीरो', 'stock zero', 'खत्म', 'khatam', 'khatm', 'खतम', 'finished', 'ran out', 'out of stock', 'khatam ho gaya', 'एक भी नहीं', 'ek bhi nahi', 'नहीं बचा', 'nahi bacha', 'नहीं बची', 'none left']),
+  out: N(['ज़ीरो हो', 'जीरो हो', 'zero ho', 'स्टॉक ज़ीरो', 'स्टॉक जीरो', 'stock zero', 'खत्म', 'khatam', 'khatm', 'खतम', 'finished', 'ran out', 'out of stock', 'we are out', 'out of', 'finish', 'is over', 'are over', 'over ho gaya', 'over ho gayi', 'khatam ho gaya', 'एक भी नहीं', 'ek bhi nahi', 'नहीं बचा', 'nahi bacha', 'नहीं बची', 'none left']),
   // "खत्म तो नहीं हुई ना?" asks; it does not report.
   askTag: N(['तो नहीं', 'to nahi', 'ना', 'na', 'क्या', 'kya', 'is it']),
   missed: N(['मांगने', 'माँगने', 'mangne', 'मिला नहीं', 'mila nahi', 'नहीं है', 'nahi hai', 'नहीं था', 'nahi tha', 'not available', 'unavailable', 'नहीं मिला', 'nahi mila', 'मांगा', 'maanga', 'manga', 'asked', 'नहीं', 'nahi', 'nahin', 'मिस', 'miss', 'missed', 'पूछ', 'पूछा', 'poochh', 'puchh', 'asking', 'माँग रहा', 'मांग रहा', 'don t have', 'dont have', 'do not have', 'not have']),
@@ -484,7 +484,8 @@ function withMedicine(line: Line, match: MedMatch, supplierSaid = false): Intent
   }
   if (out && line.has(W.askTag)) return each((m) => ({ type: 'ask.stock', medicine: m }));
   if (out) return each((m) => ({ type: 'stockout', medicine: m, sure }));
-  if (line.has(W.stockQ)) return each((m) => ({ type: 'ask.stock', medicine: m }));
+  // "is dolo available" asks; "dolo not available" is a customer who did not get it (a missed sale).
+  if (line.has(W.stockQ) && !line.has(N(['not available', 'unavailable', 'nahi available', 'available nahi', 'available नहीं']))) return each((m) => ({ type: 'ask.stock', medicine: m }));
   if (line.has(W.missed) || line.tokens[0] === 'no') return each((m) => ({ type: 'demand', medicine: m, sure }));
   const q = quantities(line, match);
   // Advice questions, rules ("... मत देना"), chit-chat and the future name a medicine but are not a sale.
@@ -518,7 +519,7 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
   if (line.has(N(['नया बिल', 'naya bill', 'new bill']))) return { type: 'nav', screen: 'bill' };
   // Asking for help needs no "open" word: "मदद", "help", "how to use".
   if (line.size <= 3 && line.has(N(['मदद', 'madad', 'help', 'guide', 'गाइड', 'how to use']))) return { type: 'nav', screen: 'help' };
-  if (line.has(N(['मदद चाहिए', 'madad chahiye', 'कैसे चलाते', 'कैसे चलाएं', 'kaise chalate', 'how do i use', 'how to use']))) return { type: 'nav', screen: 'help' };
+  if (line.has(N(['मदद चाहिए', 'madad chahiye', 'कैसे चलाते', 'कैसे चलाएं', 'kaise chalate', 'how do i use', 'how to use', 'kaise use', 'use kaise', 'कैसे यूज़', 'यूज़ कैसे', 'how does this work', 'how does it work', 'kaise kaam karta', 'कैसे काम करता']))) return { type: 'nav', screen: 'help' };
   if (line.has(W.orderListQ) || (line.has(W.list) && line.has(W.orderW))) return { type: 'order.list' };
   // "आज का हिसाब" is the day; "शर्मा जी का हिसाब" is Sharma ji's account; "डोलो का हिसाब" is neither.
   if ((line.has(W.brief) || line.has(W.hisab)) && !firstNumber(line)) {
@@ -636,10 +637,11 @@ export function isKnownWord(normalizedWord: string): boolean {
 }
 
 const TELL = N(['बोल देना', 'बोल दो', 'बोलना', 'कह देना', 'कह दो', 'कहना', 'बता देना', 'बता दो', 'मंगवा', 'मंगा लो', 'bol dena', 'bol do', 'bolna', 'keh dena', 'kehna', 'tell', 'ask them']);
-const NEW_CUSTOMER = N(['नया ग्राहक', 'नए ग्राहक', 'नई ग्राहक', 'naya grahak', 'new customer', 'add customer', 'add a customer', 'ग्राहक जोड़ो', 'ग्राहक जोड़ दो', 'grahak jodo']);
-const NEW_SUPPLIER = N(['नया सप्लायर', 'नए सप्लायर', 'naya supplier', 'new supplier', 'add supplier', 'add a supplier', 'सप्लायर जोड़ो', 'सप्लायर जोड़ दो', 'supplier jodo', 'नया डिस्ट्रीब्यूटर', 'new distributor']);
+const NEW_CUSTOMER = N(['नया ग्राहक', 'नए ग्राहक', 'नई ग्राहक', 'naya grahak', 'new customer', 'add customer', 'add a customer', 'ग्राहक जोड़ो', 'ग्राहक जोड़ दो', 'grahak jodo', 'naya customer', 'customer add', 'नया कस्टमर', 'कस्टमर जोड़ो', 'कस्टमर ऐड', 'grahak add', 'new costumer']);
+const NEW_SUPPLIER = N(['नया सप्लायर', 'नए सप्लायर', 'naya supplier', 'new supplier', 'add supplier', 'supplier add', 'नया डीलर', 'naya dealer', 'new dealer', 'add a supplier', 'सप्लायर जोड़ो', 'सप्लायर जोड़ दो', 'supplier jodo', 'नया डिस्ट्रीब्यूटर', 'new distributor']);
 const NEW_MEDICINE = N(['नई दवा', 'नयी दवा', 'nayi dawa', 'nai dawa', 'new medicine', 'add medicine', 'add a medicine', 'दवा जोड़ो', 'दवा जोड़ दो', 'dawa jodo', 'नई दवाई']);
 const RECORD_WORDS = new Set(N(['नया', 'नए', 'नई', 'नयी', 'naya', 'nayi', 'nai', 'new', 'add', 'a', 'ग्राहक', 'grahak', 'customer', 'सप्लायर', 'supplier', 'डिस्ट्रीब्यूटर', 'distributor',
+  'karo', 'kar', 'kardo', 'jodo', 'jod', 'dena', 'de', 'ka', 'ki', 'ke', 'karna', 'karni', 'pls', 'plz', 'bhai', 'bhaiya', 'कस्टमर', 'ऐड', 'एड', 'kastamar', 'dealer', 'डीलर',
   'दवा', 'दवाई', 'dawa', 'medicine', 'जोड़ो', 'जोड़', 'जोड', 'jodo', 'जोड़नी', 'जोड़ना', 'जोड़ने', 'jodni', 'jodna', 'बनानी', 'बनाना', 'करनी', 'करना', 'चाहिए', 'chahiye', 'हैं', 'दो', 'दीजिए', 'करो', 'बनाओ', 'banao', 'का', 'की', 'के', 'नाम', 'naam', 'name', 'है', 'hai', 'named', 'called', 'please', 'प्लीज़', 'लिस्ट', 'में', 'list', 'to', 'the']));
 
 /** A command to add a customer, supplier or medicine, with the name that followed (null when none was said). */
