@@ -62,3 +62,25 @@ describe('"udhaar mein" puts the bill on its own customer, never on a customer n
     });
   }
 });
+
+describe('a customer named in a bill line stays on the bill through a "which one?" question', () => {
+  it('रमेश वर्मा, then Crocin 650 or Advance, then "उधार में" goes on his account', async () => {
+    await say('रमेश वर्मा के नाम बिल बनाओ, दो पत्ते डोलो और एक क्रोसिन', 'hi');
+    await say('एडवांस वाला', 'hi');
+    expect(store.getState().billFor).toBe('रमेश वर्मा');
+    const r = await say('उधार में', 'hi');
+    expect(r.text).toContain('रमेश वर्मा');
+  });
+});
+
+describe('a waiting question never swallows a new question or a thank-you', () => {
+  for (const [line, check] of [['कितनी उधारी है', (t: string) => /उधार/.test(t) && !/समझ नहीं/.test(t)], ['सबसे ज्यादा क्या बिकता है', (t: string) => /सबसे ज़्यादा/.test(t)], ['शुक्रिया', (t: string) => /स्वागत/.test(t)]] as const) {
+    it(line, async () => {
+      await say('Zincovit कितना है हमारे पास?', 'hi');
+      await say('Order book में add करो', 'hi');
+      await say('हाँ', 'hi');
+      const r = await say(line, 'hi');
+      expect(check(r.text)).toBe(true);
+    });
+  }
+});

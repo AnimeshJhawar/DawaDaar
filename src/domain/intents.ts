@@ -433,6 +433,12 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
     const who = line.has(W.bill) ? customerIn(line, ctx.customers) : null;
     if (who) intent = { ...intent, customerName: who };
   }
+  // The same when one medicine needs a "which one?" first: the customer waits with the rest of the line.
+  if (!ctx.pending && intent.type === 'ambiguous' && intent.then.type === 'bill.add' && !intent.then.customerName) {
+    const line = new Line(text);
+    const who = line.has(W.bill) ? customerIn(line, ctx.customers) : null;
+    if (who) intent = { ...intent, then: { ...intent.then, customerName: who } };
+  }
   // "loser hai tu", "okay set kar do AC ko": a sale with no quantity and no medicine words around it is only a guess.
   if (!ctx.pending && intent.type === 'bill.add' && intent.items.some((i) => i.sure)) {
     const line = new Line(text);

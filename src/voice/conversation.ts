@@ -148,7 +148,8 @@ function parseLine(raw: string): Intent {
 /** Intents that are a new command in their own right, never an answer to a question. */
 // 'bill.pay' too: "शर्मा जी के खाते में" or "नकद" while "ऑर्डर में डालूं?" waits settles the bill (seen on the Railway run).
 const COMMANDS = new Set<Intent['type']>(['nav', 'bill.add', 'bill.remove', 'bill.total', 'bill.cancel', 'bill.pay', 'demand', 'stockout', 'stockin', 'order.add', 'order.list',
-  'ask.stock', 'ask.sales', 'ask.expiry', 'ask.substitute', 'ask.udhaar', 'udhaar.give', 'udhaar.pay', 'ambiguous', 'many', 'brief', 'customer.add', 'supplier.add', 'medicine.add']);
+  'ask.stock', 'ask.sales', 'ask.expiry', 'ask.substitute', 'ask.udhaar', 'ask.udhaarAll', 'ask.top', 'ask.stockAll', 'ask.meaning', 'chat',
+  'udhaar.give', 'udhaar.pay', 'ambiguous', 'many', 'brief', 'customer.add', 'supplier.add', 'medicine.add']);
 
 /**
  * The same as handle(), but a line the rules cannot parse (with no question pending) is first shown to the AI.

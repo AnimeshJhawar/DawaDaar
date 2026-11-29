@@ -18,3 +18,12 @@ describe('the app dropdown', () => {
     expect(filterOptions(opts, '').length).toBe(3);
   });
 });
+
+describe('typing a new name in the dropdown offers to add it', () => {
+  it('a name not on the list is offered; an existing one, or nothing typed, is not', async () => {
+    const { newName } = await import('../src/ui/Select');
+    expect(newName(opts, 'Mohan ji')).toBe('Mohan ji');
+    expect(newName(opts, ' sharma JI ')).toBeNull();
+    expect(newName(opts, '  ')).toBeNull();
+  });
+});

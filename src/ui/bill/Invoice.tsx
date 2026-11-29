@@ -45,12 +45,14 @@ export function Invoice({ s }: { s: AppState }) {
         <PersonIcon size={40} tone={s.billFor ? 'bg-green/10 text-green' : 'bg-line text-muted'} />
         <div className="min-w-0 flex-1 basis-40">
           <p className="text-xs font-semibold text-muted">{L('ग्राहक', 'Bill to')}</p>
-          <p className="truncate font-bold">{s.billFor ?? L('बिना नाम का ग्राहक', 'Walk-in customer')}</p>
+          <p className={`truncate font-bold ${s.billFor ? '' : 'text-muted'}`}>{s.billFor ?? L('नाम नहीं जोड़ा', 'No name added')}</p>
           {known?.phone && <p className="whitespace-nowrap text-sm text-muted">{phoneText(known.phone)}</p>}
           {s.billFor && !known && <p className="text-sm text-muted">{L('नया ग्राहक', 'New customer')}</p>}
         </div>
         <Select value={s.billFor ?? ''} onChange={(v) => setBillFor(v || null)} label={L('ग्राहक चुनें', 'Pick customer')} className="w-full text-sm @md:w-56"
-          options={[{ value: '', label: L('बिना नाम का ग्राहक', 'Walk-in customer') }, ...(s.billFor && !known ? [{ value: s.billFor, label: s.billFor }] : []), ...s.customers.map((c) => ({ value: c.name, label: c.name }))]} />
+          placeholder={L('ग्राहक का नाम जोड़ें', 'Add customer name')}
+          onAdd={{ prompt: L('नाम लिखें या खोजें', 'Type or search a name'), label: (n) => L(`"${n}" जोड़ें`, `Add "${n}"`), add: (n) => setBillFor(n) }}
+          options={[{ value: '', label: L('बिना नाम', 'No name') }, ...(s.billFor && !known ? [{ value: s.billFor, label: s.billFor }] : []), ...s.customers.map((c) => ({ value: c.name, label: c.name }))]} />
       </div>
 
       <div role="table" aria-label={t('openBill', lang)}>
