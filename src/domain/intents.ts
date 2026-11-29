@@ -226,6 +226,9 @@ export function parseExpiry(tokens: string[]): string | null {
     const r = readNumber(tokens, i);
     if (!r) continue;
     if (month === null && r.value >= 1 && r.value <= 12 && r.len === 1) { month = r.value; continue; }
+    // "twenty twenty eight": a year said as two numbers.
+    const next = r.value === 20 ? readNumber(tokens, i + r.len) : null;
+    if (next && next.value >= 10 && next.value < 100) { year = 2000 + next.value; if (month !== null) break; i += r.len + next.len - 1; continue; }
     year = r.value;
     if (month !== null) break;
     // "2027 अगस्त": the year came first; keep looking for the month.
@@ -261,8 +264,11 @@ function stockIn(line: Line, meds: Medicine[]): Intent {
     supplierName = t.slice(fromEn + 1, end).join(' ') || null;
     for (let k = fromEn; k < end; k++) mask.add(k);
   } else if (fromHi > 0) {
-    supplierName = t.slice(0, fromHi).join(' ');
-    for (let k = 0; k <= fromHi; k++) mask.add(k);
+    // "डोलो के 20 पत्ते आए आस्था से": the supplier can come after "आए" too.
+    const lastArrived = t.reduce((at, x, k) => (W.arrived.includes(x) && k < fromHi ? k : at), -1);
+    const from = lastArrived >= 0 && lastArrived < fromHi ? lastArrived + 1 : 0;
+    supplierName = t.slice(from, fromHi).filter((x) => !W.arrivedAux.includes(x)).join(' ') || null;
+    for (let k = from; k <= fromHi; k++) mask.add(k);
   }
   const visible = t.map((x, i) => (mask.has(i) ? '·' : x));
   const match = findMedicine(visible, meds);
@@ -337,7 +343,7 @@ function payment(line: Line): Intent | null {
   if (line.has(W.account) && line.has(W.paid) && !line.has(W.payLater)) return null;
   if (line.has(W.cashW)) return { type: 'bill.pay', payment: 'cash', customerName: null };
   if (line.has(W.upiW)) return { type: 'bill.pay', payment: 'upi', customerName: null };
-  if (line.has(W.account)) return { type: 'bill.pay', payment: 'udhaar', customerName: customerName(line) };
+  if (line.has(W.account) || line.has(W.laterPay)) return { type: 'bill.pay', payment: 'udhaar', customerName: customerName(line) };
   return null;
 }
 
@@ -548,6 +554,11 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
   if (line.has(N(['नहीं चाहिए', 'नही चाहिए', 'nahi chahiye', 'nahin chahiye', 'nai chahiye', "don't want", 'not needed', 'no need']))) return { type: 'unclear', guesses: [] };
   // Credit asked about, in any of the ways people ask: one customer's, or the whole shop's.
   if (line.has(W.remind)) return { type: 'udhaar.remind', customerName: customerIn(line, ctx.customers) ?? customerName(line) };
+  // "रमेश वर्मा को मैसेज भेजो", "व्हाट्सएप करो": a customer messaged is the credit reminder (a bill is "बिल भेजो").
+  if ((line.has(WHATSAPP) || line.has(N(['मैसेज', 'मेसेज', 'message', 'msg']))) && !line.has(W.bill)) {
+    const who = customerIn(line, ctx.customers);
+    if (who) return { type: 'udhaar.remind', customerName: who };
+  }
   // "credit list", "उधार की लिस्ट", "उधार बताओ", "कितना पैसा बाकी है": the credit, never the supplier list or the bill.
   const owedAsk = ((line.has(UDHAAR) || line.has(N(['credit']))) && (line.has(W.list) || line.has(TELL) || line.has(N(['दिखाओ', 'dikhao', 'show']))))
     || (line.has(N(['पैसा', 'पैसे', 'paisa', 'paise', 'money'])) && line.has(N(['बाकी', 'baaki', 'baki', 'pending', 'due', 'लेना', 'lena'])));

@@ -38,7 +38,7 @@ neverMedicine(['पान', 'ना', 'ने', 'नी', 'अपन', 'apan', '
   // Latin "mein" and "total" joined read like "menthol" (Vicks's salt): everyday words never match a medicine.
   'mein', 'me', 'total', 'टोटल', 'kitna', 'कितना', 'kitni', 'कितनी']);
 export const W = {
-  yes: N(['haan', 'han', 'haa', 'ha', 'हाँ', 'हां', 'हा', 'हान', 'सेव', 'save', 'do it', 'go ahead', 'sahi', 'सही', 'theek', 'ठीक', 'yes', 'ok', 'okay', 'ओके', 'bilkul', 'बिल्कुल', 'kar do', 'कर दो', 'yeah', 'sure', 'correct', 'right', 'done', 'हो गया', 'ho gaya', 'bhej di', 'भेज दी', 'bhej diya', 'भेज दिया', 'sent']),
+  yes: N(['haan', 'han', 'haa', 'ha', 'हाँ', 'हां', 'हा', 'हान', 'सेव', 'save', 'do it', 'go ahead', 'दे दो', 'de do', 'डाल दो', 'daal do', 'dal do', 'जोड़ दो', 'jod do', 'करो', 'karo', 'sahi', 'सही', 'theek', 'ठीक', 'yes', 'ok', 'okay', 'ओके', 'bilkul', 'बिल्कुल', 'kar do', 'कर दो', 'yeah', 'sure', 'correct', 'right', 'done', 'हो गया', 'ho gaya', 'bhej di', 'भेज दी', 'bhej diya', 'भेज दिया', 'sent']),
   no: N(['nahi', 'nahin', 'nai', 'नहीं', 'नही', 'galat', 'गलत', 'no', 'mat', 'मत', 'rehne do', 'रहने दो', 'not', 'wrong', 'ना']),
   cancel: N(['रद्द', 'radd', 'cancel', 'कैंसल', 'कैंसिल', 'cancil', 'छोड़ो', 'chhodo', 'रहने दो', 'rehne do']),
   send: N(['bhej', 'भेज', 'send']),
@@ -51,6 +51,8 @@ export const W = {
   // Money still to come: "has to pay 500" is owed, not paid.
   oweLater: N(['has to pay', 'have to pay', 'needs to pay', 'need to pay', 'will pay', 'due', 'pending', 'dena hai', 'देना है', 'देने हैं', 'dene hain', 'baaki hai', 'बाकी है', 'baki hai']),
   // A promise to pay later: "has to pay 500" is owed. "paid 300, 200 pending" is still a payment.
+  /** "बाद में देंगे", "कल देंगे": the bill goes on the customer's account. */
+  laterPay: N(['बाद में देंगे', 'बाद में दूंगा', 'बाद में दूँगा', 'बाद में देगा', 'बाद में देगी', 'कल देंगे', 'कल दूंगा', 'baad mein denge', 'baad me denge', 'baad mein dunga', 'kal denge', 'pay later', 'will pay later']),
   payLater: N(['has to pay', 'have to pay', 'needs to pay', 'need to pay', 'will pay', 'dena hai', 'देना है', 'देने हैं', 'dene hain']),
   remind: N(['याद दिलाओ', 'याद दिला दो', 'याद दिलाना', 'yaad dilao', 'yaad dila do', 'remind', 'reminder', 'रिमाइंडर', 'तकादा', 'takaza', 'tagada', 'तगादा']),
   both: N(['both', 'दोनों', 'dono', 'donon']),
@@ -59,7 +61,7 @@ export const W = {
   /** Helper verbs around "आए": "आए हैं", "आए हुए हैं", "आ गए थे". Never part of a medicine's name. */
   arrivedAux: N(['हैं', 'hain', 'है', 'hai', 'थे', 'थी', 'था', 'the', 'tha', 'thi', 'हुए', 'hue', 'हुआ', 'hua', 'गए', 'गये', 'gaye', 'gae', 'गया', 'gaya', 'गई', 'gayi', 'आ', 'aa', 'जी', 'ji']),
   navTrigger: N(['दिखाओ', 'dikhao', 'दिखा दो', 'dikha do', 'खोलो', 'kholo', 'खोल दो', 'khol do', 'show', 'open', 'चलो', 'chalo', 'ले चलो', 'le chalo', 'ले जाओ', 'le jao', 'go', 'take me', 'जाओ', 'jao', 'पेज', 'page', 'screen', 'स्क्रीन']),
-  cashW: N(['नकद', 'naqad', 'nakad', 'कैश', 'cash', 'kesh', 'नगद', 'nagad', 'नक़द', 'नकदी']),
+  cashW: N(['नकद', 'naqad', 'nakad', 'कैश', 'cash', 'kesh', 'नगद', 'nagad', 'नक़द', 'नकदी', 'पैसे मिल गए', 'पैसे मिल गये', 'पैसे दे दिए', 'पैसे मिले', 'paise mil gaye', 'paise de diye', 'paise mile']),
   upiW: N(['upi', 'यूपीआई', 'यू पी आई', 'online', 'ऑनलाइन', 'gpay', 'google pay', 'google pe', 'गूगल पे', 'phonepe', 'phone pe', 'फोनपे', 'फोन पे', 'paytm', 'पेटीएम']),
   account: N(['खाते', 'खाता', 'khate', 'khata', 'account', 'उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'udhaari', 'credit']),
   owe: N(['उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'udhaari', 'owe', 'owes', 'credit', 'लिखो', 'likho', 'लिख लो', 'likh lo', 'बकाया', 'चढ़ा', 'चढा', 'chadha', 'chadhao', 'baki likh', 'बाकी लिख']),
@@ -195,7 +197,7 @@ export const SALE_W = N(['सेल', 'sale', 'sales', 'बिक्री', 'bi
 /** Words that, with "most", mean selling: "सबसे ज्यादा जाती है", "chalne wali", "fastest moving". */
 export const MOVES = N(['जाती', 'jaati', 'jati', 'चलती', 'chalti', 'चलने', 'chalne', 'moving', 'निकलती', 'nikalti']);
 /** Best sellers, asked without a sales word. */
-export const TOP_ALONE = N(['best seller', 'bestseller', 'best sellers', 'top 5', 'top 10', 'top items', 'top selling', 'fastest moving', 'fast moving']);
+export const TOP_ALONE = N(['टॉप सेलिंग', 'बेस्ट सेलिंग', 'बेस्ट सेलर', 'best selling', 'best seller', 'bestseller', 'best sellers', 'top 5', 'top 10', 'top items', 'top selling', 'fastest moving', 'fast moving']);
 export const ORDER_WORD = N(['ऑर्डर', 'order', 'orders', 'ordered']);
 export const ORDER_Q = N(['क्या क्या', 'kya kya', 'क्या', 'kya', 'what', 'कितने', 'kitne', 'how many', 'pending', 'बाकी', 'baki', 'abhi tak', 'अभी तक']);
 export const ORDER_DO = N(['डाल', 'डालो', 'daal', 'dal', 'करो', 'karo', 'कर दो', 'kar do', 'मंगवा दो', 'mangwa do', 'add']);

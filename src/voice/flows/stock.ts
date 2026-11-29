@@ -1,6 +1,7 @@
 // Stock running out and stock arriving.
 
 import { parseExpiry, type Intent } from '../../domain/intents';
+import { MONTHS } from '../../domain/vocabulary';
 import { expiryProblem, stockOf, toBase } from '../../domain/inventory';
 import { matchName, normalize, wordScore } from '../../domain/match';
 import type { Medicine } from '../../domain/types';
@@ -77,11 +78,17 @@ function stockInSteps(d: StockInDraft): Reply {
   }
   if (!d.supplierId && !d.noSupplier) {
     const skip = () => { d.noSupplier = true; return stockInSteps(d); };
-    return askText(() => L('किस सप्लायर से आया?', 'Which supplier is it from?'), (spoken) => {
+    return askText(() => L('किस सप्लायर से आया?', 'Which supplier is it from?'), (said) => {
+      // "लक्ष्मी ट्रेडर्स, मार्च 2028": the expiry said along with the supplier is kept too.
+      const words = normalize(said).split(' ');
+      const exp = parseExpiry(words);
+      const dateWord = (w: string) => !!MONTHS[w] || /^\d+$/.test(w);
+      const spoken = exp ? words.filter((w) => !dateWord(w)).join(' ') : said;
+      if (exp && !d.expiry) d.expiry = exp;
       const found = findSupplier(spoken);
       if (found) { d.supplierId = found.id; d.supplierName = found.name; return stockInSteps(d); }
       // A date or a number is not a supplier's name ("मार्च 2028" said one step early): ask again.
-      if (parseExpiry(normalize(spoken).split(' ')) || /\d/.test(spoken)) return null;
+      if (!spoken.trim() || parseExpiry(normalize(spoken).split(' ')) || /\d/.test(spoken)) return null;
       return confirm(
         () => L(`नया सप्लायर ${spoken}, जोड़ दूं?`, `New supplier ${spoken}. Add them?`),
         () => { const x = store.addSupplier(spoken); d.supplierId = x.id; d.supplierName = x.name; return stockInSteps(d); },

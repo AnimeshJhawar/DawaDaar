@@ -502,3 +502,55 @@ describe('round 2: the shortcuts fire only on their exact pattern', () => {
     expect((await say(line)).text).toMatch(/last (30|7) days/);
   });
 });
+
+describe('round 2: the demo said other natural ways', () => {
+  it.each(['दे दो', 'डाल दो', 'जोड़ दो', 'करो'])('"%s" is a yes to "डोलो 650 है, वो दे दूं?"', async (line) => {
+    await say('क्रोसिन 650 एक पत्ता');
+    const r = await say(line);
+    expect(r.text).toMatch(/ऑर्डर में डालूं/);
+  });
+  it.each(['बाद में देंगे', 'बाद में दूंगा', 'कल देंगे'])('"%s" on Ramesh\'s bill is credit', async (line) => {
+    await say('रमेश वर्मा के नाम बिल बनाओ, दो पत्ते डोलो');
+    expect((await say(line)).text).toMatch(/रमेश वर्मा के खाते में/);
+  });
+  it.each(['पैसे मिल गए', 'पैसे दे दिए', 'पैसे मिल गए हैं'])('"%s" with a bill open is cash', async (line) => {
+    await say('दो पत्ते डोलो');
+    expect((await say(line)).text).toMatch(/नकद। बिल सेव/);
+  });
+  it.each(['मार्च ट्वेंटी ट्वेंटी एट', 'march twenty twenty eight', 'मार्च दो हजार अट्ठाईस'])('expiry "%s" is 03/2028', async (line) => {
+    await say('Meftal Spas के 10 पत्ते आए'); await say('हाँ'); await say('लक्ष्मी ट्रेडर्स');
+    expect((await say(line)).text).toMatch(/03\/2028/);
+  });
+  it('"लक्ष्मी ट्रेडर्स, मार्च 2028" at the supplier question takes both', async () => {
+    await say('Meftal Spas के 10 पत्ते आए'); await say('हाँ');
+    const r = await say('लक्ष्मी ट्रेडर्स, मार्च 2028');
+    expect(r.text).toMatch(/03\/2028.*Lakshmi Traders/);
+  });
+  it.each(['Meftal Spas के 10 पत्ते आए हैं लक्ष्मी ट्रेडर्स से', 'डोलो के 20 पत्ते आए आस्था से'])('"%s" keeps the medicine and the supplier', async (line) => {
+    const r = await say(line);
+    expect(r.text).not.toMatch(/नहीं मिली/);
+  });
+  it.each(['रमेश वर्मा को मैसेज भेजो', 'रमेश वर्मा को व्हाट्सएप करो'])('"%s" prepares the credit reminder', async (line) => {
+    const r = await say(line);
+    expect(r.text).toMatch(/याद दिलाने का संदेश/);
+  });
+  it('"सबको याद दिलाओ" asks which customer, never reminds one', async () => {
+    const r = await say('सबको याद दिलाओ');
+    expect(r.share ?? null).toBeNull();
+  });
+  it.each(['टॉप सेलिंग दवाइयां', 'top selling medicines'])('"%s" answers the top sellers', async (line) => {
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    expect((await say(line)).text).toMatch(/सबसे ज़्यादा बिकती|best sellers/);
+  });
+});
+
+describe('round 2: an expiry said one step early', () => {
+  it('"मार्च 2028" at the supplier question keeps the date and asks the supplier again, never a supplier named "मार्च 2028"', async () => {
+    await say('Meftal Spas के 10 पत्ते आए'); await say('हाँ');
+    const r = await say('मार्च 2028');
+    expect(r.text).toMatch(/किस सप्लायर/);
+    const r2 = await say('लक्ष्मी ट्रेडर्स');
+    expect(r2.text).toMatch(/03\/2028/);
+    expect(store.getState().suppliers).toHaveLength(3);
+  });
+});
