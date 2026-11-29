@@ -12,11 +12,11 @@
   --saffron: #f2a33a;
   --saffron-ink: #1d1b16;
   --saffron-text: #c2650c;
-  --bg: #f6f7f6;
+  --bg: #f7f5f0;
   --card: #ffffff;
-  --ink: #1b1d1c;
-  --muted: #667069;
-  --line: #e3e6e4;
+  --ink: #1d1b16;
+  --muted: #6b665c;
+  --line: #e4dfd4;
   --danger: #b3261e;
   /* Small badges only: amber for expiring, blue for orders. */
   --amber: #a15c07;
