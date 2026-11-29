@@ -3,7 +3,7 @@ import { interpret, parseExpiry, type BillItem, type Intent, type Payment, type 
 import { expiryProblem, nearExpiry, stockOf, substitutes, toBase } from '../domain/inventory';
 import { mostMissed } from '../domain/insights';
 import { balance } from '../domain/ledger';
-import { findMedicine, matchName, normalize, SURE } from '../domain/match';
+import { findMedicine, matchName, normalize, SURE, wordScore } from '../domain/match';
 import type { Medicine, SaleUnit, Screen } from '../domain/types';
 import * as store from '../store/store';
 import type { Understood, UnderstandReq } from './brain';
@@ -333,7 +333,7 @@ function route(i: Intent): Reply {
     case 'chat':
       if (i.kind === 'thanks') return reply('आपका स्वागत है!', "You're welcome!");
       if (i.kind === 'who') return reply(`मैं दवादार हूँ, आपकी दुकान का सहायक। बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालता हूँ। जैसे ${example('hi')}।`, `I'm Dawadar, your shop assistant. I handle bills, stock, orders and udhaar by voice. Try ${example('en')}.`, { again: true });
-      return reply(`मैं ठीक हूँ, शुक्रिया! बोलिए क्या करना है, जैसे ${example('hi')} या "स्टॉक दिखाओ"।`, `I'm good, thanks! Tell me what to do, like ${example('en')} or "show stock".`, { again: true });
+      return reply(`नमस्ते! मैं ठीक हूँ। बोलिए क्या करना है, जैसे ${example('hi')} या "स्टॉक दिखाओ"।`, `Hello! I'm good. Tell me what to do, like ${example('en')} or "show stock".`, { again: true });
     case 'unclear': {
       if (!store.getState().meds.length) {
         return reply('दुकान में अभी कोई दवा नहीं जोड़ी गई है। पहले दवा जोड़िए, फिर बोलकर बिल बनाइए।', 'No medicines have been added to the shop yet. Add a medicine first, then bill by voice.',
@@ -369,7 +369,7 @@ function route(i: Intent): Reply {
       }
       return reply(`समझ नहीं आया। दवा का नाम बोलिए, जैसे ${example('hi')}, या "मदद" बोलिए।`, `I didn't understand that. Say a medicine, like ${example('en')}, or say "help".`, { again: true });
     }
-    default: return reply('अभी कोई सवाल नहीं पूछा है।', "There's no question to answer right now.");
+    default: return reply('अभी कोई सवाल नहीं पूछा है। बोलिए क्या करना है।', "There's no question to answer right now. Tell me what to do.", { again: true });
   }
 }
 
@@ -424,9 +424,13 @@ function newMedicineForm(spoken: string): Reply {
     () => reply('ठीक है।', 'OK.'),
   );
 }
+/** A shop medicine whose name covers every word said ("मेफ्टाल स्पास" is not Meftal 500: "स्पास" is not in its name). */
 const onList = (spoken: string) => {
-  const r = findMedicine(normalize(spoken).split(' '), store.getState().meds);
-  return r.status === 'one' && r.score >= SURE ? r.medicine : null;
+  const said = normalize(spoken).split(' ').filter(Boolean);
+  const r = findMedicine(said, store.getState().meds);
+  if (r.status !== 'one' || r.score < SURE) return null;
+  const own = normalize(`${r.medicine.name} ${r.medicine.nameHi} ${r.medicine.variant.join(' ')}`).split(' ');
+  return said.every((t) => own.some((o) => o === t || wordScore(t, o) >= 0.8)) ? r.medicine : null;
 };
 
 /** "नई दवा जोड़ो meftal spas": the real medicine from the catalogue is added (no stock) on yes. */

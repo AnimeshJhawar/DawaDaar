@@ -73,3 +73,32 @@ describe('conversations', () => {
     expect(store.getState().customers.some((c) => c.name === 'हां' || c.name === 'हाँ')).toBe(false);
   });
 });
+
+describe('final stress run (29 Nov)', () => {
+  type Store = typeof import('../src/store/store');
+  type Conv = typeof import('../src/voice/conversation');
+  let store: Store;
+  let conv: Conv;
+  beforeEach(async () => {
+    globalThis.indexedDB = new IDBFactory();
+    vi.resetModules();
+    store = await import('../src/store/store');
+    conv = await import('../src/voice/conversation');
+    await store.init();
+    store.setLang('hi');
+  });
+  it('"मेफ्टाल स्पास" is not "Meftal 500" already on the list', async () => {
+    store.addMedicine({ name: 'Meftal 500', nameHi: 'मेफ्टाल 500', salt: 'mefenamic acid 500mg', unit: 'strip', packSize: 10, mrp: 40, reorderLevel: 5, defaultSupplierId: null });
+    const r = await conv.handleAsync('नई दवा जोड़ो मेफ्टाल स्पास');
+    expect(r.text).not.toContain('पहले से लिस्ट में');
+  });
+  it('a bare "हाँ" with no question says so, and the AI is not asked', async () => {
+    const ask = vi.fn(async () => ({ kind: 'not_shop' as const }));
+    const r = await conv.handleAsync('हाँ', ask);
+    expect(ask).not.toHaveBeenCalled();
+    expect(r.text).toContain('सवाल');
+  });
+  it('"नमस्ते" is greeted back', async () => {
+    expect((await conv.handleAsync('नमस्ते')).text).toMatch(/^नमस्ते/);
+  });
+});

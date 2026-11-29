@@ -527,6 +527,9 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
     if (person && findMedicine(line.tokens, ctx.meds).status === 'none') return { type: 'ask.udhaar', customerName: person };
     if (!person && line.has(W.brief) && findMedicine(line.tokens, ctx.meds).status === 'none') return { type: 'brief' };
   }
+  // A bare "हाँ" / "नहीं" with no question pending: say there is no question (never a guess, never the AI).
+  const BARE = new Set([...W.yes, ...W.no, ...N(['जी', 'ji', 'ठीक', 'है', 'hai'])]);
+  if (line.size <= 2 && line.tokens.every((t) => BARE.has(t)) && (line.has(W.yes) || line.has(W.no))) return { type: line.has(W.no) ? 'no' : 'yes' };
   // "नया ग्राहक जोड़ो राहुल शर्मा", "add new supplier", "नई दवा जोड़ो meftal spas" (not a stock-in: "नई दवा X आई").
   if (!line.has(W.arrived) && !line.has(W.batch)) {
     const made = newRecord(line);
