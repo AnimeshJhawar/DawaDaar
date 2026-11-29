@@ -35,3 +35,13 @@ describe('the spoken greeting', () => {
     expect(greetingText(null, 'hi', 0)).toBe('नमस्ते! बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?');
   });
 });
+
+describe('the demo shop', () => {
+  it('only credit bills add to a customer\'s credit, even when a cash bill carries their name', async () => {
+    const { demoState } = await import('../src/data/seed');
+    const s = demoState(new Date(2026, 10, 29, 18));
+    const credit = new Set(s.bills.filter((b) => b.payment === 'udhaar').map((b) => b.id));
+    expect(s.bills.some((b) => b.payment !== 'udhaar' && b.customerId)).toBe(true);
+    expect(s.ledger.filter((e) => e.billId).every((e) => credit.has(e.billId!))).toBe(true);
+  });
+});

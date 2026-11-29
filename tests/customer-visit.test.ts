@@ -124,7 +124,10 @@ describe('bills made by voice are marked (Home v3: "9 by voice")', () => {
     await say('हाँ');
     expect(store.getState().bills.at(-1)!.byVoice).toBe(false);
   });
-  it('older bills without the mark count as not voice', () => {
-    expect(store.getState().bills.filter((b) => b.byVoice === true)).toHaveLength(0);
+  it('older bills without the mark count as not voice', async () => {
+    const { todayNumbers } = await import('../src/domain/today');
+    const s = store.getState();
+    const unmarked = { ...s, bills: s.bills.map(({ byVoice: _drop, ...b }) => b) };
+    expect(todayNumbers(unmarked).byVoice).toBe(0);
   });
 });

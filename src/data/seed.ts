@@ -115,8 +115,9 @@ export function demoState(today: Date = new Date()): AppState {
       // uses no random draw, so the rest of the demo shop stays exactly as it was.
       const customerId = udhaar ? s.customers[Math.floor(r() * 3)].id : (day * 7 + b) % 3 === 0 ? s.customers[(day + b) % 4].id : null;
       const id = `bill-${day}-${b}`;
-      bills.push({ id, at, lines, total, payment: udhaar ? 'udhaar' : roll > 0.6 ? 'upi' : 'cash', customerId });
-      if (customerId) ledger.push({ id: `l-${id}`, customerId, at, amount: total, billId: id });
+      // About two in three demo bills were made by voice (no random draw, so the rest of the shop stays the same).
+      bills.push({ id, at, lines, total, payment: udhaar ? 'udhaar' : roll > 0.6 ? 'upi' : 'cash', customerId, byVoice: (day * 5 + b) % 3 !== 0 });
+      if (udhaar && customerId) ledger.push({ id: `l-${id}`, customerId, at, amount: total, billId: id });
     }
   }
   s.bills = bills.sort((a, b) => a.at - b.at);
