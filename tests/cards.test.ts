@@ -29,7 +29,7 @@ describe('a bill card', () => {
     expect(card.total).toBe(priced.total);
     expect(card.rows[0].qty).toMatch(/पत्ते/);
     // The voice still says the same short line.
-    expect(r.text).toMatch(/^बिल: .+। कुल ₹/);
+    expect(r.text).toMatch(/^बिल में जोड़ा: .+। कुल ₹/);
   });
   it('the payment question and the saved bill carry the payment', async () => {
     await say('दो पत्ते डोलो');

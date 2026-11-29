@@ -123,8 +123,8 @@ export function createSession(d: SessionDeps) {
     silences = 0;
     held = false;
     d.onTurn('me', text);
-    // A goodbye, not a slammed door (founder, 29 Nov): "ठीक है।", then the panel closes.
-    if (isStop(text)) { await say(g, L('ठीक है।', 'OK.')); if (alive(g)) close(); return; }
+    // A goodbye, not a slammed door (founder, 29 Nov): "ठीक है।", seen for a moment as well as heard, then the panel closes.
+    if (isStop(text)) { await say(g, L('ठीक है।', 'OK.')); await d.wait(900); if (alive(g)) close(); return; }
     set('thinking');
     const reply = await d.run(text);
     if (!alive(g) || reply.stale) return; // closed, or a tap took over, while it was thinking

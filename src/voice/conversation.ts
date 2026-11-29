@@ -220,6 +220,16 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
       return pickable(only.sure ? run() : confirm(() => L(`${name(m)}?`, `${name(m)}?`), run, () => reply('ठीक है, दोबारा बोलिए।', 'OK, please say it again.', { again: true })));
     }
   }
+  // Only a medicine's name ("डोलो"): bill it, tell its stock, or order it? Asked, never assumed (founder, 29 Nov).
+  if (!pending && intent.type === 'bill.add' && intent.items.length === 1 && intent.items[0].sure && !numbersSaid(text).length && onlyName(text, intent.items[0].medicine)) {
+    const m = intent.items[0].medicine;
+    turn++;
+    return pickable(reply(`${name(m)}: बिल में जोड़ूँ, स्टॉक बताऊँ या ऑर्डर बुक में डालूँ?`, `${name(m)}: add to the bill, tell the stock, or add to the order book?`, { buttons: [
+      { label: L('बिल में जोड़ें', 'Add to bill'), intent: intentFor('bill.add', m, null)! },
+      { label: L('स्टॉक बताएं', 'Tell stock'), intent: { type: 'ask.stock', medicine: m } },
+      { label: L('ऑर्डर बुक में', 'To order book'), intent: { type: 'order.add', medicine: m, qty: null } },
+    ] }));
+  }
   // A close variant of something the app does ("Order book में add करो", "तुम और क्या क्या can do"): from the
   // action list's example phrases, with the medicine just discussed filled in.
   if (intent.type === 'unclear' && !intent.notStocked && s.meds.length) {
@@ -372,6 +382,13 @@ function withPronouns(text: string, ctx: { meds: Medicine[]; customers: Customer
     if (mentions(i, medicine) && !guess) return t;
   }
   return text;
+}
+
+/** The line says nothing but the medicine's name (and politeness). */
+const POLITE = new Set(['जी', 'ji', 'भैया', 'bhaiya', 'please', 'प्लीज', 'वाली', 'वाला', 'wali', 'wala'].map((w) => canon(w)));
+function onlyName(text: string, m: Medicine): boolean {
+  const own = new Set([...canon(m.name).split(' '), ...canon(m.nameHi).split(' ')]);
+  return canon(text).split(' ').every((t) => own.has(t) || POLITE.has(t));
 }
 
 /** The one medicine an intent is about, if it is about exactly one. */
@@ -620,10 +637,24 @@ function routeOnce(i: Intent): Reply {
       return askText(() => L('कौन सी दवा? नाम बोलिए।', 'Which medicine? Say its name.'), () => newMedicineForm(heard));
     case 'chat':
       if (i.kind === 'thanks') return reply('आपका स्वागत है!', "You're welcome!");
-      if (i.kind === 'can') return reply(
-        `मैं बोलकर दुकान चलाती हूँ: बिल बनाना और व्हाट्सएप पर भेजना, जो दवा नहीं है उसे मिस नोट करना, माल आया तो स्टॉक में चढ़ाना, ऑर्डर लिस्ट बनाना, उधार लिखना, नए ग्राहक और दवा जोड़ना, और आज का हिसाब सुनाना। पैसा और माल सिर्फ़ आपकी हाँ पर बदलता है। बोलिए, जैसे ${example('hi')} या "आज का हिसाब"।`,
-        `I run the shop by voice: bills and sending them on WhatsApp, noting medicines you did not have, stock in, the order list, credit, adding customers and medicines, and reading out today's summary. Money and stock change only on your "yes". Try ${example('en')} or "today's summary".`,
-        { again: true });
+      if (i.kind === 'can') {
+        // A short line to hear, the whole list to read (founder, 29 Nov): each job with a line to say for it.
+        const jobs: [string, string, string, string][] = [
+          ['बिल', 'Bill', 'दो पत्ते डोलो, एक क्रोसिन', 'two strips dolo and one crocin'],
+          ['छूटी बिक्री', 'Missed sale', 'ज़िंकोविट नहीं है', 'no zincovit'],
+          ['स्टॉक', 'Stock', 'डोलो कितना बचा है', 'how much dolo is left'],
+          ['माल आया', 'Stock in', 'लक्ष्मी ट्रेडर्स से पचास पत्ते डोलो आए', 'fifty strips of dolo arrived from Lakshmi Traders'],
+          ['ऑर्डर बुक', 'Order book', 'डोलो बीस पत्ते मंगवाने हैं', 'order twenty strips of dolo'],
+          ['उधार', 'Credit', 'शर्मा जी का दो सौ उधार', 'sharma owes two hundred'],
+          ['एक्सपायरी', 'Expiry', 'क्या एक्सपायर होने वाला है', 'what is expiring'],
+          ['आज का हिसाब', "Today's summary", 'आज का हिसाब', "today's summary"],
+          ['नया ग्राहक या दवा', 'New customer or medicine', 'नया ग्राहक जोड़ो राहुल शर्मा', 'add new customer Rahul Sharma'],
+        ];
+        return reply('मैं बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालती हूँ, और कुछ भी आपकी हाँ के बाद ही सेव होता है। नीचे हर काम का उदाहरण है।', 'I run bills, stock, orders and credit by voice, and save nothing without your yes. Each job is below with an example.', {
+          again: true,
+          card: { kind: 'list', title: L('मैं ये कर सकती हूँ', 'What I can do'), rows: jobs.map(([h, e, sh, se]) => ({ name: L(h, e), detail: `"${L(sh, se)}"` })) },
+        });
+      }
       if (i.kind === 'which') return reply(`कौन सी दवा? नाम बोलिए, जैसे ${example('hi')}।`, `Which medicine? Say its name, like ${example('en')}.`, { again: true });
       if (i.kind === 'who') return reply(`मैं दवादार हूँ, आपकी दुकान की सहायक। बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालती हूँ। जैसे ${example('hi')}।`, `I'm DawaDaar, your shop assistant. I handle bills, stock, orders and credit by voice. Try ${example('en')}.`, { again: true });
       return reply(`नमस्ते! मैं ठीक हूँ। बोलिए क्या करना है, जैसे ${example('hi')} या "स्टॉक दिखाओ"।`, `Hello! I'm good. Tell me what to do, like ${example('en')} or "show stock".`, { again: true });
@@ -812,7 +843,7 @@ const unitFor = (m: Medicine, qtyBase: number): SaleUnit => (m.unit !== 'strip' 
 const isBig = (qty: number, unit: SaleUnit) => (unit === 'tablet' ? qty >= 50 : qty >= 20);
 
 function addItems(items: BillItem[], k: number, bigOk = false): Reply {
-  if (k >= items.length) return billSummary();
+  if (k >= items.length) return billSummary(true);
   const item = items[k];
   const m = item.medicine;
   const next = () => addItems(items, k + 1);
@@ -861,13 +892,16 @@ function offerOrder(m: Medicine, next: () => Reply): Reply {
   );
 }
 
-function billSummary(): Reply {
+/** added: the reply to adding something, which says so and asks how it was paid (founder, 29 Nov). */
+function billSummary(added = false): Reply {
   const s = store.getState();
   if (!s.openBill.length) return reply('बिल खाली है।', 'The bill is empty.', { nav: 'bill' });
   const lines = s.openBill.map((l) => { const m = s.meds.find((x) => x.id === l.medicineId)!; return `${name(m)} ${qtyLabel(m, l.qty)}`; }).join(', ');
   const total = store.openBillTotal();
   return {
-    text: L(`बिल: ${lines}। कुल ${money(total)}।`, `Bill: ${lines}. Total ${money(total)}.`),
+    text: added
+      ? L(`बिल में जोड़ा: ${lines}। कुल ${money(total)}। पैसे नकद, UPI या उधार?`, `Added to the bill: ${lines}. Total ${money(total)}. Paid by cash, UPI or credit?`)
+      : L(`बिल: ${lines}। कुल ${money(total)}।`, `Bill: ${lines}. Total ${money(total)}.`),
     buttons: [
       { label: L('नकद', 'Cash'), intent: { type: 'bill.pay', payment: 'cash', customerName: null } },
       { label: 'UPI', intent: { type: 'bill.pay', payment: 'upi', customerName: null } },
