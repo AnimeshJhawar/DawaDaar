@@ -15,7 +15,7 @@ import { addItems, billSummary, meaningAnswer, pay, sendLastBill, setBillFor, wi
 import { stockInFlow, stockout } from './flows/stock';
 import { orderFlow, orderList } from './flows/orders';
 import { brief, salesAnswer, stockAnswer, topAnswer } from './flows/records';
-import { L, cancelButton, example, lang, merge, money, name, prefix, qtyLabel, reply, startOfDay, yesNo } from './say';
+import { L, cancelButton, example, lang, merge, money, name, prefix, qtyLabel, reminderLink, reply, startOfDay, yesNo } from './say';
 import type { Button, Card, Reply } from './say';
 import { bareName, onlyName, PRONOUNS, resolveMedicine, saidInLine, SCREENS, withPronouns } from './understanding';
 
@@ -190,8 +190,7 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   // that medicine and the quantity said, never guessed. A line that names a customer is a bill.
   if (!pending && intent.type === 'bill.add' && intent.items.length >= 1 && !intent.customerName && !intent.unknown?.length) {
     const words = canon(text).split(' ');
-    // A bill already open takes the "add": that question was answered when it was opened.
-    const unsure = words.some((w) => AMBIGUOUS_PLACE.has(w) || (ADD_WORDS.has(w) && !store.getState().openBill.length)) && !words.some((w) => CLEAR_PLACE.has(w));
+    const unsure = words.some((w) => AMBIGUOUS_PLACE.has(w) || ADD_WORDS.has(w)) && !words.some((w) => CLEAR_PLACE.has(w));
     // A medicine's strength ("dolo 650") is not a quantity.
     const strengths = intent.items.flatMap((it) => (it.medicine.name.match(/\d+/g) ?? []).map(Number));
     if (unsure) { turn++; return pickable(placeChoice(intent.items, numbersSaid(text).some((n) => !strengths.includes(n)))); }
@@ -314,6 +313,7 @@ function fromAI(u: Extract<Routed, { kind: 'action' }>, text: string): Reply | n
     const who = typeof d.customer === 'string' ? d.customer : recall().customer;
     if (!who) return reply('किस ग्राहक का? नाम बोलिए।', 'Which customer? Say the name.', { again: true });
     if (a.id === 'ask.udhaar') return route({ type: 'ask.udhaar', customerName: who });
+    if (a.id === 'udhaar.remind') return route({ type: 'udhaar.remind', customerName: who });
     const amount = num('amount');
     if (amount === null) {
       if (a.id === 'udhaar.pay') return reply(`कितने रुपये दिए? जैसे "${who} ने दो सौ दिए"।`, `How much was paid? Like "${who} paid two hundred".`, { again: true });
@@ -603,6 +603,17 @@ function routeOnce(i: Intent): Reply {
       const who = s.customers.find((x) => x.id === c.id)!;
       const due = balance(c.id, s.ledger);
       return reply(`${who.name} का ${money(due)} बाकी है।`, `${who.name} owes ${money(due)}.`, { nav: 'udhaar', card: { kind: 'udhaar', name: who.name, balance: due } });
+    }
+    case 'udhaar.remind': {
+      const s = store.getState();
+      const spoken = i.customerName ?? recall().customer;
+      const c = spoken ? matchName(spoken, s.customers) : null;
+      if (!c) return reply('किसे याद दिलाऊँ? ग्राहक का नाम बोलिए।', 'Remind whom? Say the customer\'s name.', { again: true });
+      const who = s.customers.find((x) => x.id === c.id)!;
+      const due = balance(c.id, s.ledger);
+      if (due <= 0) return reply(`${who.name} का कुछ बाकी नहीं है।`, `${who.name} owes nothing.`, { nav: 'udhaar', spot: { kind: 'customer', id: who.id } });
+      return reply(`${who.name} का ${money(due)} बाकी है। व्हाट्सऐप पर याद दिलाने का संदेश तैयार है, भेज दीजिए।`, `${who.name} owes ${money(due)}. The WhatsApp reminder is ready to send.`,
+        { nav: 'udhaar', spot: { kind: 'customer', id: who.id }, card: { kind: 'udhaar', name: who.name, balance: due }, share: reminderLink(who, due, s.shopName) });
     }
     case 'ask.udhaarAll': {
       // The same total Home shows; the biggest balances first, the list on screen.

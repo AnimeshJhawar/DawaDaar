@@ -225,6 +225,20 @@ describe('talking again from the panel', () => {
     h.session.talk();
     expect(h.log).toContain('stop');
   });
+  it('a tap while listening with nothing said turns the mic off: no "didn\'t hear", no new listen', async () => {
+    const h = harness([]);
+    h.session.open();
+    await settle();
+    const before = h.listens();
+    h.session.talk();
+    await settle();
+    expect(h.session.status()).toBe('done');
+    expect(h.listens()).toBe(before);
+    expect(h.turns.join(' ')).not.toMatch(/सुनाई नहीं दिया/);
+    h.session.talk();
+    await settle();
+    expect(h.session.status()).toBe('listening');
+  });
 });
 
 describe('stop phrases', () => {

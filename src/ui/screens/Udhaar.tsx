@@ -4,6 +4,7 @@ import { balance } from '../../domain/ledger';
 import { t } from '../../i18n/strings';
 import { addCustomer, addLedger, useAppState } from '../../store/store';
 import { money } from '../format';
+import { reminderLink } from '../../voice/say';
 import { inputCls } from '../forms/Field';
 import { PersonIcon, phoneText } from '../Person';
 import { SpotItem } from '../Spot';
@@ -42,7 +43,7 @@ export default function Udhaar() {
           const isOpen = open === c.id;
           const entries = s.ledger.filter((e) => e.customerId === c.id).sort((a, b) => b.at - a.at);
           // With a number, the reminder opens that customer's own WhatsApp chat.
-          const remind = `https://wa.me/${c.phone ? `91${c.phone}` : ''}?text=${encodeURIComponent(`Namaste ${c.name}, ${s.shopName} par aapka ${money(bal)} baaki hai. Dhanyavaad.`)}`;
+          const remind = reminderLink(c, bal, s.shopName);
           return (
             <SpotItem key={c.id} kind="customer" id={c.id} lang={lang} className="rounded-xl border border-line bg-card">
               <button onClick={() => { setOpen(isOpen ? null : c.id); setAmount(''); }} aria-expanded={isOpen} className="flex w-full items-center gap-3 px-3 py-3 text-left">

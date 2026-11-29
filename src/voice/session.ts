@@ -53,6 +53,8 @@ export function createSession(d: SessionDeps) {
   let mic: { stop(): void; cancel?(): void } | null = null;
   let turns = 0;
   let silences = 0;
+  /** Set when the orb is tapped while listening: what was said is used; if nothing was, the mic just goes off. */
+  let tapped = false;
   /** Set when the orb is tapped while DawaDaar is talking: cut the speech short and listen. */
   let listenNext = false;
   /** This turn was a Space hold: saying nothing before letting go just ends it, quietly. */
@@ -108,6 +110,7 @@ export function createSession(d: SessionDeps) {
   async function listenLoop(g: number, open = false): Promise<void> {
     if (!alive(g)) return;
     set('listening');
+    tapped = false;
     const h = d.listen(d.onInterim);
     mic = h;
     const r = await h.done;
@@ -117,6 +120,9 @@ export function createSession(d: SessionDeps) {
     if (r.error === 'network') return toTyping(g, 'noNet');
     if (r.error === 'unsupported' || r.error === 'language-not-supported' || r.error === 'start-failed') return toTyping(g, 'noMic');
     const text = r.text.trim();
+    // The orb tapped with nothing said: the mic goes off and stays off until the next tap (no "didn't hear", no new listen).
+    if (!text && tapped) { tapped = false; held = false; set('done'); return; }
+    tapped = false;
     if (!text) {
       if (open || held) { held = false; return finish(g, { text: '', buttons: [] }); }
       silences++;
@@ -208,7 +214,7 @@ export function createSession(d: SessionDeps) {
   /** The big button inside the panel: stop talking now, skip the reply, or start listening again. */
   function talk() {
     if (status === 'closed') return;
-    if (status === 'listening') { mic?.stop(); return; }
+    if (status === 'listening') { tapped = true; mic?.stop(); return; }
     if (status === 'speaking') { if (mode === 'voice') listenNext = true; d.stopSpeaking(); return; }
     if (!d.canListen()) return;
     gen++;

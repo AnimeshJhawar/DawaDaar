@@ -19,6 +19,9 @@ beforeEach(async () => {
 describe('compactAfter: when the screen answers, the panel shrinks', () => {
   const base = { text: 'यह स्टॉक है।', buttons: [] as never[] };
   it('a reply that opens a screen and asks nothing: compact', () => expect(ui.compactAfter({ ...base, nav: 'stock' }, false)).toBe(true));
+  it('a reply that carries its own chart or table stays open, so there is something to follow while it is spoken', () => {
+    expect(ui.compactAfter({ ...base, nav: 'insights', card: { kind: 'chart', title: 'x', bars: [{ label: 'a', value: 1 }] } }, false)).toBe(false);
+  });
   it('with answer buttons, a share link, a pending question or no screen: full', () => {
     expect(ui.compactAfter({ ...base, nav: 'stock', buttons: [{ label: 'हाँ', intent: { type: 'yes' } }] }, false)).toBe(false);
     expect(ui.compactAfter({ ...base, nav: 'bill', share: 'https://wa.me/?text=x' }, false)).toBe(false);

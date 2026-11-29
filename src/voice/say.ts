@@ -40,6 +40,9 @@ export const L = (hi: string, en: string) => (lang() === 'hi' ? hi : en);
 export const reply = (hi: string, en: string, extra: Partial<Reply> = {}): Reply => ({ text: L(hi, en), buttons: [], ...extra });
 export const name = (m: Medicine) => (lang() === 'hi' ? m.nameHi : m.name);
 export const money = (n: number) => `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(n)}`;
+/** The WhatsApp reminder of what a customer owes: their own chat when the number is known. Used by voice and the Credit screen. */
+export const reminderLink = (c: { name: string; phone?: string | null }, due: number, shopName: string) =>
+  `https://wa.me/${c.phone ? `91${c.phone}` : ''}?text=${encodeURIComponent(`Namaste ${c.name}, ${shopName} par aapka ${money(due)} baaki hai. Dhanyavaad.`)}`;
 export const monthText = (expiry: string) => { const [y, m] = expiry.split('-'); return `${m}/${y}`; };
 
 /** "2 पत्ते", "1 पत्ता 5 गोली", "3 बोतल" in the current language. */

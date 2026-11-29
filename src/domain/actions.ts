@@ -59,6 +59,8 @@ export const ACTIONS: Action[] = [
     examples: ['सबका उधार बताओ', 'total udhaar batao', 'कुल उधार बताओ', 'how much udhaar is due in all'] },
   { id: 'udhaar.give', label: { hi: 'उधार लिखें', en: 'Add credit' }, means: "add an amount to a customer's udhaar", needs: ['customer', 'amount'], optional: [], asks: true, changes: true,
     examples: ['उधार लिख दो', 'खाते में लिख दो', 'add to udhaar'] },
+  { id: 'udhaar.remind', label: { hi: 'याद दिलाएं', en: 'Remind' }, means: "send a customer a WhatsApp reminder of the credit (udhaar) they owe", needs: ['customer'], optional: [], asks: false, changes: false,
+    examples: ['रमेश वर्मा को याद दिलाओ', 'sharma ji ko reminder bhejo', 'remind sunita didi to pay'] },
   { id: 'udhaar.pay', label: { hi: 'जमा लिखें', en: 'Record payment' }, means: 'record money a customer paid back', needs: ['customer', 'amount'], optional: [], asks: true, changes: true,
     examples: ['पैसे जमा कर दो', 'उधार चुका दिया', 'record a payment'] },
   { id: 'brief', label: { hi: 'आज का हिसाब', en: "Today's summary" }, means: "read out today's summary", needs: [], optional: [], asks: false, changes: false,

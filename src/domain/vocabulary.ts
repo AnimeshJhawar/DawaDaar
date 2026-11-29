@@ -43,7 +43,7 @@ export const W = {
   cancel: N(['रद्द', 'radd', 'cancel', 'कैंसल', 'कैंसिल', 'cancil', 'छोड़ो', 'chhodo', 'रहने दो', 'rehne do']),
   send: N(['bhej', 'भेज', 'send']),
   filler: N(['है', 'hai', 'जी', 'ji', 'please', 'भैया', 'bhaiya', 'bhai', 'भाई', 'तो', 'to', 'yaar', 'यार', 'sir', 'madam', 'is', 'it', 'that', 'वाला', 'वाली', 'wala', 'wali']),
-  unitStrip: N(['strip', 'strips', 'पत्ता', 'पत्ते', 'पत्ती', 'patta', 'patte', 'स्ट्रिप', 'स्ट्रिप्स', 'पत्तों']),
+  unitStrip: N(['strip', 'strips', 'पत्ता', 'पत्ते', 'पत्ती', 'patta', 'patte', 'स्ट्रिप', 'स्ट्रिप्स', 'पत्तों', 'परते']),
   unitTablet: N(['गोली', 'गोलियां', 'गोलियाँ', 'goli', 'goliyan', 'tablet', 'tablets', 'tab', 'tabs', 'टेबलेट', 'टैबलेट', 'कैप्सूल', 'capsule', 'capsules', 'kapsul']),
   unitPiece: N(['unit', 'units', 'pcs', 'nos', 'bottle', 'bottles', 'बोतल', 'botal', 'shishi', 'शीशी', 'piece', 'pieces', 'पीस', 'tube', 'tubes', 'ट्यूब', 'डिब्बा', 'dibba', 'box', 'पैकेट', 'packet', 'packets', 'sachet', 'पाउच', 'pouch']),
   numFiller: N(['of', 'का', 'की', 'के', 'wali', 'वाली', 'wala', 'वाला', 'quantity', 'qty', 'क्वांटिटी', 'item', 'items']),
@@ -52,6 +52,7 @@ export const W = {
   oweLater: N(['has to pay', 'have to pay', 'needs to pay', 'need to pay', 'will pay', 'due', 'pending', 'dena hai', 'देना है', 'देने हैं', 'dene hain', 'baaki hai', 'बाकी है', 'baki hai']),
   // A promise to pay later: "has to pay 500" is owed. "paid 300, 200 pending" is still a payment.
   payLater: N(['has to pay', 'have to pay', 'needs to pay', 'need to pay', 'will pay', 'dena hai', 'देना है', 'देने हैं', 'dene hain']),
+  remind: N(['याद दिलाओ', 'याद दिला दो', 'याद दिलाना', 'yaad dilao', 'yaad dila do', 'remind', 'reminder', 'रिमाइंडर', 'तकादा', 'takaza', 'tagada', 'तगादा']),
   both: N(['both', 'दोनों', 'dono', 'donon']),
   // Around a medicine's name in a stock line, never part of it: "Meftal Spas ke 10 patte aaye", "came in".
   stockNoise: N(['ka', 'ki', 'ke', 'in']),
@@ -174,7 +175,7 @@ export const TO_COME = N(['आना बाकी', 'aana baki', 'आना ह�
 export const TOP_W = N(['सबसे ज्यादा', 'सबसे ज़्यादा', 'sabse zyada', 'sabse jyada', 'sabse jada', 'top', 'the most', 'best seller', 'best selling', 'most sold', 'zyada bikne', 'ज्यादा बिकने', 'ज़्यादा बिकने']);
 export const YESTERDAY = N(['कल', 'kal', 'yesterday']);
 export const FUTURE = N(['आना', 'aana', 'आएगा', 'aayega', 'आएगी', 'tomorrow', 'सुबह', 'subah', 'करेंगे', 'karenge', 'मिलेगा', 'milega', 'देना', 'dena']);
-export const WEEK = N(['last 7 days', '7 days', 'seven days', '7 दिन', 'सात दिन', '7 din', 'saat din', 'हफ्ते', 'हफ्ता', 'हफ़्ते', 'hafte', 'hafta', 'week', 'weekly']);
+export const WEEK = N(['last 7 days', '7 days', 'seven days', '7 दिन', 'सात दिन', '7 din', 'saat din', '7 दिनों', 'सात दिनों', '7 dinon', 'saat dinon', 'हफ़्ता', 'हफ़्ते', 'हफ्ते', 'हफ्ता', 'हफ़्ते', 'hafte', 'hafta', 'week', 'weekly']);
 export const MONTH = N(['महीने', 'महीना', 'mahine', 'mahina', 'month', 'monthly', '30 दिन', 'तीस दिन', '30 din']);
 export const ORDERED = N(['मंगवाई', 'मंगवाया', 'मंगवाए', 'मंगाई', 'मंगाया', 'mangwai', 'mangwaya', 'mangwaye', 'mangai', 'mangaya', 'ordered', 'pending order', 'order pending', 'on order']);
 export const CAN_DO = N(['what can you do', 'what all can you do', 'how can you help', 'what do you do', 'क्या क्या कर सकते', 'क्या क्या कर सकती', 'kya kya kar sakte', 'kya kya kar sakti', 'तुम क्या करते', 'आप क्या करते', 'tum kya karte', 'aap kya karte', 'features', 'feature', 'फीचर', 'फीचर्स', 'capabilities', 'kya kya hota', 'क्या क्या होता']);

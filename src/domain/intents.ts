@@ -55,6 +55,8 @@ export type Intent =
   /** The whole shop's udhaar: "कितनी उधारी है". */
   | { type: 'ask.udhaarAll' }
   | { type: 'udhaar.give' | 'udhaar.pay'; customerName: string; amount: number }
+  /** "रमेश वर्मा को याद दिलाओ": a WhatsApp reminder of what they owe (null: the customer just discussed). */
+  | { type: 'udhaar.remind'; customerName: string | null }
   | { type: 'nav'; screen: Screen }
   | { type: 'ambiguous'; candidates: Medicine[]; then: Intent }
   | { type: 'many'; intents: Intent[] }
@@ -358,13 +360,16 @@ function ordinal(line: Line, n: number): number | null {
 }
 
 /** The option whose own words were said ("Meftal TX वाला"), when exactly one fits best. */
+/** Small words that say nothing about which option: "में" in "उधार में" must not pick it for "धंधा कैसा हुआ … में". */
+const LABEL_FILLER = new Set(N(['में', 'mein', 'me', 'का', 'की', 'के', 'ka', 'ki', 'ke', 'से', 'se', 'को', 'ko', 'है', 'hai', 'पर', 'par', 'and', 'the', 'to', 'in', 'of', 'by']));
+
 function byLabel(line: Line, labels: string[]): number | null {
   // "दोनों", "both to the order book and the bill": the Both option, though the line also names each.
   const both = labels.findIndex((l) => W.both.includes(normalize(l).split(' ')[0]));
   // "not both, just the bill": the Both option is out, the rest decides.
   const notBoth = both >= 0 && line.has(W.both) && line.has(W.no);
   if (both >= 0 && line.has(W.both) && !notBoth) return both;
-  const said = line.tokens.filter((t) => !OPTION_WORDS.includes(t));
+  const said = line.tokens.filter((t) => !OPTION_WORDS.includes(t) && !LABEL_FILLER.has(t));
   if (!said.length) return null;
   const scores = labels.map((l) => {
     const words = normalize(l).split(' ');
@@ -475,6 +480,7 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
   if (line.has(N(['मत', 'mat', "don't", 'dont'])) && (line.has(UDHAAR) || line.has(W.account))) return { type: 'unclear', guesses: [] };
   if (line.has(N(['नहीं चाहिए', 'नही चाहिए', 'nahi chahiye', 'nahin chahiye', 'nai chahiye', "don't want", 'not needed', 'no need']))) return { type: 'unclear', guesses: [] };
   // Credit asked about, in any of the ways people ask: one customer's, or the whole shop's.
+  if (line.has(W.remind)) return { type: 'udhaar.remind', customerName: customerIn(line, ctx.customers) ?? customerName(line) };
   const credit = creditQuestion(line, ctx);
   if (credit) return credit;
   const records = recordsQuestion(line, ctx);

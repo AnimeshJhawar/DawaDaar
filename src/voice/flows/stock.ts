@@ -26,8 +26,8 @@ type StockInDraft = { medicine: Medicine; qtyBase: number | null; supplierId: st
 
 export function stockInFlow(i: Extract<Intent, { type: 'stockin' }>): Reply {
   if (!i.medicine) {
-    return reply(`${i.spokenName ?? 'यह दवा'} लिस्ट में नहीं है। फॉर्म में जोड़िए।`, `${i.spokenName ?? 'This medicine'} is not in the list. Please add it with the form.`,
-      { nav: 'stock', openForm: { kind: 'medicine', prefill: { name: i.spokenName ?? '' } } });
+    // Speech often mishears a new name: ask for it again instead of jumping to a form mid-conversation.
+    return reply(`"${i.spokenName ?? 'यह दवा'}" दवाओं की लिस्ट में नहीं मिली। नाम फिर से बोलिए, या स्टॉक में "नई दवा" से जोड़िए।`, `"${i.spokenName ?? 'This medicine'}" was not found in the medicine list. Say the name again, or add it under Stock, New medicine.`, { again: true });
   }
   const m = i.medicine;
   const draft: StockInDraft = { medicine: m, qtyBase: i.qty === null ? null : toBase(m, i.qty, i.unit ?? (m.unit === 'strip' ? 'strip' : 'piece')), supplierId: null, supplierName: null, batchNo: i.batchNo, expiry: i.expiry, mrp: i.mrp ?? m.mrp };

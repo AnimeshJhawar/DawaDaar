@@ -84,7 +84,8 @@ export const addTurn = (turn: Turn) => {
 
 /** A reply that opened a screen and asks nothing: the screen answers, so the panel shrinks to a slim bar. */
 export function compactAfter(r: Reply, pending: boolean): boolean {
-  return !!r.nav && !r.buttons.length && !r.share && !pending;
+  // A reply with its own chart or table stays open: it is what the person follows while the answer is spoken.
+  return !!r.nav && !r.buttons.length && !r.share && !r.card && !pending;
 }
 
 /** Shows a reply on screen (navigation, forms, the tap list) without speaking it. */

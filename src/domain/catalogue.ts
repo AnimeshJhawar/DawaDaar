@@ -118,7 +118,7 @@ export function findInCatalogue(tokens: string[], get: Get, makers: string[] = [
     // Two spoken words can be one brand ("meftal spas" is Meftal-Spas); the longer match wins a tie.
     const next = tokens[i + 1];
     // A real two-word brand is more specific than its first word ("मेफ्टाल स्पास" is Meftal-Spas, not Meftal).
-    if (next && !/^\d+$/.test(next) && !isKnownWord(next) && !isNeverMedicine(next) && !isPerson(next)) consider(t + next, [i, i + 1], 0.2);
+    if (next && !/^\d+$/.test(next) && !isKnownWord(next) && !isNeverMedicine(next) && !isPerson(next)) consider(asLatin(t) + asLatin(next), [i, i + 1], 0.2);
   });
   if (!hit) return null;
   const { brand, at } = hit as { brand: string; score: number; at: number[] };
@@ -149,7 +149,8 @@ const EVERYDAY = new Set(['profile', 'delivery', 'settings', 'setting', 'menu', 
  */
 function plausible(tokens: string[], brand: string, at: number[], named: boolean, get: Get): boolean {
   const said = at.map((i) => tokens[i]);
-  const spoken = asLatin(said.join(''));
+  // Each word in Latin before joining: speech mixes scripts inside one name ("मेफ्टल spas").
+  const spoken = said.map((w) => asLatin(w)).join('');
   // The first sound, not the first letter: Hindi spelling writes Augmentin as "ogamentin" and Crocin as "krosin".
   const vowel = (w: string) => /^[aeiou]/.test(w);
   const sameStart = vowel(spoken) === vowel(brand) && skeleton(spoken)[0] === skeleton(brand)[0];

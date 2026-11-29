@@ -70,7 +70,8 @@ export function recordsQuestion(line: Line, ctx: ParseCtx): Intent | null {
   const period: Period | null = line.has(MONTH) ? 'month' : line.has(WEEK) ? 'week' : line.has(YESTERDAY) && !line.has(FUTURE) ? 'yesterday' : null;
   if (!noMedicine()) return null;
   if (period) return { type: 'ask.sales', period };
-  if (line.has(W.howMuch) || line.has(N(['आज', 'aaj', 'today', 'आज की', 'aaj ki', 'आज का', 'aaj ka']))) return { type: 'ask.sales', period: 'today' };
+  // "धंधा कैसा रहा", "how was business": asked how it went, not how much.
+  if (line.has(W.howMuch) || line.has(N(['कैसा', 'कैसी', 'kaisa', 'kaisi', 'how was', 'how is'])) || line.has(N(['आज', 'aaj', 'today', 'आज की', 'aaj ki', 'आज का', 'aaj ka']))) return { type: 'ask.sales', period: 'today' };
   return null;
 }
 

@@ -22,7 +22,8 @@ export default function Assistant() {
   const open = ui.status !== 'closed';
   const wasOpen = useRef<Element | null>(null);
 
-  useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight }); }, [ui.turns, ui.interim]);
+  // Newest at the bottom, also when the slim bar is expanded back into the full chat.
+  useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight }); }, [ui.turns, ui.interim, ui.compact]);
   useEffect(() => { if (ui.status === 'typing') setShowType(true); if (ui.status === 'closed') setShowType(false); }, [ui.status]);
   // Keyboard and screen-reader users: focus moves into the panel and goes back where it was when it closes.
   useEffect(() => {

@@ -161,20 +161,27 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     const blob = new Blob([raw], { type });
     const file = /mp4|m4a|aac/.test(type) ? 'audio.mp4' : /wav/.test(type) ? 'audio.wav' : /ogg/.test(type) ? 'audio.ogg' : 'audio.webm';
     if (sarvamKey) {
-      const t0 = now();
-      try {
+      // A Hindi shop is heard as Hindi (codemix still keeps English words): left to guess, Saaras sometimes wrote Urdu
+      // script ("نقد" for नकद). An English shop keeps auto-detect, so Hindi said there is still heard.
+      const hindi = new URLSearchParams(query || '').get('lang') === 'hi';
+      const sarvam = async (language) => {
+        const t0 = now();
         const form = new FormData();
         form.append('file', blob, file);
         form.append('model', 'saaras:v4');
         form.append('mode', 'codemix');
-        form.append('language_code', 'unknown');
+        form.append('language_code', language);
         if (terms.length) form.append('keyterms', JSON.stringify(terms));
         const res = await fetchImpl(`${SARVAM}/speech-to-text`, { method: 'POST', headers: { 'api-subscription-key': sarvamKey }, body: form, signal: timeout(Math.min(SARVAM_STT_MS, deadline - now())) });
         log(`stt sarvam ${res.status} ${now() - t0}ms`);
-        if (res.ok) {
-          const d = await res.json();
-          if (typeof d?.transcript === 'string') return json(200, { text: d.transcript.trim(), engine: 'sarvam' });
-        }
+        if (!res.ok) return null;
+        const d = await res.json();
+        return typeof d?.transcript === 'string' ? d.transcript.trim() : null;
+      };
+      try {
+        let text = await sarvam(hindi ? 'hi-IN' : 'unknown');
+        if (text && ARABIC_SCRIPT.test(text) && deadline - now() > 1500) text = await sarvam('hi-IN');
+        if (text !== null) return json(200, { text, engine: 'sarvam' });
       } catch (e) { log(`stt sarvam error ${e?.name ?? 'unknown'}`); }
     }
     if (key && deadline - now() > 500) {
