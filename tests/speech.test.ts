@@ -34,8 +34,8 @@ describe('speakAsync when the browser never says it finished', () => {
     vi.useFakeTimers();
     const spoken: unknown[] = [];
     const g = globalThis as Record<string, unknown>;
-    g.window = { speechSynthesis: { getVoices: () => [{ lang: 'hi-IN' }], cancel: () => {}, speak: (u: unknown) => spoken.push(u) } };
-    g.SpeechSynthesisUtterance = class { constructor(public text: string) {} };
+    g.window = { speechSynthesis: { getVoices: () => [{ lang: 'hi-IN' }], cancel: () => {}, speak: (u: { onstart?: () => void }) => { spoken.push(u); u.onstart?.(); } } };
+    g.SpeechSynthesisUtterance = class { onstart: (() => void) | null = null; constructor(public text: string) {} };
     vi.resetModules();
     const { speakAsync } = await import('../src/voice/speech');
     let done = false;
@@ -53,7 +53,7 @@ describe('speakAsync when the browser never says it finished', () => {
 describe('speakAsync waits for long speech past its estimate', () => {
   it('keeps waiting while the browser is still speaking, then resolves', async () => {
     vi.useFakeTimers();
-    const synth = { speaking: true, pending: false, getVoices: () => [{ lang: 'hi-IN' }], cancel: () => {}, speak: () => {} };
+    const synth = { speaking: true, pending: false, getVoices: () => [{ lang: 'hi-IN' }], cancel: () => {}, speak: (u: { onstart?: () => void }) => u.onstart?.() };
     const g = globalThis as Record<string, unknown>;
     g.window = { speechSynthesis: synth };
     g.SpeechSynthesisUtterance = class { constructor(public text: string) {} };
@@ -76,8 +76,8 @@ describe('speakAsync when a new reply interrupts the last one', () => {
     vi.useFakeTimers();
     const spoken: { onend: (() => void) | null; onerror: (() => void) | null }[] = [];
     const g = globalThis as Record<string, unknown>;
-    g.window = { speechSynthesis: { speaking: false, pending: false, getVoices: () => [{ lang: 'hi-IN' }], cancel: () => {}, speak: (u: never) => spoken.push(u) } };
-    g.SpeechSynthesisUtterance = class { onend = null; onerror = null; constructor(public text: string) {} };
+    g.window = { speechSynthesis: { speaking: false, pending: false, getVoices: () => [{ lang: 'hi-IN' }], cancel: () => {}, speak: (u: never) => { spoken.push(u); (u as { onstart?: () => void }).onstart?.(); } } };
+    g.SpeechSynthesisUtterance = class { onstart = null; onend = null; onerror = null; constructor(public text: string) {} };
     vi.resetModules();
     const { speakAsync } = await import('../src/voice/speech');
     let second = false;
@@ -86,10 +86,79 @@ describe('speakAsync when a new reply interrupts the last one', () => {
     // Chrome reports the cancelled first line a moment later, after the second has started.
     spoken[0].onerror?.();
     await vi.advanceTimersByTimeAsync(10);
+    // The new reply is two sentences; each must still finish on its own end.
     spoken[1].onend?.();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(spoken).toHaveLength(3);
+    spoken[2].onend?.();
     await vi.advanceTimersByTimeAsync(10);
     expect(second).toBe(true);
     delete g.window; delete g.SpeechSynthesisUtterance;
     vi.useRealTimers();
+  });
+});
+
+type Utt = { text: string; onstart: (() => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
+function fakeSynth(starts: boolean) {
+  const spoken: Utt[] = [];
+  const synth = { speaking: false, pending: false, cancelled: 0, getVoices: () => [{ lang: 'hi-IN' }], cancel() { synth.cancelled++; }, speak(u: Utt) { spoken.push(u); synth.speaking = true; if (starts) u.onstart?.(); } };
+  const g = globalThis as Record<string, unknown>;
+  g.window = { speechSynthesis: synth };
+  g.SpeechSynthesisUtterance = class { onstart = null; onend = null; onerror = null; constructor(public text: string) {} };
+  return { synth, spoken, cleanup: () => { delete g.window; delete g.SpeechSynthesisUtterance; } };
+}
+
+describe('a long reply is spoken sentence by sentence', () => {
+  it('speaks each sentence after the last one ends, and resolves after the last', async () => {
+    vi.useFakeTimers();
+    const { spoken, cleanup } = fakeSynth(true);
+    vi.resetModules();
+    const { speakAsync } = await import('../src/voice/speech');
+    let done = false;
+    void speakAsync('आज ₹3,184 की सेल, 11 बिल। जल्दी एक्सपायर: 5 बैच। ऑर्डर लिस्ट भेज दूँ?', 'hi').then(() => { done = true; });
+    await vi.advanceTimersByTimeAsync(50);
+    expect(spoken.map((u) => u.text)).toEqual(['आज रुपये 3,184 की सेल, 11 बिल।']);
+    spoken[0].onend?.();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(spoken).toHaveLength(2);
+    spoken[1].onend?.();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(spoken[2].text).toBe('ऑर्डर लिस्ट भेज दूँ?');
+    expect(done).toBe(false);
+    spoken[2].onend?.();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(done).toBe(true);
+    cleanup(); vi.useRealTimers();
+  });
+});
+
+describe('when the browser voice never starts (Chrome stuck)', () => {
+  it('gives up within 3 seconds, stops the stuck queue and reports it once', async () => {
+    vi.useFakeTimers();
+    const { synth, cleanup } = fakeSynth(false);
+    vi.resetModules();
+    const { speakAsync, onVoiceStuck } = await import('../src/voice/speech');
+    const stuck = vi.fn();
+    onVoiceStuck(stuck);
+    let done = false;
+    void speakAsync('जी, बोलिए।', 'hi').then(() => { done = true; });
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(done).toBe(true);
+    expect(stuck).toHaveBeenCalledTimes(1);
+    expect(synth.cancelled).toBeGreaterThan(0);
+    cleanup(); vi.useRealTimers();
+  });
+  it('a voice that starts is not reported', async () => {
+    vi.useFakeTimers();
+    const { spoken, cleanup } = fakeSynth(true);
+    vi.resetModules();
+    const { speakAsync, onVoiceStuck } = await import('../src/voice/speech');
+    const stuck = vi.fn();
+    onVoiceStuck(stuck);
+    void speakAsync('जी, बोलिए।', 'hi');
+    await vi.advanceTimersByTimeAsync(5000);
+    spoken[0].onend?.();
+    expect(stuck).not.toHaveBeenCalled();
+    cleanup(); vi.useRealTimers();
   });
 });

@@ -4,7 +4,7 @@ import type { Reply } from './conversation';
 import type { ListenResult } from './speech';
 
 export type SessionStatus = 'closed' | 'speaking' | 'listening' | 'thinking' | 'typing' | 'done';
-export type SessionNotice = 'micDenied' | 'noNet' | 'noMic' | null;
+export type SessionNotice = 'micDenied' | 'noNet' | 'noMic' | 'noVoice' | null;
 
 export type SessionDeps = {
   speak(text: string): Promise<void>;

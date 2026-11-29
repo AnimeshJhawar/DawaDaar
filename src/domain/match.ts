@@ -74,7 +74,8 @@ export function wordScore(token: string, baseWord: string): number {
 }
 
 export type MedMatch =
-  | { status: 'none'; guesses: Medicine[] }
+  /** other: a stocked brand said with a strength or suffix the shop does not have ("पैंटोसिड 50" with Pantocid 40). */
+  | { status: 'none'; guesses: Medicine[]; other?: { medicine: Medicine; said: string } }
   | { status: 'one'; medicine: Medicine; score: number; at: number[]; used: Set<number> }
   | { status: 'ambiguous'; candidates: Medicine[]; at: number[]; used: Set<number> }
   /** choices[i] lists look-alikes when group i matched more than one medicine and no variant word told them apart. */
@@ -122,6 +123,9 @@ function otherStrength(m: Medicine, tokens: string[], at: number[]): boolean {
   return !UNIT_WORDS.has(tokens[k + 1] ?? '');
 }
 
+/** "डालो" opening a line is Dolo misheard: Hindi puts the verb "put" at the end ("खाते में डालो"), not first. */
+const START_OK = new Set(['डालो', 'dalo', 'daalo'].map((w) => normalize(w)));
+
 /** Finds which medicine (or medicines) a line of speech names, matching only against the shop's list. */
 export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
   const scored = meds.map((m) => {
@@ -132,7 +136,7 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
         if (i + span > tokens.length) continue;
         const joined = tokens.slice(i, i + span).join('');
         if (/^\d+$/.test(joined)) continue;
-        if (tokens.slice(i, i + span).some((t) => SKIP.has(t))) continue;
+        if (tokens.slice(i, i + span).some((t, j) => SKIP.has(t) && !(i + j === 0 && START_OK.has(t)))) continue;
         if (latin(joined).length <= 2 && !m.base.some((b) => normalize(b) === joined)) continue;
         for (const b of m.base) {
           const nb = latin(normalize(b).replace(/ /g, ''));
@@ -142,8 +146,9 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
         }
       }
     }
-    if (otherStrength(m, tokens, at)) best = 0;
-    return { m, score: best, at };
+    let other: string | null = null;
+    if (otherStrength(m, tokens, at)) { if (best >= ACCEPT) other = tokens.slice(Math.min(...at), Math.max(...at) + 2).join(' '); best = 0; }
+    return { m, score: best, at, other };
   });
   // "ग्लाइकोमेट जीपी 2" when GP 2 is not stocked: the जीपी belongs to a sibling, so plain Glycomet 500 is not it either.
   for (const x of scored) {
@@ -156,7 +161,11 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
   scored.sort((a, b) => b.score - a.score);
   const guesses = scored.filter((s) => s.score >= 0.5).slice(0, 3).map((s) => s.m);
   const top = scored[0];
-  if (!top || top.score < ACCEPT) return { status: 'none', guesses };
+  if (!top || top.score < ACCEPT) {
+    const near = scored.find((s) => s.other);
+    if (near?.other) return { status: 'none', guesses: [near.m, ...guesses.filter((g) => g.id !== near.m.id)].slice(0, 3), other: { medicine: near.m, said: near.other } };
+    return { status: 'none', guesses };
+  }
 
   // The variant (650, LC, Advance) counts only right after the medicine's own name, so the "650" of
   // "डोलो 650" does not pick Crocin 650 later in the same line.

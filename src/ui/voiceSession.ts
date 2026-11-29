@@ -3,7 +3,7 @@ import { getState } from '../store/store';
 import { cancelPending, getPending, handleAsync } from '../voice/conversation';
 import { understand } from '../voice/brain';
 import { createSession } from '../voice/session';
-import { beep, canListen, listenOnce, speakAsync, stopSpeaking } from '../voice/speech';
+import { beep, canListen, listenOnce, onVoiceStuck, speakAsync, stopSpeaking } from '../voice/speech';
 import { addTurn, connectAssistant, resetTurns, say, setInterim, setNotice, setStatus, showReply } from './ui';
 
 let greeted = false;
@@ -39,6 +39,9 @@ export const assistant = createSession({
   cancel: cancelPending,
   wait: (ms) => new Promise((r) => setTimeout(r, ms)),
 });
+
+// Chrome's speech can get stuck until the browser restarts: say so instead of sitting on "speaking".
+onVoiceStuck(() => setNotice('noVoice'));
 
 connectAssistant({ isOpen: () => assistant.status() !== 'closed', input: (run) => { void assistant.input(run); } });
 

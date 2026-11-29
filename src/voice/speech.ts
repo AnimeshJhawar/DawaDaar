@@ -94,39 +94,77 @@ export function speak(text: string, lang: Lang) {
   window.speechSynthesis.speak(u);
 }
 export function stopSpeaking() {
+  line++;
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 
 /** Held so Chrome cannot garbage-collect the utterance mid-sentence (it then never fires onend). */
 let current: SpeechSynthesisUtterance | null = null;
+/** Bumped by every new reply and by stopSpeaking, so the rest of an older reply's sentences are dropped. */
+let line = 0;
+let stuckListener: (() => void) | null = null;
+/** Called when the browser accepts speech but never starts it (Chrome's speech engine can get stuck until it restarts). */
+export function onVoiceStuck(cb: () => void) { stuckListener = cb; }
+
+/** How long a sentence may wait to start before the voice counts as stuck. */
+const START_MS = 3000;
+
+/** Sentence by sentence, so no single utterance runs long (Chrome's online voices cut off after about 15 s). */
+export const sentences = (text: string) => text.split(/(?<=[।?!.])\s+/).map((x) => x.trim()).filter(Boolean);
 
 /**
- * Speaks and resolves when done. Resolves at once with no voice. If onend never fires, it waits past an
- * estimate while the browser still reports speaking (numbers are spoken much longer than they are written),
- * up to a hard ceiling, so the mic never opens over its own voice.
+ * Speaks one sentence and resolves when done. If onend never fires, it waits past an estimate while the browser
+ * still reports speaking (numbers are spoken much longer than they are written), up to a hard ceiling, so the mic
+ * never opens over its own voice. If it never even starts, it resolves 'stuck'.
  */
-export function speakAsync(text: string, lang: Lang): Promise<void> {
-  const voice = voiceFor(lang);
-  if (!voice || !text.trim()) return Promise.resolve();
+function speakOne(text: string, voice: SpeechSynthesisVoice): Promise<'done' | 'stuck'> {
+  const synth = window.speechSynthesis;
   return new Promise((resolve) => {
     let settled = false;
+    let started = false;
     let poll: ReturnType<typeof setInterval> | null = null;
-    let u: SpeechSynthesisUtterance | null = null;
+    const u = new SpeechSynthesisUtterance(text);
     // Clears only this line's own handler: an interrupted line that reports its end late must not unhook the next one.
-    const finish = () => { if (!settled) { settled = true; clearTimeout(timer); clearTimeout(ceiling); if (poll) clearInterval(poll); if (u) u.onend = null; if (current === u) current = null; resolve(); } };
-    const busy = () => window.speechSynthesis.speaking || window.speechSynthesis.pending;
-    const timer = setTimeout(() => { if (!busy()) return finish(); poll = setInterval(() => { if (!busy()) finish(); }, 250); }, Math.min(15000, 2000 + 90 * text.length));
-    const ceiling = setTimeout(finish, 60000);
-    window.speechSynthesis.cancel();
-    u = new SpeechSynthesisUtterance(text.replace(/₹/g, lang === 'hi' ? 'रुपये ' : 'rupees '));
+    const finish = (r: 'done' | 'stuck') => {
+      if (settled) return;
+      settled = true; clearTimeout(timer); clearTimeout(ceiling); clearTimeout(startWatch); if (poll) clearInterval(poll);
+      u.onend = null; u.onstart = null; if (current === u) current = null; resolve(r);
+    };
+    const busy = () => synth.speaking || synth.pending;
+    const startWatch = setTimeout(() => { if (!started) finish('stuck'); }, START_MS);
+    const timer = setTimeout(() => { if (!busy()) return finish('done'); poll = setInterval(() => { if (!busy()) finish('done'); }, 250); }, Math.min(15000, 2000 + 90 * text.length));
+    const ceiling = setTimeout(() => finish('done'), 60000);
     current = u;
     u.voice = voice;
     u.lang = voice.lang;
     u.rate = 0.95;
-    u.onend = finish;
-    u.onerror = finish;
-    window.speechSynthesis.speak(u);
+    u.onstart = () => { started = true; };
+    u.onend = () => finish('done');
+    u.onerror = () => finish('done');
+    synth.speak(u);
   });
+}
+
+/** Speaks a reply and resolves when done. Resolves at once with no voice, and within 3 s if the voice is stuck. */
+export async function speakAsync(text: string, lang: Lang): Promise<void> {
+  const voice = voiceFor(lang);
+  if (!voice || !text.trim()) return;
+  const mine = ++line;
+  const synth = window.speechSynthesis;
+  if (synth.speaking || synth.pending) {
+    synth.cancel();
+    // Speaking straight after cancel can leave Chrome's queue stuck; a short pause avoids it.
+    await new Promise((r) => setTimeout(r, 60));
+    if (line !== mine) return;
+  }
+  for (const part of sentences(text.replace(/₹/g, lang === 'hi' ? 'रुपये ' : 'rupees '))) {
+    if (line !== mine) return;
+    if ((await speakOne(part, voice)) === 'stuck') {
+      synth.cancel();
+      stuckListener?.();
+      return;
+    }
+  }
 }
 
 let audio: AudioContext | null = null;

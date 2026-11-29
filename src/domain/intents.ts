@@ -50,7 +50,7 @@ export type Intent =
   | { type: 'name'; name: string }
   | { type: 'chat'; kind: 'greet' | 'thanks' | 'who' }
   | { type: 'brief' }
-  | { type: 'unclear'; guesses: Medicine[] };
+  | { type: 'unclear'; guesses: Medicine[]; notStocked?: { medicine: Medicine; said: string } };
 
 const N = (list: string[]) => list.map(normalize);
 // Everyday verbs and fillers that must never fuzzy-match a medicine ("डाल" is not डोलो).
@@ -123,11 +123,14 @@ const MONTHS: Record<string, number> = {};
   ['जुलाई', 'jul', 'july'], ['अगस्त', 'aug', 'august'], ['सितंबर', 'सितम्बर', 'sep', 'sept', 'september'], ['अक्टूबर', 'अक्तूबर', 'oct', 'october'],
   ['नवंबर', 'नवम्बर', 'nov', 'november'], ['दिसंबर', 'दिसम्बर', 'dec', 'december']].forEach((names, i) => names.forEach((n) => { MONTHS[normalize(n)] = i + 1; }));
 
+const ENGLISH_I = new Set([normalize('आई')]);
 class Line {
   readonly tokens: string[];
   private readonly text: string;
   constructor(raw: string) {
     this.tokens = normalize(raw).split(' ').filter(Boolean);
+    // A line that opens with "आई" is English "I" ("आई एम ..."); Hindi says "आई" (arrived) after the thing.
+    if (this.tokens.length > 1 && ENGLISH_I.has(this.tokens[0])) this.tokens.shift();
     this.text = ` ${this.tokens.join(' ')} `;
   }
   has(list: string[]) { return list.some((w) => this.text.includes(` ${w} `)); }
@@ -511,6 +514,7 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
     if (line.has(W.who)) return { type: 'chat', kind: 'who' };
     if (line.has(W.thanks)) return { type: 'chat', kind: 'thanks' };
     if (line.has(W.greet)) return { type: 'chat', kind: 'greet' };
+    if (match.other) return { type: 'unclear', guesses: match.guesses, notStocked: match.other };
     return { type: 'unclear', guesses: match.guesses };
   }
   if ((line.has(W.arrived) && !line.has(W.notArrived)) || line.has(W.batch) || (line.has(W.expiry) && firstNumber(line, match.used))) return stockIn(line, ctx.meds);

@@ -145,7 +145,7 @@ export function handle(text: string): Reply {
 export async function handleAsync(text: string, ask?: (r: UnderstandReq) => Promise<Understood>): Promise<Reply> {
   const s = store.getState();
   const intent = interpret(text, { pending: pending?.parse ?? null, meds: s.meds, customers: s.customers, suppliers: s.suppliers });
-  if (intent.type !== 'unclear' || pending || !ask || !s.meds.length) return press(intent);
+  if (intent.type !== 'unclear' || intent.notStocked || pending || !ask || !s.meds.length) return press(intent);
   const mine = ++turn;
   // Closest guesses first, then the rest, at most 300 names: the relay keeps the request small.
   const guessed = new Set(intent.guesses.map((m) => m.id));
@@ -266,6 +266,18 @@ function route(i: Intent): Reply {
       if (!store.getState().meds.length) {
         return reply('दुकान में अभी कोई दवा नहीं जोड़ी गई है। पहले दवा जोड़िए, फिर बोलकर बिल बनाइए।', 'No medicines have been added to the shop yet. Add a medicine first, then bill by voice.',
           { nav: 'stock', openForm: { kind: 'medicine', prefill: {} } });
+      }
+      // "पैंटोसिड 50" when the shop has Pantocid 40: the brand was heard, so say what the shop has instead of "didn't understand".
+      if (i.notStocked) {
+        const have = i.notStocked.medicine;
+        const said = i.notStocked.said;
+        const strip = have.unit === 'strip';
+        const give: Intent = { type: 'bill.add', items: [{ medicine: have, qty: 1, unit: strip ? 'strip' : 'piece', sure: true }] };
+        return confirm(
+          () => L(`"${said}" दुकान की लिस्ट में नहीं है। ${name(have)} है, ${strip ? 'एक पत्ता' : 'एक'} दे दूँ?`, `"${said}" is not on the shop's list. We have ${name(have)}. Give ${strip ? 'one strip' : 'one'}?`),
+          () => route(give),
+          () => reply('ठीक है। दूसरी दवा बोलिए।', 'OK. Say another medicine.', { again: true }),
+        );
       }
       fails++;
       if (fails >= 2) {

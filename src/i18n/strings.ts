@@ -12,6 +12,7 @@ const S = {
   hintFirst: ['बोलिए, जैसे "दो पत्ते डोलो, एक क्रोसिन"', 'Say something like "two strips dolo and one crocin"'],
   typeCommand: ['लिखकर बोलें', 'Type a command'], send: ['भेजें', 'Send'],
   noMic: ['इस ब्राउज़र में आवाज़ नहीं चलती। Chrome में खोलें, या टैप से चलाइए।', 'Voice is not available in this browser. Open in Chrome, or use taps.'],
+  noVoice: ['आवाज़ नहीं चल रही। Chrome पूरा बंद करके दोबारा खोलिए। तब तक जवाब यहाँ लिखे दिखेंगे।', "The voice isn't playing. Quit Chrome fully and reopen it. Replies show here meanwhile."],
   micDenied: ['माइक की इजाज़त नहीं मिली। ब्राउज़र में माइक चालू करें।', 'Microphone permission was denied. Allow the mic in your browser.'],
   noNet: ['इंटरनेट नहीं है, आवाज़ पहचान बंद है। टैप से चलाइए।', 'No internet, so voice recognition is off. Use taps.'],
   notSaved: ['यह ब्राउज़र डेटा सेव नहीं कर रहा, बंद करने पर डेटा चला जाएगा।', 'This browser cannot save data; it will be lost when closed.'],
