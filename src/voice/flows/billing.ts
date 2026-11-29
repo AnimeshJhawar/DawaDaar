@@ -188,7 +188,7 @@ function confirmSave(payment: Payment, customerId: string | null, who: string | 
       if (!bill) return reply('बिल सेव नहीं हो सका, स्टॉक देखिए।', 'The bill could not be saved. Please check the stock.', { nav: 'bill' });
       const meds = store.getState().meds;
       const rows = bill.lines.map((l) => { const m = meds.find((x) => x.id === l.medicineId)!; return { name: name(m), qty: qtyLabel(m, l.qty), amount: l.amount }; });
-      return reply(`बिल सेव हुआ, ${money(bill.total)}।`, `Bill saved, ${money(bill.total)}.`, { share: billLink(bill), nav: 'bill', card: billCard(rows, bill.total, payment) });
+      return reply(`बिल सेव हुआ, ${money(bill.total)}।`, `Bill saved, ${money(bill.total)}.`, { share: billLink(bill), listen: true, nav: 'bill', card: billCard(rows, bill.total, payment) });
     },
     () => reply('ठीक है, बिल अभी खुला है।', 'OK, the bill is still open.'),
     () => billCard(priceRows(), total, payment),

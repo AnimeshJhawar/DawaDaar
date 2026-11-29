@@ -89,7 +89,7 @@ export function createSession(d: SessionDeps) {
     if (mode === 'typing') { set('typing'); return; }
     const more = d.expectsMore(r);
     // A WhatsApp link means the person is about to leave for WhatsApp: wait for their tap, do not listen to silence.
-    if (r.share && !listenNext) { set('done'); return; }
+    if (r.share && !r.listen && !listenNext) { set('done'); return; }
     // Never leave a half-asked question behind: at the cap, close (which drops it) instead of finishing.
     if (more && turns >= MAX_TURNS) return close();
     // The next listen runs on its own; the caller (a tap, a typed line) is done once its reply is spoken.

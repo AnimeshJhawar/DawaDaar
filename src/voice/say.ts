@@ -20,6 +20,8 @@ export type Reply = {
   openForm?: { kind: 'medicine' | 'stockin'; prefill: Record<string, string | number> };
   /** A link the UI opens (WhatsApp share). */
   share?: string;
+  /** Keep listening although a share link is offered (a saved bill: the next customer comes next). */
+  listen?: boolean;
   /** Ask the UI to open the tap list of medicines. */
   tapList?: boolean;
   /** The person should simply say it again (the voice session keeps listening). */

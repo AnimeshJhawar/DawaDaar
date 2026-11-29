@@ -171,6 +171,12 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   medicineNameNext = false;
   const intent = parseLine(text);
   if (intent.type === 'medicine.add' && intent.spokenName) return addMedicineByVoice(intent.spokenName, find);
+  // "रमेश वर्मा" alone while a bill with no name is open: the bill is in that customer's name.
+  if (!pending && intent.type === 'unclear' && s.openBill.length && !s.billFor) {
+    const c = matchName(text, s.customers);
+    const who = c && s.customers.find((x) => x.id === c.id)!.name;
+    if (who) { setBillFor(who); return reply(`ठीक है, बिल ${who} के नाम पर।`, `OK, the bill is in ${who}'s name.`); }
+  }
   // The answer to "किस दवा को ऑर्डर बुक में डालूँ?": a medicine named now fills the action that was asked about.
   if (wanted) {
     const id = wanted;

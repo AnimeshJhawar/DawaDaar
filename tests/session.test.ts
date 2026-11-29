@@ -75,15 +75,16 @@ describe('turn-taking voice session', () => {
     expect(h.log).not.toContain('LISTEN WHILE SPEAKING');
   });
 
-  it('bills by voice across turns and stops listening once the bill is saved', async () => {
+  it('bills by voice across turns and keeps listening once the bill is saved', async () => {
     const h = harness([heard('दो पत्ते डोलो'), heard('नकद'), heard('हाँ')]);
     h.session.open();
     await settle();
     expect(store.getState().bills).toHaveLength(1);
-    expect(h.listens()).toBe(3);
     expect(h.log).not.toContain('LISTEN WHILE SPEAKING');
-    // The saved bill offers a WhatsApp link, so the panel waits in "done" for that tap.
-    expect(h.session.status()).toBe('done');
+    // The WhatsApp button is offered, but the next customer comes next: it listens again.
+    expect(h.turns.some((t) => t.includes('बिल सेव हुआ'))).toBe(true);
+    expect(h.session.status()).toBe('listening');
+    expect(h.listens()).toBe(4);
     h.session.close();
     expect(h.session.status()).toBe('closed');
   });
@@ -208,15 +209,17 @@ describe('replies that carry a WhatsApp link', () => {
 });
 
 describe('talking again from the panel', () => {
-  it('talk() after a finished turn listens again', async () => {
+  it('talk() after a turn that waits for a tap listens again', async () => {
     const h = harness([heard('दो पत्ते डोलो'), heard('नकद'), heard('हाँ')]);
     h.session.open();
+    await settle();
+    h.session.talk(); // the open listen after the saved bill: nothing said, so the mic goes off
     await settle();
     expect(h.session.status()).toBe('done');
     h.session.talk();
     await settle();
     expect(h.session.status()).toBe('listening');
-    expect(h.listens()).toBe(4);
+    expect(h.listens()).toBe(5);
   });
   it('talk() while listening ends the listen so what was said is used', async () => {
     const h = harness([]);

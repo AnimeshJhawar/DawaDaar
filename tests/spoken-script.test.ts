@@ -72,3 +72,18 @@ it('a line that only shares "में" with a chip ("उधार में") d
   const r = await say('बाहर बारिश में भीड़ कम है');
   expect(r.text).not.toMatch(/किसके खाते में/);
 });
+
+describe('a customer named on their own while a bill is open', () => {
+  it('"रमेश वर्मा।" after a bill with no name puts the bill in his name', async () => {
+    await say('डोलो 650 एक पत्ता दे दो');
+    const r = await say('रमेश वर्मा।');
+    expect(r.text).toContain('रमेश वर्मा');
+    expect(r.text).not.toMatch(/किस बारे में/);
+    expect(store.getState().billFor).toBe('रमेश वर्मा');
+  });
+  it('a name the shop does not know is not taken as the bill\'s customer', async () => {
+    await say('डोलो 650 एक पत्ता दे दो');
+    await say('क़ुतुबमीनार');
+    expect(store.getState().billFor ?? null).toBeNull();
+  });
+});
