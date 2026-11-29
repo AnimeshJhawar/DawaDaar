@@ -102,7 +102,7 @@ export default function Customer() {
               <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0">"{r.transcript || t('voiceNote', lang)}" <span className="text-xs text-muted">{new Date(r.at).toLocaleTimeString(hi ? 'hi-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit' })}</span></span>
                 {r.audio instanceof Blob && (
-                  <button aria-label={t('listen', lang)} onClick={() => void new Audio(audioUrl(r.id, r.audio as Blob)).play()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-line text-green"><Play size={18} /></button>
+                  <button aria-label={t('listen', lang)} title={t('listen', lang)} onClick={() => void new Audio(audioUrl(r.id, r.audio as Blob)).play()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-line text-green"><Play size={18} /></button>
                 )}
               </div>
               <ul className="mt-1 flex flex-wrap gap-2 text-sm">

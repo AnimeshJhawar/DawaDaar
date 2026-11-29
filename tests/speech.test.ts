@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { PAUSE_MS } from '../src/voice/spoken';
 import { canListen, hasVoice, listen } from '../src/voice/speech';
 
 describe('speech without browser support (Firefox, some Safari, tests)', () => {
@@ -88,7 +89,8 @@ describe('speakAsync when a new reply interrupts the last one', () => {
     await vi.advanceTimersByTimeAsync(10);
     // The new reply is two sentences; each must still finish on its own end.
     spoken[1].onend?.();
-    await vi.advanceTimersByTimeAsync(10);
+    // Since 29 Nov a short pause follows each sentence.
+    await vi.advanceTimersByTimeAsync(PAUSE_MS + 10);
     expect(spoken).toHaveLength(3);
     spoken[2].onend?.();
     await vi.advanceTimersByTimeAsync(10);
@@ -119,10 +121,11 @@ describe('a long reply is spoken sentence by sentence', () => {
     await vi.advanceTimersByTimeAsync(50);
     expect(spoken.map((u) => u.text)).toEqual(['आज रुपये 3,184 की सेल, 11 बिल।']);
     spoken[0].onend?.();
-    await vi.advanceTimersByTimeAsync(50);
+    // Since 29 Nov a short pause follows each sentence.
+    await vi.advanceTimersByTimeAsync(PAUSE_MS + 50);
     expect(spoken).toHaveLength(2);
     spoken[1].onend?.();
-    await vi.advanceTimersByTimeAsync(50);
+    await vi.advanceTimersByTimeAsync(PAUSE_MS + 50);
     expect(spoken[2].text).toBe('ऑर्डर लिस्ट भेज दूँ?');
     expect(done).toBe(false);
     spoken[2].onend?.();

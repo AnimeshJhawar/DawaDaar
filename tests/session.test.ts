@@ -57,7 +57,8 @@ function harness(script: ListenResult[], canListen = true) {
     onTurn: (who, text) => turns.push(`${who}:${text}`),
     onInterim: () => {},
     onNotice: (n) => notices.push(n),
-    cancel: () => conv.cancelPending(),
+    // As in the app (voiceSession.ts): closing ends the conversation, memory included.
+    cancel: () => conv.endConversation(),
     wait: async () => {},
   };
   const session = sess.createSession(deps);
@@ -232,5 +233,58 @@ describe('stop phrases', () => {
   });
   it.each(['बस स्टॉप वाली दवा दो पत्ते', 'दो पत्ते डोलो', 'नहीं'])('"%s" does not stop', (t) => {
     expect(sess.isStop(t)).toBe(false);
+  });
+});
+
+describe('push-to-talk and hands-free (Space bar, 29 Nov)', () => {
+  it('open({ greet: false }) listens at once, without the greeting', async () => {
+    const h = harness([]);
+    h.session.open({ greet: false });
+    await settle();
+    expect(h.log[0]).toBe('listen');
+    expect(h.log.some((l) => l.startsWith('speak:'))).toBe(false);
+  });
+  it('hold() while closed opens without the greeting and listens', async () => {
+    const h = harness([]);
+    h.session.hold();
+    await settle();
+    expect(h.log[0]).toBe('listen');
+  });
+  it('hold() while the app speaks stops the speech and listens', async () => {
+    const h = harness([]);
+    h.session.open();
+    h.session.hold();
+    await settle();
+    expect(h.log).toContain('stopSpeaking');
+    expect(h.log[h.log.length - 1]).toBe('listen');
+  });
+  it('release() while listening ends the turn so what was said is used', async () => {
+    const h = harness([]);
+    h.session.open({ greet: false });
+    await settle();
+    h.session.release();
+    expect(h.log).toContain('stop');
+  });
+});
+
+describe('letting go of Space without saying anything', () => {
+  it('ends quietly: no "कुछ सुनाई नहीं दिया", no second listen', async () => {
+    const h = harness([silence]);
+    h.session.hold();
+    await settle();
+    expect(h.log.some((l) => l.startsWith('speak:कुछ सुनाई नहीं दिया'))).toBe(false);
+    expect(h.listens()).toBe(1);
+    expect(['done', 'closed']).toContain(h.session.status());
+  });
+});
+
+describe('the conversation ends when the panel closes by itself (final review, item 3)', () => {
+  it('a finished turn that auto-closes also ends the conversation (memory and questions)', async () => {
+    const h = harness([heard('डोलो कितना बचा है'), silence]);
+    h.session.open();
+    await settle();
+    expect(h.session.status()).toBe('closed');
+    // The memory of Dolo is gone, so "इसको" points at nothing now.
+    expect(conv.handle('इसको order book में डाल दो').text).toMatch(/किस दवा|किस बारे/);
   });
 });

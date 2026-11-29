@@ -43,21 +43,23 @@ describe('small talk gets a friendly answer and the conversation stays open', ()
 });
 
 describe('a line it cannot understand', () => {
-  it('first miss: does not blame the voice, gives an example, keeps listening', () => {
+  it('first miss: does not blame the voice, asks which it is about with buttons, keeps listening', () => {
     const r = conv.handle('how');
-    expect(r.text).not.toMatch(/catch/i);
-    expect(r.text).toMatch(/help/i);
+    expect(r.text).not.toMatch(/catch|understand/i);
+    expect(r.text).toMatch(/which one/i);
+    expect(r.buttons.map((b) => b.intent)).toContainEqual({ type: 'nav', screen: 'help' });
     expect(r.again).toBe(true);
   });
-  it('second miss: offers Help and the medicine list as buttons in the panel, so the conversation stays open', () => {
+  it('second miss: gives an example and the same screens as buttons in the panel, so the conversation stays open', () => {
     conv.handle('how');
     const r = conv.handle('how');
     expect(r.text).not.toMatch(/list below/i);
-    expect(r.buttons.map((b) => b.intent)).toEqual([{ type: 'nav', screen: 'help' }, { type: 'nav', screen: 'bill' }]);
+    expect(r.text).toMatch(/New medicine/);
+    expect(r.buttons.map((b) => b.intent)).toEqual(['bill', 'stock', 'orders', 'udhaar', 'help'].map((screen) => ({ type: 'nav', screen })));
   });
   it('a chat line in between does not count as a miss', () => {
     conv.handle('how');
     conv.handle('hello');
-    expect(conv.handle('how').buttons).toEqual([]);
+    expect(conv.handle('how').text).not.toMatch(/New medicine/);
   });
 });

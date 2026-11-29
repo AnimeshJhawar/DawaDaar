@@ -1,4 +1,5 @@
 import type { Lang } from '../domain/types';
+import { PAUSE_MS, spoken } from './spoken';
 
 type Recognition = {
   lang: string; interimResults: boolean; continuous: boolean;
@@ -113,7 +114,8 @@ const MALE_VOICE = /\bmale\b|rishi|aman|ravi|hemant|prabhat|madhur|daniel|alex|f
 /** The voice name used for a language (for tests and the settings screen). */
 export const voiceName = (lang: Lang) => voiceFor(lang)?.name ?? null;
 /** Quotation marks are read aloud badly (650" is "650 inches"): never spoken. */
-export const forSpeech = (text: string, lang: Lang) => text.replace(/["“”‘’]/g, '').replace(/₹/g, lang === 'hi' ? 'रुपये ' : 'rupees ');
+/** How a reply is said (see spoken.ts): kept under this name for the callers that already use it. */
+export const forSpeech = (text: string, lang: Lang) => spoken(text, lang);
 
 export const hasVoice = (lang: Lang) => voiceFor(lang) !== null;
 
@@ -196,8 +198,11 @@ export async function speakAsync(text: string, lang: Lang): Promise<void> {
     await new Promise((r) => setTimeout(r, 60));
     if (line !== mine) return;
   }
-  for (const part of sentences(forSpeech(text, lang))) {
+  const parts = sentences(forSpeech(text, lang));
+  for (const [i, part] of parts.entries()) {
     if (line !== mine) return;
+    // A short breath between sentences, as a person speaks.
+    if (i > 0) { await new Promise((r) => setTimeout(r, PAUSE_MS)); if (line !== mine) return; }
     if ((await speakOne(part, voice)) === 'stuck') {
       synth.cancel();
       voiceBroken = true;

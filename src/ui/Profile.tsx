@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { OWNER } from '../data/profile';
 import type { Lang } from '../domain/types';
 import { t } from '../i18n/strings';
+import { toggleTheme } from './theme';
 import { setScreen } from './ui';
 
 function Avatar({ size = 36 }: { size?: number }) {
@@ -31,8 +32,8 @@ export function ProfileChip({ lang, shop }: { lang: Lang; shop: string }) {
   }, [open]);
   return (
     <div ref={box} className="relative">
-      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" aria-label={`${t('account', lang)}: ${OWNER.name}, ${t('roleAdmin', lang)}`}
-        className="flex h-11 items-center gap-2 rounded-xl lg:border lg:border-line lg:bg-card lg:px-1.5 lg:pr-3">
+      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" aria-label={`${t('account', lang)}: ${OWNER.name}, ${t('roleAdmin', lang)}`} title={`${t('account', lang)}: ${OWNER.name}, ${t('roleAdmin', lang)}`}
+        className="flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl lg:border lg:border-line lg:bg-card lg:px-1.5 lg:pr-3">
         <Avatar size={32} />
         <span className="hidden text-left leading-tight lg:block">
           <span className="block text-sm font-semibold">{OWNER.name}</span>
@@ -51,6 +52,9 @@ export function ProfileChip({ lang, shop }: { lang: Lang; shop: string }) {
           <p className="flex items-center gap-2 rounded-xl bg-bg px-3 py-2 text-sm font-semibold"><Store size={16} className="shrink-0 text-green" /><span className="truncate">{shop}</span></p>
           <p className="text-xs text-muted">{t('demoAccount', lang)}</p>
           <button role="menuitem" onClick={() => { setOpen(false); setScreen('more'); }} className="w-full rounded-xl border border-green px-3 py-2 text-sm font-semibold text-green">{t('shopSettings', lang)}</button>
+          <button role="menuitem" onClick={() => { setOpen(false); setScreen('orders'); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold lg:hidden">{t('orders', lang)}</button>
+          <button role="menuitem" onClick={() => { setOpen(false); setScreen('help'); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold">{t('help', lang)}</button>
+          <button role="menuitem" onClick={() => { toggleTheme(); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold lg:hidden">{lang === 'hi' ? 'थीम बदलें' : 'Change theme'}</button>
         </div>
       )}
     </div>

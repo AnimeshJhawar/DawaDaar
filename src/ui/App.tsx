@@ -1,5 +1,7 @@
-import { ChartColumn, CircleHelp, ClipboardList, Ellipsis, House, Moon, Package, Receipt, Sun, Wallet } from 'lucide-react';
-import { Component, useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { ChartColumn, CircleHelp, ClipboardList, House, Mic, Moon, Package, Receipt, Search, Sun, Wallet } from 'lucide-react';
+import { Component, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { OWNER } from '../data/profile';
+import { stockSummary } from '../domain/inventory';
 import type { Screen } from '../domain/types';
 import { t, type Key } from '../i18n/strings';
 import { getState, init, setLang, useAppState } from '../store/store';
@@ -17,18 +19,18 @@ import { applyReply, getUI, say, setScreen, tap, useUI } from './ui';
 import Assistant from './Assistant';
 import { openAssistant } from './voiceSession';
 import { toggleTheme, useTheme } from './theme';
-import { ProfileCard, ProfileChip } from './Profile';
+import { ProfileChip } from './Profile';
 
-const NAV: { screen: Screen; key: Key; icon: ComponentType<{ size?: number }>; mobile: boolean }[] = [
-  { screen: 'home', key: 'home', icon: House, mobile: true },
-  { screen: 'bill', key: 'bill', icon: Receipt, mobile: true },
-  { screen: 'stock', key: 'stock', icon: Package, mobile: true },
-  { screen: 'orders', key: 'orders', icon: ClipboardList, mobile: true },
-  { screen: 'udhaar', key: 'udhaar', icon: Wallet, mobile: true },
-  { screen: 'insights', key: 'insights', icon: ChartColumn, mobile: false },
-  { screen: 'more', key: 'more', icon: Ellipsis, mobile: true },
-  { screen: 'help', key: 'help', icon: CircleHelp, mobile: false },
+// Home v3: the desktop menu; the phone bar is Home, Bill, the mic, Stock, Udhaar. Settings and Help sit in the avatar menu.
+const NAV: { screen: Screen; key: Key; icon: ComponentType<{ size?: number }> }[] = [
+  { screen: 'home', key: 'home', icon: House },
+  { screen: 'bill', key: 'bill', icon: Receipt },
+  { screen: 'stock', key: 'stock', icon: Package },
+  { screen: 'orders', key: 'orders', icon: ClipboardList },
+  { screen: 'udhaar', key: 'udhaar', icon: Wallet },
+  { screen: 'insights', key: 'insights', icon: ChartColumn },
 ];
+const PHONE: Screen[] = ['home', 'bill', 'stock', 'udhaar'];
 
 const SCREENS: Record<Screen, ComponentType> = { home: Home, bill: Bill, stock: Stock, orders: Orders, udhaar: Udhaar, insights: Insights, more: More, customer: Customer, help: Help };
 
@@ -41,7 +43,11 @@ export default function App() {
   const [persistent, setPersistent] = useState(true);
   const lang = useAppState((s) => s.lang);
   const shopName = useAppState((s) => s.shopName);
+  const meds = useAppState((s) => s.meds);
+  const batches = useAppState((s) => s.batches);
   const ui = useUI();
+  const sum = stockSummary(meds, batches);
+  const stockAlerts = sum.low.length + sum.out.length;
 
   useEffect(() => {
     void init().then((r) => { setPersistent(r.persistent); setReady(true); });
@@ -52,29 +58,42 @@ export default function App() {
   if (!ready) return <p className="p-6 text-lg">{t('loading', lang)}</p>;
   const Current = SCREENS[ui.screen];
   const current = NAV.find((n) => n.screen === ui.screen);
+  const hi = lang === 'hi';
+  const hour = new Date().getHours();
+  const greeting = hi ? 'नमस्ते' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const today = new Date().toLocaleDateString(hi ? 'hi-IN' : 'en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+  const navButton = (n: (typeof NAV)[number]) => (
+    <button key={n.screen} onClick={() => setScreen(n.screen)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left font-semibold ${ui.screen === n.screen ? 'bg-green/10 text-green' : 'text-ink hover:bg-bg'}`}>
+      <n.icon size={20} /> <span className="flex-1">{t(n.key, lang)}</span>
+      {n.screen === 'stock' && stockAlerts > 0 && <span className="rounded-md bg-danger/10 px-1.5 text-xs font-bold text-danger">{stockAlerts}</span>}
+    </button>
+  );
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[220px_minmax(0,1fr)]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[232px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-card p-4 lg:flex">
         <Brand lang={lang} />
-        <nav className="mt-6 flex-1 space-y-1">
-          {NAV.map((n) => (
-            <button key={n.screen} onClick={() => setScreen(n.screen)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left font-semibold ${ui.screen === n.screen ? 'bg-green text-green-ink' : 'text-ink hover:bg-bg'}`}>
-              <n.icon size={20} /> {t(n.key, lang)}
-            </button>
-          ))}
-        </nav>
-        <ProfileCard lang={lang} shop={shopName} />
+        {/* Talking works from every page; Space is its keyboard shortcut (hold to talk, double-press for hands-free). */}
+        <button onClick={openAssistant} className="mt-5 flex h-12 w-full items-center gap-3 rounded-xl bg-saffron px-3 font-bold text-saffron-ink shadow-sm">
+          <Mic size={20} /> <span className="flex-1 text-left">{t('talkTo', lang)}</span>
+          <kbd className="rounded-md bg-saffron-ink/10 px-1.5 py-0.5 text-xs font-semibold">Space</kbd>
+        </button>
+        <nav className="mt-4 flex-1 space-y-1">{NAV.map(navButton)}</nav>
+        <button onClick={() => setScreen('help')} className={`flex items-center gap-3 rounded-xl px-3 py-2 font-semibold ${ui.screen === 'help' ? 'bg-green/10 text-green' : 'text-muted hover:bg-bg'}`}><CircleHelp size={20} />{t('help', lang)}</button>
       </aside>
 
       <main className="min-w-0 pb-[calc(10rem+env(safe-area-inset-bottom))] lg:pb-28">
-        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur">
+        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-card/95 px-4 py-3 backdrop-blur">
           <div className="min-w-0 lg:hidden"><Brand lang={lang} /></div>
-          <h1 className="hidden text-2xl font-bold lg:block">{current ? t(current.key, lang) : t(ui.screen as Key, lang)}</h1>
+          <div className="hidden min-w-0 lg:block">
+            {ui.screen === 'home'
+              ? <><h1 className="truncate text-xl font-bold">{greeting}, {OWNER.name}</h1><p className="text-sm text-muted">{today}</p></>
+              : <h1 className="text-2xl font-bold">{current ? t(current.key, lang) : t(ui.screen as Key, lang)}</h1>}
+          </div>
+          <SearchBox lang={lang} />
           <div className="flex shrink-0 items-center gap-2">
-            <button onClick={() => setScreen('help')} aria-label={t('help', lang)} className="grid h-11 w-11 place-items-center rounded-xl border border-green text-green lg:hidden"><CircleHelp size={22} /></button>
-            <div className="hidden lg:block"><ThemeSwitch lang={lang} /></div>
             <LangSwitch />
+            <div className="hidden lg:block"><ThemeSwitch lang={lang} /></div>
             <ProfileChip lang={lang} shop={shopName} />
           </div>
         </header>
@@ -84,14 +103,50 @@ export default function App() {
 
       <Assistant />
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
-        {NAV.filter((n) => n.mobile).map((n) => (
-          <button key={n.screen} onClick={() => setScreen(n.screen)} className={`flex h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${ui.screen === n.screen ? 'text-green' : 'text-muted'}`}>
-            <n.icon size={22} /> {t(n.key, lang)}
-          </button>
-        ))}
+      {/* Phone: four tabs and the mic raised in the middle, like a normal app. */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {PHONE.slice(0, 2).map((sc) => <PhoneTab key={sc} screen={sc} active={ui.screen === sc} lang={lang} badge={0} />)}
+        <div className="flex flex-col items-center">
+          <button onClick={openAssistant} aria-label={t('talk', lang)} title={t('talk', lang)} className="-mt-5 grid h-16 w-16 place-items-center rounded-full bg-saffron text-saffron-ink shadow-lg ring-4 ring-card"><Mic size={28} /></button>
+          <span className="text-xs font-semibold text-voice">{t('talk', lang)}</span>
+        </div>
+        {PHONE.slice(2).map((sc) => <PhoneTab key={sc} screen={sc} active={ui.screen === sc} lang={lang} badge={sc === 'stock' ? stockAlerts : 0} />)}
       </nav>
     </div>
+  );
+}
+
+function PhoneTab({ screen, active, lang, badge }: { screen: Screen; active: boolean; lang: 'hi' | 'en'; badge: number }) {
+  const n = NAV.find((x) => x.screen === screen)!;
+  return (
+    <button onClick={() => setScreen(screen)} className={`relative flex h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${active ? 'text-green' : 'text-muted'}`}>
+      <span className={`relative grid h-7 w-12 place-items-center rounded-full ${active ? 'bg-green/10' : ''}`}>
+        <n.icon size={22} />
+        {badge > 0 && <span className="absolute right-2 top-0 h-2 w-2 rounded-full bg-danger" />}
+      </span>
+      {t(n.key, lang)}
+    </button>
+  );
+}
+
+/** Search medicine, customer or bill: Enter runs it through the same conversation as voice; "/" jumps here. */
+function SearchBox({ lang }: { lang: 'hi' | 'en' }) {
+  const [q, setQ] = useState('');
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.key === '/' && !(el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)))) { e.preventDefault(); box.current?.focus(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) { say(q.trim()); setQ(''); } }} className="hidden min-w-0 max-w-md flex-1 items-center gap-2 rounded-xl border border-line bg-bg px-3 lg:flex">
+      <Search size={18} className="shrink-0 text-muted" />
+      <input ref={box} value={q} onChange={(e) => setQ(e.target.value)} placeholder={lang === 'hi' ? 'दवा, ग्राहक, बिल खोजें या लिखकर बताएं' : 'Search medicine, customer, bill or type a command'} aria-label={lang === 'hi' ? 'खोजें' : 'Search'} className="h-10 min-w-0 flex-1 bg-transparent outline-none" />
+      <kbd className="rounded border border-line px-1.5 text-xs text-muted">/</kbd>
+    </form>
   );
 }
 

@@ -1,12 +1,13 @@
 import { lowStock } from '../domain/inventory';
 import { getState } from '../store/store';
-import { cancelPending, getPending, handleAsync } from '../voice/conversation';
-import { understand } from '../voice/brain';
+import { cancelPending, endConversation, getPending, handleAsync, setVoiceSession } from '../voice/conversation';
+import { route } from '../voice/brain';
 import { catalogueFor } from './catalogue';
-import { createSession } from '../voice/session';
+import { createSession, voiceActive } from '../voice/session';
 import { beep, canListen, listenOnce, onVoiceStuck, speakAsync } from '../voice/speech';
 import { canRecord, cloudListen, cloudSpeak, loadEngines, shopTerms, stopCloudSpeaking, voiceEngines } from '../voice/cloud';
 import { addTurn, connectAssistant, resetTurns, say, setInterim, setNotice, setStatus, showReply } from './ui';
+import { createSpaceTalk } from './spaceTalk';
 
 let greeted = false;
 const lang = () => getState().lang;
@@ -38,15 +39,15 @@ export const assistant = createSession({
     return useCloudEars() ? cloudListen(lang(), onInterim, shopTerms(s.meds)) : listenOnce(lang(), onInterim);
   },
   canListen: () => canListen() || useCloudEars(),
-  run: async (text) => { const r = await handleAsync(text, understand, catalogueFor); if (!r.stale) showReply(r); return r; },
+  run: async (text) => { const r = await handleAsync(text, route, catalogueFor); if (!r.stale) showReply(r); return r; },
   expectsMore: (r) => getPending() !== null || r.buttons.length > 0 || r.again === true,
   greeting,
   lang,
-  onStatus: setStatus,
+  onStatus: (st) => { setVoiceSession(voiceActive(st)); setStatus(st); },
   onTurn: (who, text) => addTurn({ who, text }),
   onInterim: setInterim,
   onNotice: setNotice,
-  cancel: cancelPending,
+  cancel: endConversation,
   wait: (ms) => new Promise((r) => setTimeout(r, ms)),
 });
 
@@ -67,4 +68,20 @@ export function tryLine(text: string) {
   cancelPending();
   if (assistant.status() === 'closed') { resetTurns(); greeted = true; assistant.open(); }
   say(text);
+}
+
+// The space bar (founder, 29 Nov): hold to talk, double-press for hands-free, Escape to close. A new session starts
+// with a clean panel, as a tap on Talk does.
+const space = createSpaceTalk({
+  status: () => assistant.status(),
+  open: (o) => { resetTurns(); assistant.open(o); },
+  hold: () => { if (assistant.status() === 'closed') resetTurns(); assistant.hold(); },
+  release: () => assistant.release(),
+  close: () => assistant.close(),
+});
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', (e) => space.keydown(e));
+  window.addEventListener('keyup', (e) => space.keyup(e));
+  // A hold whose key-up never arrives (the window lost focus) ends there.
+  window.addEventListener('blur', () => space.reset());
 }

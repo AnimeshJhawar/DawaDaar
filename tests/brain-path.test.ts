@@ -3,7 +3,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ListenResult } from '../src/voice/speech';
 import type { SessionDeps } from '../src/voice/session';
-import type { Understood, UnderstandReq } from '../src/voice/brain';
+import type { RouteReq, Routed, Understood, UnderstandReq } from '../src/voice/brain';
 
 type Store = typeof import('../src/store/store');
 type Conv = typeof import('../src/voice/conversation');
@@ -29,7 +29,7 @@ beforeEach(async () => {
   store.stockIn({ medicineId: dolo.id, qtyBase: 200, batchNo: 'D1', expiry: month(9), mrp: 30, supplierId: null });
 });
 
-const answer = (u: Understood) => { const calls: UnderstandReq[] = []; const ask = async (r: UnderstandReq) => { calls.push(r); return u; }; return { ask, calls }; };
+const answer = (u: Understood | Routed) => { const calls: RouteReq[] = []; const ask = async (r: RouteReq) => { calls.push(r); return u; }; return { ask, calls }; };
 const bill = () => store.getState().openBill.map((l) => [l.medicineId, l.qty]);
 
 describe('the AI only helps when the rules miss, and its reading needs a yes', () => {
@@ -37,7 +37,8 @@ describe('the AI only helps when the rules miss, and its reading needs a yes', (
     const { ask, calls } = answer({ kind: 'command', text: 'दो पत्ते डोलो 650' });
     const r = await conv.handleAsync('भैया वो बुखार वाली की दो पत्ती दे दो', ask);
     expect(calls).toHaveLength(1);
-    expect(calls[0].medicines.join(' ')).toContain('Dolo 650');
+    // No medicine list goes to the AI (understanding v2): names are checked by the app.
+    expect(calls[0]).not.toHaveProperty('medicines');
     expect(r.text).toBe('समझा: "दो पत्ते डोलो 650"। सही है?');
     expect(r.buttons.map((b) => b.intent.type)).toEqual(['yes', 'no']);
     expect(bill()).toEqual([]);
@@ -59,7 +60,7 @@ describe('the AI only helps when the rules miss, and its reading needs a yes', (
     await conv.handleAsync('वो नई वाली दवा', ask);
     const r = await conv.handleAsync('हाँ', ask);
     expect(bill()).toEqual([]);
-    expect(r.text).toContain('समझ नहीं आया');
+    expect(r.text).toMatch(/किस बारे में/);
   });
 
   it('turns down lines that are not shop work, without counting a miss', async () => {
@@ -69,12 +70,13 @@ describe('the AI only helps when the rules miss, and its reading needs a yes', (
     expect(r.text).toContain('दुकान का काम नहीं');
     expect(r.again).toBe(true);
     const next = await conv.handleAsync('क्या', unsure.ask);
-    expect(next.buttons).toEqual([]);
+    // Still the first miss: the short question, not the longer second one.
+    expect(next.text).not.toContain('नई दवा');
   });
 
   it('"unsure" gives the same reply as a plain miss', async () => {
     const r = await conv.handleAsync('क्या', answer({ kind: 'unsure' }).ask);
-    expect(r.text).toContain('समझ नहीं आया');
+    expect(r.text).toMatch(/किस बारे में/);
     expect(r.again).toBe(true);
   });
 
@@ -119,14 +121,14 @@ describe('a late AI answer never lands on a turn that moved on (review C1, C2)',
     conv.cancelPending();
     ai.go();
     await waiting;
-    // Only one real miss happened before, so this one is the second: the Help buttons appear.
-    expect((await conv.handleAsync('क्या', answer({ kind: 'unsure' }).ask)).buttons).toHaveLength(2);
+    // Only one real miss happened before, so this one is the second: the longer question with "नई दवा".
+    expect((await conv.handleAsync('क्या', answer({ kind: 'unsure' }).ask)).text).toContain('नई दवा');
   });
-  it('sends at most 300 medicine names, closest guesses first (review I2b)', async () => {
+  it('sends no medicine or customer list, however big the shop (understanding v2)', async () => {
     for (let i = 0; i < 320; i++) store.addMedicine({ name: `Zed ${i}`, nameHi: `ज़ेड ${i}`, salt: 'x', unit: 'strip', packSize: 10, mrp: 10, reorderLevel: 1, defaultSupplierId: null });
     const { ask, calls } = answer({ kind: 'unsure' });
     await conv.handleAsync('वो डोलोवाली नई', ask);
-    expect(calls[0].medicines.length).toBeLessThanOrEqual(300);
+    expect(JSON.stringify(calls[0])).not.toContain('Zed');
   });
 });
 

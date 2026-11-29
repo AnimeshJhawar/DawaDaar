@@ -1,6 +1,7 @@
 // Voice through brain (29 Nov): Sarvam listens and speaks; Chrome's recognizer and voice are the fallbacks. Keys stay
 // in brain. Chrome's Hindi recognizer wrote English words in Devanagari and its voice got stuck on the founder's Mac.
 import type { Lang } from '../domain/types';
+import { PAUSE_MS } from './spoken';
 import { canListen, forSpeech, listenOnce, NO_SPEECH_MS, QUIET_MS, speakAsync, stopSpeaking, type ListenResult } from './speech';
 
 export type Engines = { stt: 'sarvam' | 'whisper' | null; tts: boolean };
@@ -66,13 +67,11 @@ export async function transcribeAudio(audio: Blob, lang: Lang, terms: string[], 
   } catch { return null; }
 }
 
-/** A reply cut at sentence ends into pieces of at most 500 characters (brain takes 600). */
+/** A reply cut into sentences, each at most 500 characters (brain takes 600); a longer sentence is split at spaces. */
 export function chunks(text: string): string[] {
   const out: string[] = [];
-  const add = (piece: string) => {
-    const last = out[out.length - 1];
-    if (last && last.length + 1 + piece.length <= 500) out[out.length - 1] = `${last} ${piece}`; else out.push(piece);
-  };
+  // One piece per sentence, so each is followed by a short pause (founder, 29 Nov: it should breathe like a person).
+  const add = (piece: string) => { out.push(piece); };
   for (const s of text.split(/(?<=[।?!.])\s+/).filter(Boolean)) {
     if (s.length <= 500) { add(s); continue; }
     // A sentence longer than brain takes is split at spaces, never cut short.
@@ -144,6 +143,7 @@ export async function cloudSpeak(text: string, lang: Lang): Promise<void> {
     const blob = await next;
     if (mine !== speaking) return;
     next = i + 1 < parts.length ? fetchSpeech(parts[i + 1], lang) : null;
+    if (i > 0) { await new Promise((r) => setTimeout(r, PAUSE_MS)); if (mine !== speaking) return; }
     // No audio from brain, or the page may not play sound: the rest of the reply goes to the browser voice.
     if (!blob || !(await play(blob, mine))) {
       if (mine === speaking) await speakAsync(parts.slice(i).join(' '), lang);

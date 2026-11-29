@@ -107,3 +107,24 @@ describe('paying while a question waits (found on the Railway run, 29 Nov)', () 
     expect(r.text).toContain('सुनीता दीदी');
   });
 });
+
+describe('bills made by voice are marked (Home v3: "9 by voice")', () => {
+  it('saved while a voice session is open: byVoice', async () => {
+    conv.setVoiceSession(true);
+    await say('दो पत्ते डोलो');
+    await say('नकद');
+    await say('हाँ');
+    expect(store.getState().bills.at(-1)!.byVoice).toBe(true);
+    conv.setVoiceSession(false);
+  });
+  it('saved with no voice session: not by voice', async () => {
+    conv.setVoiceSession(false);
+    await say('दो पत्ते डोलो');
+    await say('नकद');
+    await say('हाँ');
+    expect(store.getState().bills.at(-1)!.byVoice).toBe(false);
+  });
+  it('older bills without the mark count as not voice', () => {
+    expect(store.getState().bills.filter((b) => b.byVoice === true)).toHaveLength(0);
+  });
+});

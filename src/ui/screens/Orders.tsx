@@ -37,7 +37,7 @@ export default function Orders() {
             <div className="mb-2 flex items-center justify-between gap-2">
               <h3 className="min-w-0 font-semibold">{supName(supId)}</h3>
               <div className="flex shrink-0 gap-2">
-                <a href={shareText(supId, lines)} target="_blank" rel="noreferrer" aria-label={t('share', lang)} className="flex items-center gap-1 rounded-xl border border-green px-3 py-2 text-sm font-semibold text-green"><Share2 size={16} /><span className="hidden sm:inline">{t('share', lang)}</span></a>
+                <a href={shareText(supId, lines)} target="_blank" rel="noreferrer" aria-label={t('share', lang)} title={t('share', lang)} className="flex items-center gap-1 rounded-xl border border-green px-3 py-2 text-sm font-semibold text-green"><Share2 size={16} /><span className="hidden sm:inline">{t('share', lang)}</span></a>
                 <button onClick={() => markSent(lines.map((o) => o.id))} className="rounded-xl bg-green px-3 text-sm font-semibold text-green-ink">{t('markSent', lang)}</button>
               </div>
             </div>
@@ -48,10 +48,10 @@ export default function Orders() {
                   <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <span className="min-w-0 basis-full font-semibold sm:basis-auto">{hi ? m.nameHi : m.name}</span>
                     <span className="flex shrink-0 items-center gap-1">
-                      <button aria-label={t('less', lang)} onClick={() => o.qty > 1 && setOrderQty(o.id, o.qty - 1)} className="grid h-11 w-11 place-items-center rounded-xl border border-line"><Minus size={16} /></button>
+                      <button aria-label={t('less', lang)} title={t('less', lang)} onClick={() => o.qty > 1 && setOrderQty(o.id, o.qty - 1)} className="grid h-11 w-11 place-items-center rounded-xl border border-line"><Minus size={16} /></button>
                       <span className="w-20 text-center font-semibold">{unitWord(m, o.qty, hi)}</span>
-                      <button aria-label={t('more_', lang)} onClick={() => setOrderQty(o.id, o.qty + 1)} className="grid h-11 w-11 place-items-center rounded-xl border border-line"><Plus size={16} /></button>
-                      <button aria-label={t('remove', lang)} onClick={() => removeOrder(o.id)} className="grid h-11 w-11 place-items-center rounded-xl border border-line text-danger"><Trash2 size={16} /></button>
+                      <button aria-label={t('more_', lang)} title={t('more_', lang)} onClick={() => setOrderQty(o.id, o.qty + 1)} className="grid h-11 w-11 place-items-center rounded-xl border border-line"><Plus size={16} /></button>
+                      <button aria-label={t('remove', lang)} title={t('remove', lang)} onClick={() => removeOrder(o.id)} className="grid h-11 w-11 place-items-center rounded-xl border border-line text-danger"><Trash2 size={16} /></button>
                     </span>
                   </li>
                 );

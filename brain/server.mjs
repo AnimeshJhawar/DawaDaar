@@ -1,7 +1,7 @@
 // DawaDaar's brain: the AI step, speech to text and text to speech, with no dependencies. It holds every API key so the
 // browser never sees one. Run: node brain/server.mjs   (env: LLM_API_KEY, SARVAM_API_KEY, BACKUP_*, PORT; all optional)
 import http from 'node:http';
-import { messages } from './prompt.mjs';
+import { messages, routeMessages } from './prompt.mjs';
 
 const UNSURE = { kind: 'unsure' };
 const MAX_IN = 300;
@@ -63,6 +63,27 @@ function check(content) {
     if (o?.kind === 'command' && typeof o.text === 'string' && o.text.trim() && o.text.trim().length <= MAX_OUT) return { kind: 'command', text: o.text.trim() };
   } catch { /* fall through */ }
   return UNSURE;
+}
+
+const DETAIL_TEXT = new Set(['medicine', 'customer', 'screen', 'payment']);
+const DETAIL_NUM = new Set(['qty', 'amount']);
+/** Checks a route answer: only actions the app listed, details that are short text or sane numbers. */
+export function checkRoute(content, ids) {
+  try {
+    const o = JSON.parse(content);
+    if (o?.action === 'not_shop') return { kind: 'not_shop' };
+    if (Array.isArray(o?.choices)) {
+      const actions = [...new Set(o.choices.filter((x) => typeof x === 'string' && ids.has(x)))].slice(0, 3);
+      return actions.length >= 2 ? { kind: 'choices', actions } : actions.length === 1 ? { kind: 'action', action: actions[0], details: {}, sure: false } : { kind: 'none' };
+    }
+    if (typeof o?.action !== 'string' || !ids.has(o.action)) return { kind: 'none' };
+    const details = {};
+    for (const [k, v] of Object.entries(o.details && typeof o.details === 'object' ? o.details : {})) {
+      if (DETAIL_TEXT.has(k) && typeof v === 'string' && v.trim() && v.length <= 60) details[k] = v.trim();
+      if (DETAIL_NUM.has(k) && typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 100000) details[k] = v;
+    }
+    return { kind: 'action', action: o.action, details, sure: o.sure !== false };
+  } catch { return { kind: 'none' }; }
 }
 
 export function createHandler({ fetchImpl = globalThis.fetch, env = process.env, now = Date.now, log = () => {} } = {}) {
@@ -204,9 +225,15 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     const text = typeof req?.text === 'string' ? req.text.trim() : '';
     if (!text || text.length > MAX_IN) return json(400, { error: 'text must be 1 to 300 characters' });
     if (limited(ip)) return json(429, { error: 'too many lines, wait a minute' });
-    if (!key) return json(200, UNSURE);
+    if (!key) return json(200, req.mode === 'route' ? { kind: 'none' } : UNSURE);
     const lang = req.lang === 'en' ? 'en' : 'hi';
-    const cacheKey = JSON.stringify([text.toLowerCase(), lang, strings(req.medicines, 300, 80), strings(req.customers, 100, 40)]);
+    // Route mode: the app's action list (one short line each) and what was just discussed, never the shop's lists.
+    const routing = req.mode === 'route';
+    const actionLines = strings(req.actions, 30, 140);
+    const ids = new Set(actionLines.map((l) => l.split(':')[0].trim()).filter(Boolean));
+    const memory = { medicine: strings([req.memory?.medicine], 1, 60)[0], customer: strings([req.memory?.customer], 1, 60)[0] };
+    const cacheKey = routing ? JSON.stringify(['route', text.toLowerCase(), lang, actionLines, memory]) : JSON.stringify([text.toLowerCase(), lang, strings(req.medicines, 300, 80), strings(req.customers, 100, 40)]);
+    const none = routing ? { kind: 'none' } : UNSURE;
     const kept = answers.get(cacheKey);
     if (kept && now() - kept.at < ANSWER_MS) return json(200, kept.out);
     answers.delete(cacheKey);
@@ -214,7 +241,7 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
     try {
-      const msgs = messages({ text, lang, medicines: strings(req.medicines, 300, 80), customers: strings(req.customers, 100, 40) });
+      const msgs = routing ? routeMessages({ text, lang, memory, actions: actionLines }) : messages({ text, lang, medicines: strings(req.medicines, 300, 80), customers: strings(req.customers, 100, 40) });
       let skip = '';
       for (const a of attempts) {
         if (a.provider === skip) continue;
@@ -244,15 +271,16 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
           continue;
         }
         const data = await res.json();
-        const out = check(data?.choices?.[0]?.message?.content ?? '');
+        const content = data?.choices?.[0]?.message?.content ?? '';
+        const out = routing ? checkRoute(content, ids) : check(content);
         log(`model ${m} ok ${out.kind} tokens ${data?.usage?.prompt_tokens ?? '?'}+${data?.usage?.completion_tokens ?? '?'} left today ${res.headers.get('x-ratelimit-remaining-requests') ?? '?'}`);
-        if (out.kind !== 'unsure') answers.set(cacheKey, { at: now(), out });
+        if (out.kind !== 'unsure' && out.kind !== 'none') answers.set(cacheKey, { at: now(), out });
         return json(200, out);
       }
-      return json(200, UNSURE);
+      return json(200, none);
     } catch (e) {
       log(`model error ${e?.name ?? 'unknown'}`);
-      return json(200, UNSURE);
+      return json(200, none);
     } finally {
       clearTimeout(timer);
     }

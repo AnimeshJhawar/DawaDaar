@@ -28,7 +28,7 @@ const GROUPS: Group[] = [
     { hi: 'एलेग्रा दस पत्ते मंगवाने हैं', en: 'order ten strips of allegra', noteHi: 'ऑर्डर बुक में डालेगा', noteEn: 'Adds to the order book' },
     { hi: 'ऑर्डर लिस्ट', en: 'order list', noteHi: 'सप्लायर के हिसाब से पढ़ेगा, व्हाट्सऐप पर भेजेगा', noteEn: 'Reads it per supplier, sends on WhatsApp' },
   ] },
-  { titleHi: 'उधार', titleEn: 'Udhaar (credit)', items: [
+  { titleHi: 'उधार', titleEn: 'Udhaar', items: [
     { hi: 'शर्मा जी का दो सौ उधार', en: 'sharma owes two hundred', noteHi: 'हाँ पर खाते में लिखेगा', noteEn: 'Writes it to the ledger on yes' },
     { hi: 'शर्मा जी का कितना बाकी है', en: 'how much does sharma owe', noteHi: 'बाकी रकम बताएगा', noteEn: 'Tells the balance' },
   ] },
@@ -46,6 +46,8 @@ export default function Help() {
 
   return (
     <div className="space-y-6">
+      {/* Moved from Home (Home v3): what this demo shop is. */}
+      <p className="rounded-xl border border-line bg-card px-4 py-3 text-sm">{L('यह डेमो दुकान है: बेझिझक आज़माइए। बदलाव सिर्फ़ आपके ब्राउज़र में रहते हैं।', 'This is a demo shop: go ahead and try it. Changes stay in your browser only.')}</p>
       <WhyStrip />
       <section className="rounded-2xl bg-green p-5 text-green-ink">
         <h2 className="text-2xl font-bold">{L('दवादार कैसे चलाएं', 'How to use DawaDaar')}</h2>
@@ -70,7 +72,7 @@ export default function Help() {
               <ul className="space-y-2">
                 {g.items.map((x) => (
                   <li key={x.en} className="flex items-center gap-3">
-                    <button onClick={() => tryLine(L(x.hi, x.en))} aria-label={`${L('आज़माएं', 'Try')}: ${L(x.hi, x.en)}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-saffron text-saffron-ink"><Play size={18} /></button>
+                    <button onClick={() => tryLine(L(x.hi, x.en))} aria-label={`${L('आज़माएं', 'Try')}: ${L(x.hi, x.en)}`} title={`${L('आज़माएं', 'Try')}: ${L(x.hi, x.en)}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-saffron text-saffron-ink"><Play size={18} /></button>
                     <span className="min-w-0">
                       <span className="block font-semibold">"{L(x.hi, x.en)}"</span>
                       <span className="block text-sm text-muted">{L(x.noteHi, x.noteEn)}</span>

@@ -1,15 +1,15 @@
 import { useSyncExternalStore } from 'react';
 import type { Intent } from '../domain/intents';
 import type { Screen } from '../domain/types';
-import { handleAsync, tapPress, type Reply } from '../voice/conversation';
+import { getPending, handleAsync, tapPress, type Card, type Reply } from '../voice/conversation';
 import { catalogueFor } from './catalogue';
-import { understand } from '../voice/brain';
+import { route } from '../voice/brain';
 import type { SessionNotice, SessionStatus } from '../voice/session';
 import { speak } from '../voice/speech';
 import { getState } from '../store/store';
 
 export type Notice = SessionNotice;
-export type Turn = { who: 'me' | 'app'; text: string };
+export type Turn = { who: 'me' | 'app'; text: string; card?: Card };
 export type UIState = {
   screen: Screen;
   reply: Reply | null;
@@ -20,31 +20,56 @@ export type UIState = {
   status: SessionStatus;
   turns: Turn[];
   interim: string;
+  /** The screen answered, so the panel is a slim bar (founder, 29 Nov). */
+  compact: boolean;
+  /** Stock opened from Home's "Needs attention" starts on this filter. */
+  stockFilter: 'low' | 'expiring' | null;
+  /** The activity the last reply saved, offered for Undo until the next turn. */
+  saved: string | null;
 };
 
-let ui: UIState = { screen: 'home', reply: null, form: null, tapList: false, notice: null, status: 'closed', turns: [], interim: '' };
+let ui: UIState = { screen: 'home', reply: null, form: null, tapList: false, notice: null, status: 'closed', turns: [], interim: '', compact: false, saved: null, stockFilter: null };
+/** The newest activity when the current turn began: anything newer was saved by its reply. */
+let turnMark: string | null = null;
+const lastActivity = () => getState().activity.at(-1);
 const listeners = new Set<() => void>();
 const set = (patch: Partial<UIState>) => { ui = { ...ui, ...patch }; listeners.forEach((l) => l()); };
 
 export const getUI = () => ui;
 export const useUI = () => useSyncExternalStore((fn) => { listeners.add(fn); return () => listeners.delete(fn); }, getUI, getUI);
-export const setScreen = (screen: Screen) => set({ screen, tapList: false });
+export const setScreen = (screen: Screen, stockFilter: 'low' | 'expiring' | null = null) => set({ screen, tapList: false, stockFilter });
 export const setNotice = (notice: Notice) => set({ notice });
 export const closeForm = () => set({ form: null });
 export const openForm = (form: NonNullable<Reply['openForm']>) => set({ form, screen: 'stock' });
 export const setTapList = (tapList: boolean) => set({ tapList });
 export const setStatus = (status: SessionStatus) => set({ status, ...(status === 'closed' ? { interim: '' } : {}) });
 export const setInterim = (interim: string) => set({ interim });
-export const resetTurns = () => set({ turns: [], interim: '', reply: null, notice: null });
-export const addTurn = (turn: Turn) => set({ turns: [...ui.turns.slice(-20), turn], ...(turn.who === 'me' ? { interim: '' } : {}) });
+export const resetTurns = () => { turnMark = lastActivity()?.id ?? null; set({ turns: [], interim: '', reply: null, notice: null, compact: false, saved: null }); };
+export const expand = () => set({ compact: false });
+export const addTurn = (turn: Turn) => {
+  if (turn.who === 'me') turnMark = lastActivity()?.id ?? null;
+  // The app's line keeps the card of the reply it came from (the voice says only the line).
+  if (turn.who === 'app' && !turn.card && ui.reply?.card && ui.reply.text === turn.text) turn = { ...turn, card: ui.reply.card };
+  set({ turns: [...ui.turns.slice(-20), turn], ...(turn.who === 'me' ? { interim: '', compact: false, saved: null } : {}) });
+};
+
+/** A reply that opened a screen and asks nothing: the screen answers, so the panel shrinks to a slim bar. */
+export function compactAfter(r: Reply, pending: boolean): boolean {
+  return !!r.nav && !r.buttons.length && !r.share && !pending;
+}
 
 /** Shows a reply on screen (navigation, forms, the tap list) without speaking it. */
 export function showReply(r: Reply) {
-  set({ reply: r, ...(r.nav ? { screen: r.nav } : {}), ...(r.openForm ? { form: r.openForm } : {}), ...(r.tapList ? { tapList: true } : {}) });
+  const a = lastActivity();
+  const saved = a && a.id !== turnMark && a.undo && !a.undone ? a.id : null;
+  set({ reply: r, compact: compactAfter(r, getPending() !== null), saved, ...(r.nav ? { screen: r.nav } : {}), ...(r.openForm ? { form: r.openForm } : {}), ...(r.tapList ? { tapList: true } : {}) });
 }
 /** The open voice assistant, when there is one: taps, typed lines and any other reply become its turns, so it never talks over itself or hears itself. */
 type Bridge = { isOpen(): boolean; input(run: () => Reply | Promise<Reply>): void };
 let bridge: Bridge | null = null;
+
+/** A new turn through the panel (a tap, a typed line): only what it saves is offered for Undo. */
+const mark = () => { turnMark = lastActivity()?.id ?? null; };
 
 /** Shows and speaks a reply. Share links wait for a tap (browsers block pop-ups otherwise). */
 export function applyReply(r: Reply) {
@@ -56,13 +81,13 @@ export function connectAssistant(b: Bridge) { bridge = b; }
 
 /** Runs one spoken or typed line. Lines the rules cannot parse are shown to the AI first (see handleAsync). */
 export function say(text: string) {
-  const run = async () => { const r = await handleAsync(text, understand, catalogueFor); if (!r.stale) showReply(r); return r; };
+  const run = async () => { mark(); const r = await handleAsync(text, route, catalogueFor); if (!r.stale) showReply(r); return r; };
   if (bridge?.isOpen()) { addTurn({ who: 'me', text }); bridge.input(run); return; }
   void run().then((r) => { if (!r.stale) speak(r.text, getState().lang); });
 }
 /** Runs a tapped answer or action through the same conversation. */
 export function tap(intent: Intent) {
-  const run = () => { const r = tapPress(intent); showReply(r); return r; };
+  const run = () => { mark(); const r = tapPress(intent); showReply(r); return r; };
   if (bridge?.isOpen()) { bridge.input(run); return; }
   applyReply(run());
 }

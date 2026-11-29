@@ -28,6 +28,8 @@ export type SessionDeps = {
 };
 
 export const MAX_TURNS = 20;
+/** A conversation is going on (a bill saved now is "by voice"); 'done' waits only for a WhatsApp tap. */
+export const voiceActive = (s: SessionStatus) => s !== 'closed' && s !== 'done';
 const CLOSE_AFTER_MS = 2500;
 
 const STOP = new Set(['रुको', 'रुकिए', 'बस', 'बस करो', 'बंद', 'बंद करो', 'कुछ नहीं', 'ruko', 'bas', 'bas karo', 'band', 'band karo', 'kuch nahi', 'stop', 'close', 'that s all', 'thats all', 'nothing'].map(normalize));
@@ -51,6 +53,8 @@ export function createSession(d: SessionDeps) {
   let silences = 0;
   /** Set when the orb is tapped while DawaDaar is talking: cut the speech short and listen. */
   let listenNext = false;
+  /** This turn was a Space hold: saying nothing before letting go just ends it, quietly. */
+  let held = false;
   const L = (hi: string, en: string) => (d.lang() === 'hi' ? hi : en);
 
   const set = (s: SessionStatus) => { status = s; d.onStatus(s); };
@@ -68,7 +72,8 @@ export function createSession(d: SessionDeps) {
     set('done');
     if (r.share) return; // keep the panel up so the WhatsApp link can be tapped
     await d.wait(CLOSE_AFTER_MS);
-    if (alive(g) && status === 'done') set('closed');
+    // Closing on its own ends the conversation too (its memory and any half-asked question), as the X does.
+    if (alive(g) && status === 'done') { d.cancel(); set('closed'); }
   }
 
   async function respond(g: number, r: Reply) {
@@ -109,13 +114,14 @@ export function createSession(d: SessionDeps) {
     if (r.error === 'unsupported' || r.error === 'language-not-supported' || r.error === 'start-failed') return toTyping(g, 'noMic');
     const text = r.text.trim();
     if (!text) {
-      if (open) return finish(g, { text: '', buttons: [] });
+      if (open || held) { held = false; return finish(g, { text: '', buttons: [] }); }
       silences++;
       if (silences >= 2) return close();
       await say(g, L('कुछ सुनाई नहीं दिया, फिर से बोलिए।', "I didn't hear anything, please say it again."));
       return listenLoop(g);
     }
     silences = 0;
+    held = false;
     d.onTurn('me', text);
     if (isStop(text)) return close();
     set('thinking');
@@ -124,7 +130,8 @@ export function createSession(d: SessionDeps) {
     return respond(g, reply);
   }
 
-  function open() {
+  /** greet: false (Space bar) listens at once, with no greeting first. */
+  function open({ greet = true }: { greet?: boolean } = {}) {
     if (status !== 'closed') return;
     gen++;
     const g = gen;
@@ -132,9 +139,9 @@ export function createSession(d: SessionDeps) {
     silences = 0;
     mode = d.canListen() ? 'voice' : 'typing';
     d.onNotice(mode === 'typing' ? 'noMic' : null);
-    set('speaking');
+    set(greet ? 'speaking' : 'listening');
     void (async () => {
-      await say(g, d.greeting());
+      if (greet) await say(g, d.greeting());
       listenNext = false;
       if (!alive(g)) return;
       if (mode === 'typing') set('typing'); else await listenLoop(g);
@@ -192,5 +199,18 @@ export function createSession(d: SessionDeps) {
     void listenLoop(g);
   }
 
-  return { open, close, input, typing, talk, status: () => status };
+  /** Space held down: listen now, from any state (closed: open with no greeting; speaking: cut it short). */
+  function hold() {
+    held = true;
+    if (status === 'closed') return open({ greet: false });
+    if (status === 'listening') return;
+    // Still working out the answer: listen once it has been said.
+    if (status === 'thinking') { listenNext = true; return; }
+    talk();
+  }
+  /** Space released: the turn ends now and what was said is used (no waiting for quiet). */
+  function release() {
+    if (status === 'listening') mic?.stop();
+  }
+  return { open, close, input, typing, talk, hold, release, status: () => status };
 }
