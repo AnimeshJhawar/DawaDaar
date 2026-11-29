@@ -1,12 +1,13 @@
-import { lowStock } from '../domain/inventory';
 import { getState } from '../store/store';
 import { cancelPending, endConversation, getPending, handleAsync, setVoiceSession } from '../voice/conversation';
 import { route } from '../voice/brain';
 import { catalogueFor } from './catalogue';
 import { createSession, voiceActive } from '../voice/session';
 import { beep, canListen, listenOnce, onVoiceStuck, speakAsync } from '../voice/speech';
-import { canRecord, cloudListen, cloudSpeak, loadEngines, shopTerms, stopCloudSpeaking, voiceEngines } from '../voice/cloud';
-import { addTurn, connectAssistant, resetTurns, say, setInterim, setNotice, setStatus, showReply } from './ui';
+import { canRecord, cloudListen, cloudSpeak, loadEngines, shopTerms, stopCloudSpeaking, voiceEngines, warmSpeech } from '../voice/cloud';
+import { getOwner } from '../data/profile';
+import { greetingText } from '../voice/greeting';
+import { addTurn, connectAssistant, resetTurns, say, setInterim, setNotice, setSpokenPart, setStatus, showReply } from './ui';
 import { createSpaceTalk } from './spaceTalk';
 
 let greeted = false;
@@ -19,19 +20,22 @@ function greeting(): string {
   greeted = true;
   const s = getState();
   const waiting = s.requests.reduce((n, r) => n + r.items.filter((i) => i.status === 'pending').length, 0);
-  const low = lowStock(s.meds, s.batches).length;
-  const nudge = waiting
-    ? L(`${waiting} ग्राहक जवाब का इंतज़ार कर रहे हैं।`, `${waiting} customer ${waiting === 1 ? 'request is' : 'requests are'} waiting.`)
-    : low ? L(`${low} दवाएं कम हैं।`, `${low} medicines are running low.`) : '';
-  return `${L('नमस्ते!', 'Hello!')} ${nudge} ${L('बोलिए, क्या करना है?', 'What would you like to do?')}`.replace(/\s+/g, ' ');
+  // By name (founder, 29 Nov): "नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?"
+  return greetingText(getOwner()?.name ?? null, lang(), waiting);
 }
 
 // Sarvam through brain when it is on (listens to Hindi-English mix, speaks without Chrome's voice); else the browser.
-void loadEngines();
+// Lines said often are made ready once, so they play at once (founder, 29 Nov: quicker voice-to-voice). If a line here
+// drifts from its source it is simply fetched when said, as any other line.
+const OFTEN = {
+  hi: ['जी, बोलिए।', 'ठीक है।', 'दवा, बिल, स्टॉक, ऑर्डर या उधार, किस बारे में?', 'कुछ सुनाई नहीं दिया, फिर से बोलिए।'],
+  en: ['Yes, go ahead.', 'OK.', 'Medicines, bills, stock, orders or credit: which one?', "I didn't hear anything, please say it again."],
+};
+void loadEngines().then((e) => { if (e.tts) void warmSpeech(OFTEN[lang()], lang()); });
 const useCloudEars = () => voiceEngines().stt !== null && canRecord();
 
 export const assistant = createSession({
-  speak: (text) => (voiceEngines().tts ? cloudSpeak(text, lang()) : speakAsync(text, lang())),
+  speak: (text) => (voiceEngines().tts ? cloudSpeak(text, lang(), setSpokenPart) : speakAsync(text, lang())),
   stopSpeaking: stopCloudSpeaking,
   listen: (onInterim) => {
     beep();

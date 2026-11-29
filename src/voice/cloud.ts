@@ -81,11 +81,27 @@ export function chunks(text: string): string[] {
     }
     if (piece) add(piece);
   }
+  // The first sound comes sooner (founder, 29 Nov): a long first sentence is spoken in two halves, at its first comma.
+  const first = out[0];
+  const at = first && first.length > 70 ? first.indexOf(', ', 15) : -1;
+  if (at > 0) out.splice(0, 1, first.slice(0, at + 1), first.slice(at + 2));
   return out;
 }
 
 /** Asks brain to speak a line; null when it cannot (the browser voice speaks then). */
+/** Lines said often ("जी, बोलिए।", "ठीक है।"), fetched once and kept on the device, so they play at once. */
+const warm = new Map<string, Promise<Blob | null>>();
+export async function warmSpeech(lines: string[], lang: Lang): Promise<void> {
+  await Promise.all(lines.map((l) => {
+    const key = `${lang}|${l}`;
+    if (!warm.has(key)) warm.set(key, fetchSpeech(l, lang).then((b) => { if (!b) warm.delete(key); return b; }));
+    return warm.get(key);
+  }));
+}
+
 export async function fetchSpeech(text: string, lang: Lang, fetchImpl: typeof fetch = fetch): Promise<Blob | null> {
+  const kept = warm.get(`${lang}|${text}`);
+  if (kept) { const b = await kept; if (b) return b; }
   try {
     const r = await fetchImpl('/api/speak', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: forSpeech(text, lang).trim(), lang }), signal: withTimeout(8000) });
     if (!r.ok) return null;
@@ -135,21 +151,25 @@ function play(blob: Blob, mine: number): Promise<boolean> {
 }
 
 /** Speaks a reply with brain's voice, the next piece fetched while one plays; the browser voice if brain cannot. */
-export async function cloudSpeak(text: string, lang: Lang): Promise<void> {
+/** onPart: the sentence (an index into chunks(text)) being spoken now, and null when the reply has been spoken. */
+export async function cloudSpeak(text: string, lang: Lang, onPart: (i: number | null) => void = () => {}): Promise<void> {
   const mine = ++speaking;
   const parts = chunks(text);
   let next = parts.length ? fetchSpeech(parts[0], lang) : null;
-  for (let i = 0; i < parts.length; i++) {
-    const blob = await next;
-    if (mine !== speaking) return;
-    next = i + 1 < parts.length ? fetchSpeech(parts[i + 1], lang) : null;
-    if (i > 0) { await new Promise((r) => setTimeout(r, PAUSE_MS)); if (mine !== speaking) return; }
-    // No audio from brain, or the page may not play sound: the rest of the reply goes to the browser voice.
-    if (!blob || !(await play(blob, mine))) {
-      if (mine === speaking) await speakAsync(parts.slice(i).join(' '), lang);
-      return;
+  try {
+    for (let i = 0; i < parts.length; i++) {
+      const blob = await next;
+      if (mine !== speaking) return;
+      next = i + 1 < parts.length ? fetchSpeech(parts[i + 1], lang) : null;
+      if (i > 0) { await new Promise((r) => setTimeout(r, PAUSE_MS)); if (mine !== speaking) return; }
+      onPart(i);
+      // No audio from brain, or the page may not play sound: the rest of the reply goes to the browser voice.
+      if (!blob || !(await play(blob, mine))) {
+        if (mine === speaking) await speakAsync(parts.slice(i).join(' '), lang);
+        return;
+      }
     }
-  }
+  } finally { if (mine === speaking) onPart(null); }
 }
 
 export const canRecord = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';

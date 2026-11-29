@@ -126,7 +126,7 @@ describe('the AI returns an action, the app checks it and asks once', () => {
     const open = new Set(store.getState().orders.filter((o) => o.status === 'open').map((o) => o.medicineId));
     const m = store.getState().meds.find((x) => !open.has(x.id))!;
     const { ask, calls } = routeOf({ kind: 'action', action: 'order.add', details: { medicine: m.name }, sure: true });
-    const r = await conv.handleAsync('जो कल बोला था वो कर दो', ask);
+    const r = await conv.handleAsync(`${m.name} वाला काम कर दो जो कल किया था`, ask);
     expect(calls).toHaveLength(1);
     expect(r.text).toBe(`${m.nameHi} ऑर्डर बुक में डालूँ?`);
     expect(r.buttons.map((b) => b.intent.type)).toEqual(['yes', 'no']);
@@ -138,14 +138,14 @@ describe('the AI returns an action, the app checks it and asks once', () => {
   });
   it('a quantity the line never said is dropped and asked for', async () => {
     const { ask } = routeOf({ kind: 'action', action: 'order.add', details: { medicine: 'Zincovit', qty: 1 }, sure: true });
-    await conv.handleAsync('जो कल बोला था वो कर दो', ask);
+    await conv.handleAsync('zincovit वाला काम कर दो जो कल किया था', ask);
     conv.press({ type: 'yes' });
     expect(conv.getPending()?.kind).toBe('qty');
   });
   it('a medicine the shop does not have is said back with close names, and nothing is saved', async () => {
     const before = snapshot();
     const { ask } = routeOf({ kind: 'action', action: 'bill.add', details: { medicine: 'Xyzzy', qty: 2 }, sure: true });
-    const r = await conv.handleAsync('वो नई वाली दवा दो पत्ते दे दो', ask);
+    const r = await conv.handleAsync('वो xyzzy वाली दो पत्ते दे दो', ask);
     expect(r.text).toMatch(/Xyzzy.*लिस्ट में नहीं/);
     expect(snapshot()).toBe(before);
   });
@@ -165,7 +165,7 @@ describe('the AI returns an action, the app checks it and asks once', () => {
   });
   it('sure:false on a read-only action is a yes/no question', async () => {
     const { ask } = routeOf({ kind: 'action', action: 'ask.stock', details: { medicine: 'Zincovit' }, sure: false });
-    const r = await conv.handleAsync('कल वाली बात याद है ना', ask);
+    const r = await conv.handleAsync('zincovit की बात याद है ना कल वाली', ask);
     expect(r.buttons.map((b) => b.intent.type)).toEqual(['yes', 'no']);
   });
   it('an unknown action is never acted on', async () => {
@@ -266,7 +266,7 @@ describe('final review: names from the AI', () => {
   it('a weak match is said back as not on the list, with the close name as a button', async () => {
     const before = snapshot();
     const { ask } = routeOf({ kind: 'action', action: 'ask.stock', details: { medicine: 'Zincovid' }, sure: true });
-    const r = await conv.handleAsync('जो कल बोला था वो कर दो', ask);
+    const r = await conv.handleAsync('zincovid वाला काम कर दो जो कल किया था', ask);
     expect(r.text).toMatch(/Zincovid.*लिस्ट में नहीं/);
     expect(snapshot()).toBe(before);
   });
@@ -276,5 +276,47 @@ describe('final review: names from the AI', () => {
     expect(r.text).toMatch(/किस दवा/);
     await say('डोलो');
     expect(conv.getPending()?.kind).toBe('qty');
+  });
+});
+
+describe('"register" is ambiguous (order book or bill), even with a pronoun', () => {
+  it('after a stock answer, "register में डाल दो इसको" asks which, and the bill is untouched', async () => {
+    await say('डोलो कितना बचा है');
+    const before = snapshot();
+    const { ask, calls } = routeOf({ kind: 'choices', actions: ['order.add', 'bill.add'] });
+    const r = await conv.handleAsync('register में डाल दो इसको', ask);
+    expect(calls).toHaveLength(1);
+    expect(r.buttons.map((b) => b.intent.type)).toEqual(['order.add', 'bill.add']);
+    expect(snapshot()).toBe(before);
+  });
+  it('a clear place still works: "इसको order book में डाल दो"', async () => {
+    await say('डोलो कितना बचा है');
+    await say('इसको order book में डाल दो');
+    expect(conv.getPending()?.kind).toBe('qty');
+  });
+});
+
+describe('the AI can never pick a medicine for a symptom', () => {
+  it('a name the AI returns that was not said (nor just discussed) is ignored: it asks which medicine', async () => {
+    const before = snapshot();
+    const { ask } = routeOf({ kind: 'action', action: 'bill.add', details: { medicine: 'Dolo 650' }, sure: true });
+    const r = await conv.handleAsync('भैया बुखार वाली दवा दे दो कोई अच्छी सी', ask);
+    expect(r.text).not.toMatch(/डोलो/);
+    expect(r.text).toMatch(/किस दवा/);
+    expect(snapshot()).toBe(before);
+  });
+  it('a name that was said, even misspelt by the recognizer, still counts', async () => {
+    const { ask } = routeOf({ kind: 'action', action: 'ask.stock', details: { medicine: 'Zincovit' }, sure: true });
+    const r = await conv.handleAsync('यार वो zincovit वाली का क्या हाल है बताओ', ask);
+    expect(r.text).toMatch(/जिंकोविट/);
+  });
+});
+
+describe('"register" with a medicine name asks order book or bill (round 3)', () => {
+  it('"रजिस्टर में लिख लो मोंटेयर एलसी" asks which, saving nothing', async () => {
+    const before = snapshot();
+    const r = await say('रजिस्टर में लिख लो मोंटेयर एलसी');
+    expect(r.buttons.map((b) => b.intent.type)).toEqual(['order.add', 'bill.add']);
+    expect(snapshot()).toBe(before);
   });
 });

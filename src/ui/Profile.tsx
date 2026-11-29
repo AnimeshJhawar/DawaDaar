@@ -1,15 +1,20 @@
 import { Store } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { OWNER } from '../data/profile';
+import { getOwner } from '../data/profile';
+import { useOwner } from './owner';
 import type { Lang } from '../domain/types';
 import { t } from '../i18n/strings';
 import { toggleTheme } from './theme';
 import { setScreen } from './ui';
 
+/** The name given on first open; a neutral fallback until then. */
+const who = (lang: Lang) => getOwner() ?? { name: lang === 'hi' ? 'आप' : 'You', initials: lang === 'hi' ? 'आ' : 'Y' };
+
 function Avatar({ size = 36 }: { size?: number }) {
+  useOwner();
   return (
     <span aria-hidden style={{ width: size, height: size }} className="grid shrink-0 place-items-center rounded-full bg-saffron text-base font-bold text-saffron-ink ring-2 ring-green/40">
-      {OWNER.initials}
+      {who('en').initials}
     </span>
   );
 }
@@ -20,6 +25,8 @@ const RoleBadge = ({ lang }: { lang: Lang }) => (
 
 /** Header: who is signed in (a demo account, no login). Opens a small account menu. */
 export function ProfileChip({ lang, shop }: { lang: Lang; shop: string }) {
+  useOwner();
+  const OWNER = who(lang);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -63,6 +70,8 @@ export function ProfileChip({ lang, shop }: { lang: Lang; shop: string }) {
 
 /** Sidebar footer: the signed-in owner and the shop. */
 export function ProfileCard({ lang, shop }: { lang: Lang; shop: string }) {
+  useOwner();
+  const OWNER = who(lang);
   return (
     <div className="flex items-center gap-3 border-t border-line pt-3">
       <Avatar size={36} />

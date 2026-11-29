@@ -127,7 +127,7 @@ describe('a late AI answer never lands on a turn that moved on (review C1, C2)',
   it('sends no medicine or customer list, however big the shop (understanding v2)', async () => {
     for (let i = 0; i < 320; i++) store.addMedicine({ name: `Zed ${i}`, nameHi: `ज़ेड ${i}`, salt: 'x', unit: 'strip', packSize: 10, mrp: 10, reorderLevel: 1, defaultSupplierId: null });
     const { ask, calls } = answer({ kind: 'unsure' });
-    await conv.handleAsync('वो डोलोवाली नई', ask);
+    await conv.handleAsync('वो नई वाली जो कल आई थी', ask);
     expect(JSON.stringify(calls[0])).not.toContain('Zed');
   });
 });

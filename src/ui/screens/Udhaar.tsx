@@ -1,10 +1,11 @@
-import { MessageCircle, UserPlus } from 'lucide-react';
+import { MessageCircle, Phone, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { balance } from '../../domain/ledger';
 import { t } from '../../i18n/strings';
 import { addCustomer, addLedger, useAppState } from '../../store/store';
 import { money } from '../format';
 import { inputCls } from '../forms/Field';
+import { PersonIcon, phoneText } from '../Person';
 
 export default function Udhaar() {
   const s = useAppState((x) => x);
@@ -13,6 +14,7 @@ export default function Udhaar() {
   const [open, setOpen] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
   const [newName, setNewName] = useState('');
+  const [newPhone, setNewPhone] = useState('');
   const rows = s.customers.map((c) => ({ c, bal: balance(c.id, s.ledger) })).sort((a, b) => b.bal - a.bal);
   const total = rows.reduce((n, r) => n + Math.max(0, r.bal), 0);
 
@@ -29,19 +31,25 @@ export default function Udhaar() {
         <p className="text-sm opacity-90">{t('outstanding', lang)}</p>
         <p className="text-3xl font-bold">{money(total)}</p>
       </div>
-      <form onSubmit={(e) => { e.preventDefault(); if (newName.trim()) { addCustomer(newName); setNewName(''); } }} className="flex gap-2">
-        <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t('addCustomer', lang)} className={inputCls} />
+      <form onSubmit={(e) => { e.preventDefault(); if (newName.trim()) { addCustomer(newName, newPhone); setNewName(''); setNewPhone(''); } }} className="flex flex-wrap gap-2 sm:flex-nowrap">
+        <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t('addCustomer', lang)} aria-label={t('addCustomer', lang)} className={inputCls} />
+        <input value={newPhone} onChange={(e) => setNewPhone(e.target.value)} inputMode="tel" placeholder={hi ? 'मोबाइल नंबर (ज़रूरी नहीं)' : 'Mobile number (optional)'} aria-label={hi ? 'मोबाइल नंबर' : 'Mobile number'} className={`${inputCls} sm:max-w-56`} />
         <button aria-label={t('addCustomer', lang)} title={t('addCustomer', lang)} className="grid h-11 w-12 shrink-0 place-items-center rounded-xl border-2 border-green text-green"><UserPlus size={20} /></button>
       </form>
       <ul className="space-y-2">
         {rows.map(({ c, bal }) => {
           const isOpen = open === c.id;
           const entries = s.ledger.filter((e) => e.customerId === c.id).sort((a, b) => b.at - a.at);
-          const remind = `https://wa.me/?text=${encodeURIComponent(`Namaste ${c.name}, ${s.shopName} par aapka ${money(bal)} baaki hai. Dhanyavaad.`)}`;
+          // With a number, the reminder opens that customer's own WhatsApp chat.
+          const remind = `https://wa.me/${c.phone ? `91${c.phone}` : ''}?text=${encodeURIComponent(`Namaste ${c.name}, ${s.shopName} par aapka ${money(bal)} baaki hai. Dhanyavaad.`)}`;
           return (
             <li key={c.id} className="rounded-xl border border-line bg-card">
-              <button onClick={() => { setOpen(isOpen ? null : c.id); setAmount(''); }} aria-expanded={isOpen} className="flex w-full items-center justify-between px-3 py-3 text-left">
-                <span className="font-semibold">{c.name}</span>
+              <button onClick={() => { setOpen(isOpen ? null : c.id); setAmount(''); }} aria-expanded={isOpen} className="flex w-full items-center gap-3 px-3 py-3 text-left">
+                <PersonIcon />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{c.name}</span>
+                  <span className="flex items-center gap-1 text-sm text-muted">{c.phone ? <><Phone size={13} />{phoneText(c.phone)}</> : (hi ? 'नंबर नहीं है' : 'No number')}</span>
+                </span>
                 <span className={`font-bold ${bal > 0 ? 'text-danger' : 'text-muted'}`}>{money(bal)}</span>
               </button>
               {isOpen && (

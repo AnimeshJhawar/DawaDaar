@@ -1,0 +1,55 @@
+// Personal (founder, 29 Nov): the app asks the person's name once, then greets them by it, in the voice too.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { greetingText } from '../src/voice/greeting';
+
+const mem = new Map<string, string>();
+(globalThis as Record<string, unknown>).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); }, removeItem: (k: string) => { mem.delete(k); } };
+
+describe('the name', () => {
+  beforeEach(() => { mem.clear(); vi.resetModules(); });
+  it('is unknown until given, then kept on this device', async () => {
+    const p = await import('../src/data/profile');
+    expect(p.getOwner()).toBeNull();
+    p.setOwner('  animesh ');
+    expect(p.getOwner()).toEqual({ name: 'Animesh', initials: 'A' });
+    vi.resetModules();
+    const again = await import('../src/data/profile');
+    expect(again.getOwner()?.name).toBe('Animesh');
+  });
+  it('a blank name is not saved', async () => {
+    const p = await import('../src/data/profile');
+    p.setOwner('   ');
+    expect(p.getOwner()).toBeNull();
+  });
+});
+
+describe('the spoken greeting', () => {
+  it('uses the name, in Hindi and English', () => {
+    expect(greetingText('Animesh', 'hi', 0)).toBe('नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?');
+    expect(greetingText('Animesh', 'en', 0)).toBe('Hi Animesh, how can I help you today?');
+  });
+  it('mentions customers waiting for an answer', () => {
+    expect(greetingText('Animesh', 'hi', 2)).toBe('नमस्ते Animesh! 2 ग्राहक जवाब का इंतज़ार कर रहे हैं। बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?');
+  });
+  it('works without a name', () => {
+    expect(greetingText(null, 'hi', 0)).toBe('नमस्ते! बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?');
+  });
+});
+
+describe('the demo shop', () => {
+  it('only credit bills add to a customer\'s credit, even when a cash bill carries their name', async () => {
+    const { demoState } = await import('../src/data/seed');
+    const s = demoState(new Date(2026, 10, 29, 18));
+    const credit = new Set(s.bills.filter((b) => b.payment === 'udhaar').map((b) => b.id));
+    expect(s.bills.some((b) => b.payment !== 'udhaar' && b.customerId)).toBe(true);
+    expect(s.ledger.filter((e) => e.billId).every((e) => credit.has(e.billId!))).toBe(true);
+  });
+});
+
+describe('first visit (founder, 29 Nov: the landing page is English first, Hindi one tap away)', () => {
+  it('a new shop starts in English', async () => {
+    const { demoState, emptyState } = await import('../src/data/seed');
+    expect(demoState(new Date()).lang).toBe('en');
+    expect(emptyState().lang).toBe('en');
+  });
+});

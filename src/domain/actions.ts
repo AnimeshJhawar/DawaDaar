@@ -51,9 +51,11 @@ export const ACTIONS: Action[] = [
     ask: { hi: (n) => `${n} मिस नोट करूँ?`, en: (n) => `Note ${n} as a missed sale?` },
     which: { hi: 'किस दवा की बिक्री छूटी? नाम बोलिए।', en: 'Which medicine was missed? Say its name.' },
     examples: ['मिस नोट करो', 'missed sale लिखो', 'note as missed', 'छूटी बिक्री लिखो'] },
-  { id: 'ask.udhaar', label: { hi: 'उधार बाकी', en: 'Udhaar due' }, means: "say how much a customer owes (udhaar)", needs: ['customer'], optional: [], asks: false, changes: false,
+  { id: 'ask.udhaar', label: { hi: 'उधार बाकी', en: 'Credit due' }, means: "say how much a customer owes (udhaar)", needs: ['customer'], optional: [], asks: false, changes: false,
     examples: ['कितना बाकी है', 'how much do they owe', 'उधार कितना है', 'कितना उधार है'] },
-  { id: 'udhaar.give', label: { hi: 'उधार लिखें', en: 'Add udhaar' }, means: "add an amount to a customer's udhaar", needs: ['customer', 'amount'], optional: [], asks: true, changes: true,
+  { id: 'ask.udhaarAll', label: { hi: 'कुल उधार', en: 'Total credit' }, means: "say the whole shop's credit (udhaar): total money customers owe, money stuck in the market, who owes the most", needs: [], optional: [], asks: false, changes: false,
+    examples: ['सबका उधार बताओ', 'total udhaar batao', 'कुल उधार बताओ', 'how much udhaar is due in all'] },
+  { id: 'udhaar.give', label: { hi: 'उधार लिखें', en: 'Add credit' }, means: "add an amount to a customer's udhaar", needs: ['customer', 'amount'], optional: [], asks: true, changes: true,
     examples: ['उधार लिख दो', 'खाते में लिख दो', 'add to udhaar'] },
   { id: 'udhaar.pay', label: { hi: 'जमा लिखें', en: 'Record payment' }, means: 'record money a customer paid back', needs: ['customer', 'amount'], optional: [], asks: true, changes: true,
     examples: ['पैसे जमा कर दो', 'उधार चुका दिया', 'record a payment'] },
@@ -61,9 +63,9 @@ export const ACTIONS: Action[] = [
     examples: ['आज का हिसाब', "today's summary", 'दिन कैसा रहा', 'आज कैसा रहा'] },
   { id: 'ask.sales', label: { hi: 'आज की सेल', en: "Today's sales" }, means: "say today's sales", needs: [], optional: [], asks: false, changes: false,
     examples: ['आज कितनी सेल हुई', 'आज की बिक्री', "today's sales"] },
-  { id: 'ask.expiry', label: { hi: 'एक्सपायरी', en: 'Expiry' }, means: 'say which medicines expire soon', needs: [], optional: [], asks: false, changes: false,
+  { id: 'ask.expiry', label: { hi: 'एक्सपायरी', en: 'Expiry' }, means: 'say which medicines expire soon (date nikalne wali, expiry aane wali)', needs: [], optional: [], asks: false, changes: false,
     examples: ['क्या एक्सपायर हो रहा है', 'expiry कब है', 'what is expiring', 'कौन सी दवा एक्सपायर होगी'] },
-  { id: 'ask.low', label: { hi: 'कम स्टॉक', en: 'Low stock' }, means: 'say which medicines are running low', needs: [], optional: [], asks: false, changes: false,
+  { id: 'ask.low', label: { hi: 'कम स्टॉक', en: 'Low stock' }, means: 'say which medicines are running low or already out of stock (khatam, zero pe)', needs: [], optional: [], asks: false, changes: false,
     examples: ['कौन सी दवा कम है', 'क्या कम है', 'what is running low', 'क्या क्या खत्म होने वाला है'] },
   { id: 'nav', label: { hi: 'स्क्रीन खोलें', en: 'Open a screen' }, means: 'open a screen (home, bill, stock, orders, udhaar, reports, settings, help)', needs: ['screen'], optional: [], asks: false, changes: false,
     examples: ['वो पेज खोलो', 'screen खोलो', 'open the page'] },
@@ -71,6 +73,11 @@ export const ACTIONS: Action[] = [
 
 /** The action list as the AI sees it: one short line each. */
 export const ACTION_LINES = ACTIONS.map((a) => `${a.id}: ${a.means}${a.needs.length || a.optional.length ? ` (${[...a.needs, ...a.optional.map((o) => `${o}?`)].join(', ')})` : ''}`);
+
+/** Places that could be the order book or the bill ("register में डाल दो"): never decided by a guess. */
+export const AMBIGUOUS_PLACE = new Set(['register', 'रजिस्टर', 'रेजिस्टर', 'copy', 'कॉपी', 'diary', 'डायरी', 'khata book'].map((w) => canon(w)));
+/** Words that say which one it is. */
+export const CLEAR_PLACE = new Set(['order', 'ऑर्डर', 'orders', 'मंगवा', 'मंगवाना', 'मंगवाने', 'bill', 'बिल'].map((w) => canon(w)));
 
 export const actionById = (id: string) => ACTIONS.find((a) => a.id === id) ?? null;
 

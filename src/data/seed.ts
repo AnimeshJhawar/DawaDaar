@@ -58,10 +58,11 @@ function rng(seed: number) {
 const month = (d: Date, plus: number) => { const x = new Date(d.getFullYear(), d.getMonth() + plus, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
 
 export function emptyState(): AppState {
-  return { version: 1, lang: 'hi', shopName: 'Balaji Medical Store', meds: [], batches: [], bills: [], demand: [], stockouts: [], orders: [], suppliers: [], customers: [], ledger: [], requests: [], activity: [], openBill: [] };
+  return { version: 1, lang: 'en', shopName: 'Balaji Medical Store', meds: [], batches: [], bills: [], demand: [], stockouts: [], orders: [], suppliers: [], customers: [], ledger: [], requests: [], activity: [], openBill: [] };
 }
 
-const SUPPLIERS = [{ id: 's-lakshmi', name: 'Lakshmi Traders', phone: null }, { id: 's-aastha', name: 'Aastha Medicos', phone: null }, { id: 's-shree', name: 'Shree Pharma Distributors', phone: null }];
+// Demo phone numbers (not real people): every card on screen has something in it (founder, 29 Nov).
+const SUPPLIERS = [{ id: 's-lakshmi', name: 'Lakshmi Traders', phone: '9810000101' }, { id: 's-aastha', name: 'Aastha Medicos', phone: '9810000102' }, { id: 's-shree', name: 'Shree Pharma Distributors', phone: '9810000103' }];
 // Stock levels that make the demo interesting: out of stock, low, and a few expiring soon.
 const ZERO = new Set(['crocin650', 'zincovit']);
 const LOW = new Set(['pan40', 'allegra120', 'montairlc', 'electral']);
@@ -86,8 +87,8 @@ export function demoState(today: Date = new Date()): AppState {
   }
   s.batches = batches;
   s.customers = [
-    { id: 'c-sharma', name: 'शर्मा जी', phone: null }, { id: 'c-gupta', name: 'गुप्ता जी', phone: null },
-    { id: 'c-ramesh', name: 'रमेश वर्मा', phone: null }, { id: 'c-sunita', name: 'सुनीता दीदी', phone: null },
+    { id: 'c-sharma', name: 'शर्मा जी', phone: '9820000201' }, { id: 'c-gupta', name: 'गुप्ता जी', phone: '9820000202' },
+    { id: 'c-ramesh', name: 'रमेश वर्मा', phone: '9820000203' }, { id: 'c-sunita', name: 'सुनीता दीदी', phone: '9820000204' },
   ];
   const bills: Bill[] = [];
   const ledger: LedgerEntry[] = [];
@@ -110,10 +111,13 @@ export function demoState(today: Date = new Date()): AppState {
       const total = lines.reduce((n, l) => n + l.amount, 0);
       const roll = r();
       const udhaar = roll > 0.92;
-      const customerId = udhaar ? s.customers[Math.floor(r() * 3)].id : null;
+      // Some cash and UPI bills carry a regular's name too, so the bill list shows who each bill was for; the pick
+      // uses no random draw, so the rest of the demo shop stays exactly as it was.
+      const customerId = udhaar ? s.customers[Math.floor(r() * 3)].id : (day * 7 + b) % 3 === 0 ? s.customers[(day + b) % 4].id : null;
       const id = `bill-${day}-${b}`;
-      bills.push({ id, at, lines, total, payment: udhaar ? 'udhaar' : roll > 0.6 ? 'upi' : 'cash', customerId });
-      if (customerId) ledger.push({ id: `l-${id}`, customerId, at, amount: total, billId: id });
+      // About two in three demo bills were made by voice (no random draw, so the rest of the shop stays the same).
+      bills.push({ id, at, lines, total, payment: udhaar ? 'udhaar' : roll > 0.6 ? 'upi' : 'cash', customerId, byVoice: (day * 5 + b) % 3 !== 0 });
+      if (udhaar && customerId) ledger.push({ id: `l-${id}`, customerId, at, amount: total, billId: id });
     }
   }
   s.bills = bills.sort((a, b) => a.at - b.at);
@@ -127,6 +131,11 @@ export function demoState(today: Date = new Date()): AppState {
   const orders: OrderLine[] = [
     { id: 'o-zincovit', medicineId: 'zincovit', qty: 10, supplierId: 's-lakshmi', status: 'open', at: ago(1) },
     { id: 'o-pan40', medicineId: 'pan40', qty: 6, supplierId: 's-shree', status: 'open', at: ago(0) },
+    { id: 'o-allegra', medicineId: 'allegra120', qty: 10, supplierId: 's-aastha', status: 'open', at: ago(0) },
+    { id: 'o-ecosprin', medicineId: 'ecosprin75', qty: 20, supplierId: 's-aastha', status: 'open', at: ago(1) },
+    { id: 'o-thyronorm', medicineId: 'thyronorm50', qty: 5, supplierId: 's-lakshmi', status: 'open', at: ago(2) },
+    { id: 'o-shelcal', medicineId: 'shelcal500', qty: 15, supplierId: 's-shree', status: 'sent', at: ago(3) },
+    { id: 'o-digene', medicineId: 'digene', qty: 6, supplierId: 's-lakshmi', status: 'sent', at: ago(4) },
   ];
   s.orders = orders;
   s.requests = [{ id: 'r-1', at: ago(0), transcript: 'मुझे टेल्मा 40 चाहिए', audio: null, items: [{ medicineId: 'telma40', status: 'pending', demandId: null }] }];

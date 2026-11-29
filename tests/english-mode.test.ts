@@ -106,8 +106,8 @@ describe('Hinglish in English mode', () => {
 
 // Changed 29 Nov on purpose: the voice says what the opened screen is ("This is Udhaar..."), a guide, not "Opened".
 describe('navigation says which screen it opened and what is on it', () => {
-  it('"take me to udhaar" says "This is Udhaar."', async () => {
-    expect((await say('take me to udhaar')).text).toMatch(/^This is Udhaar\./);
+  it('"take me to udhaar" says "This is Credit." (English says Credit, 29 Nov)', async () => {
+    expect((await say('take me to udhaar')).text).toMatch(/^This is Credit\./);
   });
   it('in Hindi, "स्टॉक दिखाओ" says "यह स्टॉक है।"', async () => {
     store.setLang('hi');

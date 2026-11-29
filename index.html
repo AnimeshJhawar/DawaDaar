@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="hi" translate="no">
+<html lang="en" translate="no">
   <head>
     <meta charset="UTF-8" />
     <!-- The app has its own Hindi/English switch; browser translation turned उधार into "Loan" and "Borrow". -->
@@ -11,7 +11,7 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>DawaDaar</title>
     <!-- Apply a saved theme before the first paint, so the page does not flash the other theme. -->
-    <script>try { var t = localStorage.getItem('dawadar-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
+    <script>try { var t = localStorage.getItem('dawadar-theme'); document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light'; } catch (e) {}</script>
   </head>
   <body>
     <div id="root"></div>

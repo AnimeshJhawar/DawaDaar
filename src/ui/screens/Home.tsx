@@ -35,7 +35,7 @@ export default function Home() {
   const examples = hi ? ['दो पत्ते डोलो, एक क्रोसिन', 'ज़िंकोविट नहीं है', 'शर्मा जी का दो सौ उधार'] : ['two strips dolo and one crocin', 'no zincovit', 'sharma owes two hundred'];
   const recent = s.bills.slice(-6).reverse();
   const time = (at: number) => new Date(at).toLocaleTimeString(hi ? 'hi-IN' : 'en-IN', { hour: 'numeric', minute: '2-digit' });
-  const pay = { cash: [L('नकद', 'Cash'), 'bg-line text-ink'], upi: ['UPI', 'bg-green/10 text-green'], udhaar: [L('उधार', 'Udhaar'), 'bg-blue/10 text-blue'] } as const;
+  const pay = { cash: [L('नकद', 'Cash'), 'bg-line text-ink'], upi: ['UPI', 'bg-green/10 text-green'], udhaar: [L('उधार', 'Credit'), 'bg-blue/10 text-blue'] } as const;
 
   return (
     <div className="space-y-4">
@@ -44,9 +44,9 @@ export default function Home() {
         <div className="flex items-center gap-3">
           <button onClick={openAssistant} aria-label={L('बोलिए', 'Tap and talk')} title={L('बोलिए', 'Tap and talk')} className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-saffron text-saffron-ink shadow ring-4 ring-saffron/25"><Mic size={26} /></button>
           <div className="min-w-0 flex-1">
-            <p className="text-lg font-bold leading-tight">{L('बोलकर काम करें', 'Tap and talk')}</p>
-            <p className="text-sm text-muted md:hidden">{L('बिल, स्टॉक या उधार। हिंदी या अंग्रेज़ी।', 'Bill, stock or udhaar. Hindi or English.')}</p>
-            <p className="hidden text-sm text-muted md:block">{L('बिल, स्टॉक, उधार: हिंदी या अंग्रेज़ी में। सेव से पहले पढ़कर सुनाऊँगी।', 'Bills, stock, udhaar, in Hindi or English. I read it back before saving.')}</p>
+            <p className="text-lg font-bold leading-tight">{L('बोलकर काम करें', 'Talk to DawaDaar')}</p>
+            <p className="text-sm text-muted md:hidden">{L('बिल, स्टॉक या उधार। हिंदी या अंग्रेज़ी।', 'Bill, stock or credit. Hindi or English.')}</p>
+            <p className="hidden text-sm text-muted md:block">{L('माइक दबाएं या Space दबाकर रखें। बिल, स्टॉक, उधार: हिंदी, अंग्रेज़ी या दोनों मिलाकर। सेव से पहले पढ़कर सुनाऊँगी।', 'Tap the mic or hold Space. Bills, stock, credit: Hindi, English or both mixed. I read it back before saving.')}</p>
           </div>
           <button onClick={() => tryLine(hi ? 'आज का हिसाब' : "today's summary")} aria-label={L('हिसाब सुनिए', 'Hear summary')} title={L('हिसाब सुनिए', 'Hear summary')} className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-card px-3 font-semibold md:px-4">
             <Volume2 size={18} /><span className="text-sm md:hidden">{L('हिसाब', 'Summary')}</span><span className="hidden md:inline">{L('हिसाब सुनिए', 'Hear summary')}</span>
@@ -68,7 +68,7 @@ export default function Home() {
             {n.vsYesterday !== null && <p className={`text-sm font-semibold ${n.vsYesterday >= 0 ? 'text-green' : 'text-danger'}`}>{n.vsYesterday >= 0 ? '↑' : '↓'} {Math.abs(n.vsYesterday)}% {L('कल से', 'vs yesterday')}</p>}
           </div>
           <Stat label={L('बिल', 'Bills')} value={String(n.bills)} sub={L(`${n.byVoice} बोलकर`, `${n.byVoice} by voice`)} />
-          <Stat label={L('उधार बाकी', 'Udhaar due')} value={money(n.udhaarDue)} sub={L(`${n.udhaarCustomers} ग्राहक`, `${n.udhaarCustomers} customers`)} />
+          <Stat label={L('उधार बाकी', 'Credit due')} value={money(n.udhaarDue)} sub={L(`${n.udhaarCustomers} ग्राहक`, `${n.udhaarCustomers} customers`)} />
           <Stat label={L('छूटी बिक्री', 'Missed sales')} value={String(n.missed)} sub={L('स्टॉक में नहीं', 'Not in stock')} subTone="text-danger" />
           <div className="col-span-3 md:col-span-1 md:p-4">
             <button onClick={() => setScreen('bill')} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-green px-5 font-semibold text-green-ink md:w-auto"><Plus size={20} />{L('नया बिल', 'New bill')}</button>

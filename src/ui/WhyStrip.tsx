@@ -7,7 +7,7 @@ export default function WhyStrip() {
   const L = (h: string, e: string) => (hi ? h : e);
   const cards = [
     { icon: TriangleAlert, title: L('मुश्किल', 'The problem'),
-      text: L('भीड़ में टाइप करने का समय नहीं होता। जो दवा नहीं थी और जो उधार दिया, वो लिखा ही नहीं जाता।', 'A busy counter has no time to type. Medicines customers asked for, and udhaar given, never get written down.') },
+      text: L('भीड़ में टाइप करने का समय नहीं होता। जो दवा नहीं थी और जो उधार दिया, वो लिखा ही नहीं जाता।', 'A busy counter has no time to type. Medicines customers asked for, and credit given, never get written down.') },
     { icon: Mic, title: L('बस बोलिए', 'Just say it'),
       text: L('जैसे हेल्पर से बोलते हैं। दवादार बिल बनाता है, छूटी बिक्री लिखता है, ऑर्डर बनाता है और दिन का हिसाब सुनाता है।', 'Talk like you would to a helper. DawaDaar bills, records what you could not sell, builds the order and reads you the day.') },
     { icon: ShieldCheck, title: L('पैसा और माल सिर्फ़ "हाँ" पर', 'Money and stock move only on "yes"'),

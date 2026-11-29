@@ -151,7 +151,7 @@ export function finishBill(payment: Bill['payment'], customerId: string | null, 
     if (payment === 'udhaar' && customerId) s.ledger.push({ id: id(), customerId, at: bill.at, amount: bill.total, billId: bill.id });
     s.openBill = [];
     const who = customerId ? s.customers.find((c) => c.id === customerId)?.name ?? '' : '';
-    const pay = { cash: ['नकद', 'cash'], upi: ['UPI', 'UPI'], udhaar: [`उधार ${who}`, `udhaar ${who}`] }[payment];
+    const pay = { cash: ['नकद', 'cash'], upi: ['UPI', 'UPI'], udhaar: [`उधार ${who}`, `credit ${who}`] }[payment];
     log(s, `बिल ₹${bill.total} (${pay[0].trim()})`, `Bill ₹${bill.total} (${pay[1].trim()})`, { kind: 'bill', billId: bill.id });
     return bill;
   });
@@ -236,9 +236,10 @@ export function markSent(orderIds: string[]) {
 }
 
 // ---------- people and money ----------
-export function addCustomer(name: string): Customer {
+export function addCustomer(name: string, phone: string | null = null): Customer {
   return update((s) => {
-    const c: Customer = { id: id(), name: name.trim(), phone: null };
+    const digits = phone?.replace(/\D/g, '').slice(-10) ?? '';
+    const c: Customer = { id: id(), name: name.trim(), phone: digits.length === 10 ? digits : null };
     s.customers.push(c);
     log(s, `नया ग्राहक: ${c.name}`, `New customer: ${c.name}`, { kind: 'remove', coll: 'customers', id: c.id });
     return c;
@@ -258,7 +259,7 @@ export function addLedger(customerId: string, amount: number, billId: string | n
     s.ledger.push(e);
     const c = s.customers.find((x) => x.id === customerId);
     const n = c?.name ?? '';
-    log(s, amount >= 0 ? `${n}: ₹${amount} उधार` : `${n}: ₹${-amount} जमा`, amount >= 0 ? `${n}: ₹${amount} udhaar` : `${n}: paid ₹${-amount}`, { kind: 'remove', coll: 'ledger', id: e.id });
+    log(s, amount >= 0 ? `${n}: ₹${amount} उधार` : `${n}: ₹${-amount} जमा`, amount >= 0 ? `${n}: ₹${amount} on credit` : `${n}: paid ₹${-amount}`, { kind: 'remove', coll: 'ledger', id: e.id });
     return e;
   });
 }

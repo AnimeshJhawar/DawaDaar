@@ -17,6 +17,7 @@ beforeEach(async () => {
   store = await import('../src/store/store');
   conv = await import('../src/voice/conversation');
   await store.init();
+  store.setLang('hi'); // these tests check Hindi replies; a new shop starts in English (29 Nov)
   store.startEmpty();
 });
 

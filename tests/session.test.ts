@@ -234,6 +234,14 @@ describe('stop phrases', () => {
   it.each(['बस स्टॉप वाली दवा दो पत्ते', 'दो पत्ते डोलो', 'नहीं'])('"%s" does not stop', (t) => {
     expect(sess.isStop(t)).toBe(false);
   });
+  it.each(['कुछ नहीं', 'बस'])('"%s" gets "ठीक है।" out loud, then the panel closes (founder, 29 Nov: it felt abrupt)', async (t) => {
+    const h = harness([heard(t)]);
+    h.session.open();
+    await settle();
+    expect(h.log).toContain('speak:ठीक है।');
+    expect(h.turns.at(-1)).toBe('app:ठीक है।');
+    expect(h.session.status()).toBe('closed');
+  });
 });
 
 describe('push-to-talk and hands-free (Space bar, 29 Nov)', () => {

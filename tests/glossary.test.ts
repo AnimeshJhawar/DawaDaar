@@ -17,7 +17,7 @@ describe('no browser translation', () => {
 
 describe('one word per thing', () => {
   it.each([
-    ['Udhaar', /\b(loan|loans|borrow|borrowed|credit)\b/i],
+    ['Credit (उधार)', /\b(loan|loans|borrow|borrowed|borrowings)\b/i],
     ['Order book', /\bpurchase orders?\b/i],
     ['Supplier', /['`"][^'`"]*\b(distributors?|vendors?)\b/i],
   ])('%s is never called by another name', (_term, other) => {
@@ -31,9 +31,18 @@ describe('one word per thing', () => {
   });
 });
 
+describe('English says Credit for उधार (founder, 29 Nov)', () => {
+  it('no English half of a Hindi/English pair says "udhaar"', () => {
+    const pair = /(['"`])((?:\\.|(?!\1).)*?)\1\s*,\s*(['"`])((?:\\.|(?!\3).)*?)\3/gs;
+    const bad: string[] = [];
+    for (const f of VISIBLE) for (const m of code(f).matchAll(pair)) if (/[ऀ-ॿ]/.test(m[2]) && !/[ऀ-ॿ]/.test(m[4]) && /\budhaar\b/i.test(m[4])) bad.push(`${f}: ${m[4].slice(0, 80)}`);
+    expect(bad).toEqual([]);
+  });
+});
+
 describe('sentence case in English labels', () => {
   // Names that keep their capitals.
-  const PROPER = new Set(['DawaDaar', 'UPI', 'WhatsApp', 'Hindi', 'English', 'OK', 'MRP', 'GST', 'AI', 'Udhaar', 'Space', 'Dolo', 'Crocin', 'Help', 'Stock', 'New', 'Esc', 'I', 'ID', 'PIN', 'SMS', 'Settings']);
+  const PROPER = new Set(['DawaDaar', 'UPI', 'WhatsApp', 'Hindi', 'English', 'OK', 'MRP', 'GST', 'AI', 'Credit', 'Space', 'Dolo', 'Crocin', 'Help', 'Stock', 'New', 'Esc', 'I', 'ID', 'PIN', 'SMS', 'Settings']);
   it('short English labels in strings.ts capitalise only the first word and names', () => {
     const src = readFileSync('src/i18n/strings.ts', 'utf8');
     const bad: string[] = [];

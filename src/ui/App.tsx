@@ -1,6 +1,7 @@
 import { ChartColumn, CircleHelp, ClipboardList, House, Mic, Moon, Package, Receipt, Search, Sun, Wallet } from 'lucide-react';
 import { Component, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { OWNER } from '../data/profile';
+import { useOwner } from './owner';
+import Welcome from './Welcome';
 import { stockSummary } from '../domain/inventory';
 import type { Screen } from '../domain/types';
 import { t, type Key } from '../i18n/strings';
@@ -46,6 +47,7 @@ export default function App() {
   const meds = useAppState((s) => s.meds);
   const batches = useAppState((s) => s.batches);
   const ui = useUI();
+  const owner = useOwner();
   const sum = stockSummary(meds, batches);
   const stockAlerts = sum.low.length + sum.out.length;
 
@@ -56,6 +58,8 @@ export default function App() {
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   if (!ready) return <p className="p-6 text-lg">{t('loading', lang)}</p>;
+  // First open: ask the person's name, then greet them by it everywhere (founder, 29 Nov).
+  if (!owner) return <Welcome />;
   const Current = SCREENS[ui.screen];
   const current = NAV.find((n) => n.screen === ui.screen);
   const hi = lang === 'hi';
@@ -74,9 +78,15 @@ export default function App() {
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-card p-4 lg:flex">
         <Brand lang={lang} />
         {/* Talking works from every page; Space is its keyboard shortcut (hold to talk, double-press for hands-free). */}
-        <button onClick={openAssistant} className="mt-5 flex h-12 w-full items-center gap-3 rounded-xl bg-saffron px-3 font-bold text-saffron-ink shadow-sm">
-          <Mic size={20} /> <span className="flex-1 text-left">{t('talkTo', lang)}</span>
-          <kbd className="rounded-md bg-saffron-ink/10 px-1.5 py-0.5 text-xs font-semibold">Space</kbd>
+        <button onClick={openAssistant} className="mt-5 w-full rounded-2xl bg-saffron p-3 text-left text-saffron-ink shadow-sm">
+          <span className="flex items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-card text-saffron shadow-sm"><Mic size={22} /></span>
+            <span className="font-bold leading-tight">{t('talkTo', lang)}</span>
+          </span>
+          {/* The keyboard way, said plainly (founder, 29 Nov: judges will mostly try it on a desktop). */}
+          <span className="mt-2 flex items-center gap-1.5 text-xs font-semibold">
+            {hi ? <><kbd className="rounded-md bg-card px-1.5 py-0.5 text-ink">Space</kbd> दबाकर रखें और बोलें</> : <>Hold <kbd className="rounded-md bg-card px-1.5 py-0.5 text-ink">Space</kbd> and talk</>}
+          </span>
         </button>
         <nav className="mt-4 flex-1 space-y-1">{NAV.map(navButton)}</nav>
         <button onClick={() => setScreen('help')} className={`flex items-center gap-3 rounded-xl px-3 py-2 font-semibold ${ui.screen === 'help' ? 'bg-green/10 text-green' : 'text-muted hover:bg-bg'}`}><CircleHelp size={20} />{t('help', lang)}</button>
@@ -87,7 +97,7 @@ export default function App() {
           <div className="min-w-0 lg:hidden"><Brand lang={lang} /></div>
           <div className="hidden min-w-0 lg:block">
             {ui.screen === 'home'
-              ? <><h1 className="truncate text-xl font-bold">{greeting}, {OWNER.name}</h1><p className="text-sm text-muted">{today}</p></>
+              ? <><h1 className="truncate text-xl font-bold">{greeting}, {owner.name}</h1><p className="text-sm text-muted">{today}</p></>
               : <h1 className="text-2xl font-bold">{current ? t(current.key, lang) : t(ui.screen as Key, lang)}</h1>}
           </div>
           <SearchBox lang={lang} />
@@ -142,9 +152,9 @@ function SearchBox({ lang }: { lang: 'hi' | 'en' }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) { say(q.trim()); setQ(''); } }} className="hidden min-w-0 max-w-md flex-1 items-center gap-2 rounded-xl border border-line bg-bg px-3 lg:flex">
+    <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) { say(q.trim()); setQ(''); } }} className="hidden min-w-0 max-w-xl flex-1 items-center gap-2 rounded-xl border-2 border-line bg-card px-3 shadow-sm focus-within:border-green lg:flex">
       <Search size={18} className="shrink-0 text-muted" />
-      <input ref={box} value={q} onChange={(e) => setQ(e.target.value)} placeholder={lang === 'hi' ? 'दवा, ग्राहक, बिल खोजें या लिखकर बताएं' : 'Search medicine, customer, bill or type a command'} aria-label={lang === 'hi' ? 'खोजें' : 'Search'} className="h-10 min-w-0 flex-1 bg-transparent outline-none" />
+      <input ref={box} value={q} onChange={(e) => setQ(e.target.value)} placeholder={lang === 'hi' ? 'दवा या ग्राहक खोजें, या लिखकर बताएं: "डोलो कितना है"' : 'Search a medicine or customer, or type: "how much dolo"'} aria-label={lang === 'hi' ? 'खोजें' : 'Search'} className="h-10 min-w-0 flex-1 bg-transparent outline-none" />
       <kbd className="rounded border border-line px-1.5 text-xs text-muted">/</kbd>
     </form>
   );
