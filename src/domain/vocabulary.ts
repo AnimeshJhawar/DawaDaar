@@ -38,12 +38,12 @@ neverMedicine(['पान', 'ना', 'ने', 'नी', 'अपन', 'apan', '
   // Latin "mein" and "total" joined read like "menthol" (Vicks's salt): everyday words never match a medicine.
   'mein', 'me', 'total', 'टोटल', 'kitna', 'कितना', 'kitni', 'कितनी']);
 export const W = {
-  yes: N(['haan', 'han', 'haa', 'ha', 'हाँ', 'हां', 'हा', 'sahi', 'सही', 'theek', 'ठीक', 'yes', 'ok', 'okay', 'ओके', 'bilkul', 'बिल्कुल', 'kar do', 'कर दो', 'yeah', 'sure', 'correct', 'right', 'done', 'हो गया', 'ho gaya', 'bhej di', 'भेज दी', 'bhej diya', 'भेज दिया', 'sent']),
+  yes: N(['haan', 'han', 'haa', 'ha', 'हाँ', 'हां', 'हा', 'हान', 'सेव', 'save', 'sahi', 'सही', 'theek', 'ठीक', 'yes', 'ok', 'okay', 'ओके', 'bilkul', 'बिल्कुल', 'kar do', 'कर दो', 'yeah', 'sure', 'correct', 'right', 'done', 'हो गया', 'ho gaya', 'bhej di', 'भेज दी', 'bhej diya', 'भेज दिया', 'sent']),
   no: N(['nahi', 'nahin', 'nai', 'नहीं', 'नही', 'galat', 'गलत', 'no', 'mat', 'मत', 'rehne do', 'रहने दो', 'not', 'wrong', 'ना']),
   cancel: N(['रद्द', 'radd', 'cancel', 'कैंसल', 'कैंसिल', 'cancil', 'छोड़ो', 'chhodo', 'रहने दो', 'rehne do']),
   send: N(['bhej', 'भेज', 'send']),
   filler: N(['है', 'hai', 'जी', 'ji', 'please', 'भैया', 'bhaiya', 'bhai', 'भाई', 'तो', 'to', 'yaar', 'यार', 'sir', 'madam', 'is', 'it', 'that', 'वाला', 'वाली', 'wala', 'wali']),
-  unitStrip: N(['strip', 'strips', 'पत्ता', 'पत्ते', 'पत्ती', 'patta', 'patte', 'स्ट्रिप', 'स्ट्रिप्स', 'पत्तों', 'परते']),
+  unitStrip: N(['strip', 'strips', 'पत्ता', 'पत्ते', 'पत्ती', 'patta', 'patte', 'स्ट्रिप', 'स्ट्रिप्स', 'पत्तों', 'परते', 'पत्तें', 'पत्तियां', 'पत्तियाँ']),
   unitTablet: N(['गोली', 'गोलियां', 'गोलियाँ', 'goli', 'goliyan', 'tablet', 'tablets', 'tab', 'tabs', 'टेबलेट', 'टैबलेट', 'कैप्सूल', 'capsule', 'capsules', 'kapsul']),
   unitPiece: N(['unit', 'units', 'pcs', 'nos', 'bottle', 'bottles', 'बोतल', 'botal', 'shishi', 'शीशी', 'piece', 'pieces', 'पीस', 'tube', 'tubes', 'ट्यूब', 'डिब्बा', 'dibba', 'box', 'पैकेट', 'packet', 'packets', 'sachet', 'पाउच', 'pouch']),
   numFiller: N(['of', 'का', 'की', 'के', 'wali', 'वाली', 'wala', 'वाला', 'quantity', 'qty', 'क्वांटिटी', 'item', 'items']),
@@ -56,8 +56,10 @@ export const W = {
   both: N(['both', 'दोनों', 'dono', 'donon']),
   // Around a medicine's name in a stock line, never part of it: "Meftal Spas ke 10 patte aaye", "came in".
   stockNoise: N(['ka', 'ki', 'ke', 'in']),
+  /** Helper verbs around "आए": "आए हैं", "आए हुए हैं", "आ गए थे". Never part of a medicine's name. */
+  arrivedAux: N(['हैं', 'hain', 'है', 'hai', 'थे', 'थी', 'था', 'the', 'tha', 'thi', 'हुए', 'hue', 'हुआ', 'hua', 'गए', 'गये', 'gaye', 'gae', 'गया', 'gaya', 'गई', 'gayi', 'आ', 'aa', 'जी', 'ji']),
   navTrigger: N(['दिखाओ', 'dikhao', 'दिखा दो', 'dikha do', 'खोलो', 'kholo', 'खोल दो', 'khol do', 'show', 'open', 'चलो', 'chalo', 'ले चलो', 'le chalo', 'ले जाओ', 'le jao', 'go', 'take me', 'जाओ', 'jao', 'पेज', 'page', 'screen', 'स्क्रीन']),
-  cashW: N(['नकद', 'naqad', 'nakad', 'कैश', 'cash', 'kesh']),
+  cashW: N(['नकद', 'naqad', 'nakad', 'कैश', 'cash', 'kesh', 'नगद', 'nagad', 'नक़द', 'नकदी']),
   upiW: N(['upi', 'यूपीआई', 'यू पी आई', 'online', 'ऑनलाइन', 'gpay', 'google pay', 'google pe', 'गूगल पे', 'phonepe', 'phone pe', 'फोनपे', 'फोन पे', 'paytm', 'पेटीएम']),
   account: N(['खाते', 'खाता', 'khate', 'khata', 'account', 'उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'udhaari', 'credit']),
   owe: N(['उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'udhaari', 'owe', 'owes', 'credit', 'लिखो', 'likho', 'लिख लो', 'likh lo', 'बकाया', 'चढ़ा', 'चढा', 'chadha', 'chadhao', 'baki likh', 'बाकी लिख']),
@@ -74,7 +76,7 @@ export const W = {
   subst: N(['कोई और', 'koi aur', 'substitute', 'alternative', 'दूसरी', 'doosri', 'dusri', 'बदले में', 'badle me', 'generic']),
   // "ka stock", "check stock of", "kitni goli hai", "expiry kab hai": a question about one medicine.
   stockQ: N(['stock', 'स्टॉक', 'check', 'चेक', 'kitni', 'expiry kab', 'एक्सपायरी कब', 'kab expire', 'कब एक्सपायर', 'कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'बचा', 'bacha', 'बचे', 'बची', 'how much', 'how many', 'left', 'है क्या', 'hai kya', 'milega', 'मिलेगा', 'in stock', 'available', 'is there', 'do you have', 'have you got', 'hai ki nahi', 'है कि नहीं', 'mil jayega', 'मिल जाएगा']),
-  arrived: N(['आए', 'आये', 'aaye', 'aaya', 'आया', 'आई', 'aayi', 'received', 'came', 'arrived', 'मिले', 'mile', 'माल', 'स्टॉक में डालो', 'स्टॉक में डाल', 'स्टॉक में जोड़', 'stock me dalo', 'stock mein dalo', 'stock me daalo', 'stock mein daalo', 'स्टॉक में जोड़ो', 'स्टॉक में जोड़ दो', 'स्टॉक में डाल दो', 'add to stock', 'to stock', 'into stock', 'to the stock', 'maal', 'स्टॉक आ गया', 'स्टॉक आ गए', 'स्टॉक आया', 'stock aa gaya', 'stock aa gaye', 'stock aaya', 'stock arrived']),
+  arrived: N(['आए', 'आये', 'aaye', 'aaya', 'आया', 'आई', 'aayi', 'आयी', 'आयीं', 'आईं', 'आ गए', 'आ गये', 'आ गया', 'आ गई', 'aa gaye', 'aa gaya', 'aa gae', 'aa gayi', 'received', 'came', 'arrived', 'मिले', 'mile', 'माल', 'स्टॉक में डालो', 'स्टॉक में डाल', 'स्टॉक में जोड़', 'stock me dalo', 'stock mein dalo', 'stock me daalo', 'stock mein daalo', 'स्टॉक में जोड़ो', 'स्टॉक में जोड़ दो', 'स्टॉक में डाल दो', 'add to stock', 'to stock', 'into stock', 'to the stock', 'maal', 'स्टॉक आ गया', 'स्टॉक आ गए', 'स्टॉक आया', 'stock aa gaya', 'stock aa gaye', 'stock aaya', 'stock arrived']),
   // Not an arrival: a phone call, or something that will come later.
   notArrived: N(['कम पड़', 'कम पड', 'kam pad', 'जाएगा', 'जाएगी', 'जाएंगे', 'jayega', 'jayegi', 'मांगने', 'माँगने', 'mangne', 'मिला नहीं', 'mila nahi', 'फोन', 'phone', 'call', 'कॉल', 'आएगी', 'आएगा', 'आएंगे', 'aayega', 'aayegi', 'कल', 'kal', 'tomorrow', 'will']),
   batch: N(['बैच', 'batch']),
@@ -161,6 +163,10 @@ export const GO_AHEAD = N(['go', 'ahead', 'go ahead', 'proceed', 'bolo', 'boliye
 export const MAKE_BILL = N(['make a bill', 'make bill', 'create a bill', 'create bill', 'start a bill', 'bill banana', 'bill banao', 'bill bana do', 'बिल बनाना', 'बिल बनाओ', 'बिल बना दो', 'बिल बनाइए']);
 /** Words around "उधार" that are never a person: "udhaar mein likh do". */
 export const NOT_A_PERSON = N(['में', 'mein', 'me', 'mai', 'पे', 'pe', 'पर', 'par', 'खाते', 'khate', 'khata', 'खाता', 'account', 'लिख', 'likh', 'लिखो', 'likho', 'दो', 'do', 'दें', 'den', 'कर', 'kar', 'करो', 'karo', 'डाल', 'daal', 'डालो', 'daalo', 'dalo', 'है', 'hai', 'ही', 'hi', 'on', 'credit', 'please']);
+/** Words that are never part of a person's name: payment, commands and joiners ("उधार में रखो", "के नाम पर बनाओ", "दोनों"). */
+export const PERSON_JUNK = new Set(N(['उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'credit', 'खाते', 'खाता', 'khate', 'khata', 'account', 'नकद', 'नगद', 'कैश', 'cash', 'naqad', 'nakad', 'upi', 'यूपीआई',
+  'बनाओ', 'बनाना', 'बना', 'banao', 'bana', 'रखो', 'रख', 'rakho', 'rakh', 'लो', 'lo', 'डालो', 'डाल', 'daalo', 'dalo', 'daal', 'लिखो', 'लिख', 'likho', 'likh', 'करो', 'कर', 'karo', 'kar', 'दीजिए', 'दो', 'do',
+  'के', 'का', 'की', 'ke', 'ka', 'ki', 'नाम', 'naam', 'nam', 'name', 'पर', 'par', 'पे', 'pe', 'से', 'se', 'में', 'mein', 'me', 'for', 'बिल', 'bill', 'दोनों', 'दोनो', 'both', 'वाला', 'वाले', 'wala', 'wale']));
 export const NEGATION = N(['नहीं', 'नही', 'nahi', 'nahin', 'मत', 'mat', 'not', 'no', "don't", 'dont']);
 export const GIVE = N(['दे दो', 'दे दीजिए', 'दो', 'दे', 'de do', 'de', 'give', 'dena', 'देना', 'chahiye', 'चाहिए']);
 export const SALE_W = N(['सेल', 'sale', 'sales', 'बिक्री', 'bikri', 'कमाई', 'kamai', 'धंधा', 'धन्धा', 'dhandha', 'dhanda', 'collection', 'कलेक्शन', 'गल्ला', 'galla', 'बिका', 'bika', 'बिकी', 'biki', 'बिके', 'bike', 'बिकता', 'bikta', 'बिकती', 'bikti', 'sold', 'sell', 'sells', 'selling', 'business', 'बिज़नेस', 'पैसे आए', 'पैसे आये', 'paise aaye', 'paisa aaya', 'earning', 'earnings', 'कमाया', 'kamaya', 'गल्ले', 'galle', 'बिक', 'bik', 'बिकने', 'bikne']);

@@ -5,7 +5,7 @@ export { canon } from './vocabulary';
 export { numbersSaid } from './line';
 import type { Period } from './periods';
 import type { Medicine, SaleUnit, Screen } from './types';
-import { ASKED, BARE_WORDS, CAN_DO, GENERIC, GENERIC_SUPPLIER, GIVE, HAVE, HONORIFIC_WORDS, LETTERS, GO_AHEAD, LYING, MAKE_BILL, MEANING, MONTHS, N, NOT_A_PERSON, NAME_JOIN, NEGATION, NEW_CUSTOMER, NEW_MEDICINE, NEW_SUPPLIER, NOT_A_NAME, NOT_SALE, OPTION_WORDS, RECORD_WORDS, TELL, UDHAAR, W, WHATSAPP } from './vocabulary';
+import { ASKED, BARE_WORDS, CAN_DO, GENERIC, GENERIC_SUPPLIER, GIVE, HAVE, HONORIFIC_WORDS, LETTERS, GO_AHEAD, LYING, MAKE_BILL, MEANING, MONTHS, N, NOT_A_PERSON, NAME_JOIN, NEGATION, PERSON_JUNK, NEW_CUSTOMER, NEW_MEDICINE, NEW_SUPPLIER, NOT_A_NAME, NOT_SALE, OPTION_WORDS, RECORD_WORDS, TELL, UDHAAR, W, WHATSAPP } from './vocabulary';
 import { defaultUnit, firstNumber, Line, one, unitOf, verbDo } from './line';
 import { askedIfArrived, bulkWipe, creditQuestion, customerIn, recordsQuestion, stockAll } from './questions';
 
@@ -166,6 +166,11 @@ const FOR_NAME = N(['के नाम', 'ke naam', 'ke nam', 'naam se', 'ना�
 const NAME_EDGE = N(['for', 'of', 'to', 'from', 'ka', 'ki', 'ke', 'का', 'की', 'के', 'in', 'me', 'mein', 'में', 'account', 's', 'has', 'also']);
 
 export function customerName(line: Line): string | null {
+  const raw = rawCustomerName(line);
+  const kept = raw?.split(' ').filter((w) => w && !PERSON_JUNK.has(w)) ?? [];
+  return kept.length ? kept.join(' ') : null;
+}
+function rawCustomerName(line: Line): string | null {
   const t = line.tokens;
   const naam = line.indexOf(N(['नाम', 'naam']));
   if (naam > 1 && W.nameEnd.includes(t[naam - 1])) return t.slice(0, naam - 1).join(' ');
@@ -272,7 +277,7 @@ function stockIn(line: Line, meds: Medicine[]): Intent {
   const strength = qty?.unit ? numbers.find((n) => !n.unit && n.at < qty.at) ?? null : null;
   const own = medicine ? (medicine.name.match(/\d+/g) ?? []).map(Number) : [];
   if (medicine && strength && own.length && !own.includes(strength.value)) medicine = null;
-  const nameWords = visible.filter((x, i) => x !== '·' && !(qty && i >= qty.at && i < qty.end) && !W.arrived.includes(x) && !W.numFiller.includes(x) && !W.stockNoise.includes(x) && !W.filler.includes(x) && !unitOf(x) && !readNumber([x], 0));
+  const nameWords = visible.filter((x, i) => x !== '·' && !(qty && i >= qty.at && i < qty.end) && !W.arrived.includes(x) && !W.numFiller.includes(x) && !W.stockNoise.includes(x) && !W.arrivedAux.includes(x) && !W.filler.includes(x) && !unitOf(x) && !readNumber([x], 0));
   if (strength) nameWords.push(String(strength.value));
   return {
     type: 'stockin',
@@ -299,6 +304,8 @@ function yesNo(line: Line, ctx: ParseCtx): Intent | null {
   // Only a yes and nothing more is a yes: "हाँ UPI से", "हाँ 600", "हाँ रुको", "yes but 400" say something else,
   // and run as what they say (or the question is asked again). Saving on half of a sentence saves the wrong thing.
   if ((line.has(W.yes) || line.has(W.send)) && line.tokens.every((t) => JUST_YES.has(t))) return { type: 'yes' };
+  // "जी" on its own answers a question with yes.
+  if (line.tokens.length === 1 && (line.tokens[0] === normalize('जी') || line.tokens[0] === 'ji')) return { type: 'yes' };
   if (line.has(W.yes) || line.has(W.send)) return null;
   // A bare "रद्द / cancel" backs out of the question; "हाँ रद्द करो" stays a yes (checked above).
   if (line.has(W.cancel)) return { type: 'no' };
@@ -324,7 +331,12 @@ function answer(line: Line, p: Pending, ctx: ParseCtx): Intent {
       const at = ordinal(line, p.candidates.length);
       if (at !== null) return { type: 'chose', medicine: p.candidates[at] };
       const r = findMedicine(line.tokens, p.candidates);
-      return r.status === 'one' ? { type: 'chose', medicine: r.medicine } : unclear;
+      if (r.status === 'one') return { type: 'chose', medicine: r.medicine };
+      // "एडवान्स", "ऐडवांस वाला": a word that tells the options apart, heard a little differently.
+      const own = p.candidates.map((m) => new Set(m.variant.flatMap((v) => normalize(v).split(' '))));
+      const shared = (w: string) => own.every((s) => s.has(w));
+      const close = p.candidates.filter((_, k) => [...own[k]].some((w) => !shared(w) && !/^\d+$/.test(w) && line.tokens.some((t) => wordScore(t, w) >= 0.75)));
+      return close.length === 1 ? { type: 'chose', medicine: close[0] } : unclear;
     }
     case 'qty': {
       const n = firstNumber(line);
@@ -347,7 +359,9 @@ function answer(line: Line, p: Pending, ctx: ParseCtx): Intent {
       if (line.size <= 2 && line.has(W.no)) return { type: 'no' };
       // "हाँ" or "ok" is not anyone's name: ask again.
       if (line.size <= 2 && line.has(W.yes)) return unclear;
-      const name = line.tokens.length ? normalize(line.tokens.join(' ')) : '';
+      // "उधार में", "दोनों", "के नाम पर बनाओ": payment and command words are nobody's name.
+      const kept = line.tokens.filter((w) => !PERSON_JUNK.has(w));
+      const name = kept.length ? normalize(kept.join(' ')) : '';
       return name ? { type: 'name', name } : unclear;
     }
     case 'payment':

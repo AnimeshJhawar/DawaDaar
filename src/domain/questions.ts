@@ -77,10 +77,19 @@ export function recordsQuestion(line: Line, ctx: ParseCtx): Intent | null {
 
 /** A customer on the list whose name appears anywhere in the line, in either script. */
 export function customerIn(line: Line, customers: { id: string; name: string }[]): string | null {
+  const found = customersIn(line, customers);
+  return found.length === 1 ? found[0] : null;
+}
+/** Every customer a line mentions. "रमेश शर्मा" mentions two (रमेश वर्मा and शर्मा जी): which one is asked, never guessed. */
+export function customersIn(line: Line, customers: { id: string; name: string }[]): string[] {
   const text = line.tokens.join(' ');
-  const whole = customers.find((c) => matchName(c.name, [{ id: 'x', name: text }]) || text.includes(normalize(c.name).split(' ')[0]));
-  if (whole) return whole.name;
+  const whole = customers.filter((c) => matchName(c.name, [{ id: 'x', name: text }]) || text.includes(normalize(c.name).split(' ')[0]));
   // One of the name's words in another script ("Ramesh ka bill" for रमेश वर्मा): only a close match counts.
-  const hit = nameInText(text, customers);
-  return hit && hit.score >= 0.85 ? customers.find((c) => c.id === hit.id)!.name : null;
+  const near = customers.filter((c) => { const hit = nameInText(text, [c]); return hit && hit.score >= 0.85; });
+  const all = [...new Set([...whole, ...near])];
+  // The customer with more of their name said wins ("रमेश वर्मा" over a plain "रमेश"); a tie is asked.
+  const said = (c: { name: string }) => c.name.split(' ').filter((w) => (nameInText(text, [{ id: 'w', name: w }])?.score ?? 0) >= 0.85).length;
+  const top = Math.max(0, ...all.map(said));
+  const best = all.filter((c) => said(c) === top);
+  return (best.length ? best : all).map((c) => c.name);
 }

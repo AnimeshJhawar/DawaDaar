@@ -3,6 +3,7 @@ import { ACTION_LINES, ADD_WORDS, AMBIGUOUS_PLACE, CLEAR_PLACE, actionById, matc
 import { canon, interpret, numbersSaid, type BillItem, type Intent, type Pending } from '../domain/intents';
 import { nearExpiry, stockSummary, substitutes, toBase } from '../domain/inventory';
 import { firstNumber, Line } from '../domain/line';
+import { customerIn, customersIn } from '../domain/questions';
 import { todayNumbers } from '../domain/today';
 import { balance } from '../domain/ledger';
 import { matchName, normalize } from '../domain/match';
@@ -27,6 +28,8 @@ import { startRequests } from './flows/orders';
 type Step = { parse: Pending; ask: () => Reply; on: (i: Intent) => Reply | null };
 
 let pending: Step | null = null;
+/** The bill was just opened in a customer's name, with its medicines still to come. */
+let namedFirst = false;
 let queue: Intent[] = [];
 let fails = 0;
 /** Whether a voice session is open: a bill saved then counts as made by voice. */
@@ -105,7 +108,7 @@ function repeat(): Reply {
 export function getPending(): Pending | null { return pending && pending.parse.kind !== 'pick' ? pending.parse : null; }
 export function cancelPending() { pending = null; queue = []; wanted = null; turn++; }
 /** The panel closed: the conversation's memory goes with it. */
-export function endConversation() { cancelPending(); forget(); }
+export function endConversation() { cancelPending(); forget(); namedFirst = false; }
 
 export function handle(text: string): Reply {
   return press(parseLine(text));
@@ -152,7 +155,9 @@ function parseLine(raw: string): Intent {
   const fresh = interpret(text, { ...ctx, pending: null });
   const isName = pending.parse.kind === 'name';
   const command = COMMANDS.has(fresh.type) && !(isName && (fresh.type === 'ask.udhaar' || fresh.type === 'udhaar.give' || fresh.type === 'udhaar.pay' || fresh.type === 'bill.pay'));
-  if (command && (asAnswer.type === 'unclear' || isName)) { pending = null; queue = []; return fresh; }
+  // "लक्ष्मी ट्रेडर्स से आया" answers "which supplier?": a stock-in line with no medicine and no quantity is the answer.
+  const justArrived = fresh.type === 'stockin' && !fresh.medicine && fresh.qty === null;
+  if (command && (asAnswer.type === 'unclear' || isName) && !(isName && justArrived)) { pending = null; queue = []; return fresh; }
   return asAnswer;
 }
 /** Intents that are a new command in their own right, never an answer to a question. */
@@ -203,6 +208,11 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   if (intent.type === 'medicine.add' && intent.spokenName) return addMedicineByVoice(intent.spokenName, find);
   const changed = changeQty(text, intent);
   if (changed) return changed;
+  // "रमेश वर्मा के नाम बिल बनाओ" with the medicines still to come: the bill is opened in that name.
+  if (!pending && intent.type === 'nav' && intent.screen === 'bill') {
+    const who = customerIn(new Line(text), s.customers);
+    if (who) { setBillFor(who); namedFirst = true; return reply(`${who} का बिल। दवा बोलिए।`, `${who}'s bill. Say the medicines.`, { nav: 'bill', again: true }); }
+  }
   // "रमेश वर्मा" alone while a bill with no name is open: the bill is in that customer's name.
   if (!pending && intent.type === 'unclear' && s.openBill.length && !s.billFor) {
     const c = matchName(text, s.customers);
@@ -573,7 +583,9 @@ function routeOnce(i: Intent): Reply {
       const st = store.getState();
       if (i.askName && !st.openBill.length && !i.customerName && !st.billFor) return askBillName(i);
       // A new bill (the last one saved or cancelled) starts with no customer unless this line names one.
-      if (!store.getState().openBill.length) setBillFor(i.customerName ?? null); else if (i.customerName) setBillFor(i.customerName);
+      // A new bill starts with no name, unless the owner just opened it in someone's name ("रमेश वर्मा का बिल बनाओ").
+      if (!store.getState().openBill.length && !namedFirst) setBillFor(i.customerName ?? null); else if (i.customerName) setBillFor(i.customerName);
+      namedFirst = false;
       const r = addItems(i.items, 0);
       if (!i.unknown?.length) return r;
       const names = i.unknown.join(', ');
@@ -646,7 +658,12 @@ function routeOnce(i: Intent): Reply {
       const s = store.getState();
       const spoken = i.customerName ?? recall().customer;
       const c = spoken ? matchName(spoken, s.customers) : null;
-      if (!c) return reply('किसे याद दिलाऊँ? ग्राहक का नाम बोलिए।', 'Remind whom? Say the customer\'s name.', { again: true });
+      if (!c) {
+        // "रमेश शर्मा": two customers' names mixed. Which one is asked, with both as buttons.
+        const many = spoken ? customersIn(new Line(spoken), s.customers) : [];
+        if (many.length > 1) return reply(`किसे याद दिलाऊँ? ${many.join(' या ')}?`, `Remind whom? ${many.join(' or ')}?`, { buttons: many.map((n) => ({ label: n, intent: { type: 'udhaar.remind', customerName: n } as Intent })) });
+        return reply('किसे याद दिलाऊँ? ग्राहक का नाम बोलिए।', 'Remind whom? Say the customer\'s name.', { again: true });
+      }
       const who = s.customers.find((x) => x.id === c.id)!;
       const due = balance(c.id, s.ledger);
       if (due <= 0) return reply(`${who.name} का कुछ बाकी नहीं है।`, `${who.name} owes nothing.`, { nav: 'udhaar', spot: { kind: 'customer', id: who.id } });

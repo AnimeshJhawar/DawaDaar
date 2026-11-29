@@ -94,7 +94,7 @@ export function useNumberReader(fn: (t: string) => number | null) { numberOf = f
 /** Reads a spoken number over several tokens ("पांच सौ" is 500). Supplied by numbers.ts. */
 let numbersAt: (tokens: string[], i: number) => { value: number; len: number } | null = () => null;
 export function useNumbersReader(fn: typeof numbersAt) { numbersAt = fn; }
-const UNIT_WORDS = new Set(['पत्ते', 'पत्ता', 'पत्ती', 'patte', 'patta', 'strip', 'strips', 'गोली', 'गोलियां', 'goli', 'tablet', 'tablets', 'बोतल', 'bottle', 'bottles', 'piece', 'pieces', 'ट्यूब', 'tube', 'tubes'].map(normalize));
+const UNIT_WORDS = new Set(['पत्ते', 'पत्ता', 'पत्ती', 'पत्तें', 'patte', 'patta', 'strip', 'strips', 'गोली', 'गोलियां', 'goli', 'tablet', 'tablets', 'बोतल', 'bottle', 'bottles', 'piece', 'pieces', 'ट्यूब', 'tube', 'tubes'].map(normalize));
 const spokenNumber = (t: string | undefined) => (t === undefined ? null : numberOf(t) ?? numberOf(toLatin(t)));
 
 /** Is the token (or the token joined with the next one) this variant? Lenient: ऐडवांस is एडवांस, टेन is 10, "एल सी" is एलसी. */

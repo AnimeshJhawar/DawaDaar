@@ -129,3 +129,62 @@ describe('a yes that says something more is not a plain yes', () => {
     expect(store.getState().ledger.slice(before).filter((e) => Math.abs(e.amount) === 500)).toHaveLength(0);
   });
 });
+
+describe('the demo script, said the ways speech really hears it', () => {
+  it.each(['Meftal Spas के 10 पत्ते आए हैं', 'Meftal Spas के 10 पत्ते आए हैं जी', 'Meftal Spas के 10 पत्ते आए हुए हैं', 'Meftal Spas के 10 पत्ते आए थे', 'Meftal Spas के 10 पत्तें आए', 'Meftal Spas के 10 पत्ते आ गए', 'Meftal Spas के 10 पत्ते आ गये हैं', 'Meftal Spas की 10 पत्ते आयी'])('"%s" finds Meftal-Spas', async (line) => {
+    const r = await say(line);
+    expect(r.text).toContain('Meftal-Spas');
+  });
+  it.each(['नगद', 'कैश'])('"%s" is cash', async (line) => {
+    await say('दो पत्ते डोलो');
+    expect((await say(line)).text).toMatch(/नकद। बिल सेव/);
+  });
+  it.each(['जी', 'हान', 'सेव करो', 'सेव कर दो', 'save karo'])('"%s" at the save question saves', async (line) => {
+    const n = store.getState().bills.length;
+    await say('दो पत्ते डोलो'); await say('नकद');
+    await say(line);
+    expect(store.getState().bills.length).toBe(n + 1);
+  });
+  it.each(['लक्ष्मी ट्रेडर्स से आया', 'लक्ष्मी ट्रेडर्स से है', 'लक्ष्मी ट्रेडर', 'लक्ष्मीट्रेडर्स', 'लछमी ट्रेडर्स', 'लक्ष्मी ट्रेडर्स से आए'])('supplier "%s" is Lakshmi Traders', async (line) => {
+    await say('Meftal Spas के 10 पत्ते आए'); await say('हाँ');
+    const r = await say(line);
+    expect(r.text).toMatch(/एक्सपायरी कब की है/);
+    expect(store.getState().suppliers).toHaveLength(3);
+  });
+  it.each(['उधार पर', 'उधार में रखो', 'उधार रख लो', 'उधार में डाल दो'])('"%s" on Ramesh\'s bill puts it on his account and makes no new customer', async (line) => {
+    await say('रमेश वर्मा के नाम बिल बनाओ, दो पत्ते डोलो');
+    const r = await say(line);
+    expect(r.text).toMatch(/रमेश वर्मा के खाते में/);
+    expect(store.getState().customers).toHaveLength(4);
+  });
+  it.each(['रमेश वर्मा के नाम पर बनाओ', 'रमेश वर्मा के नाम पर', 'रमेश वर्मा जी'])('the bill-name answer "%s" is Ramesh Verma', async (line) => {
+    await say('Electral Powder 5 add करो'); await say('दोनों');
+    const r = await say(line);
+    expect(r.text).toMatch(/रमेश वर्मा के बिल में जोड़ा/);
+    expect(store.getState().customers).toHaveLength(4);
+  });
+  it.each(['दोनों', 'उधार में', 'नकद'])('"%s" at the bill-name question is not taken as a customer\'s name', async (line) => {
+    await say('Electral Powder 5 add करो'); await say('दोनों');
+    await say(line);
+    await say('हाँ');
+    expect(store.getState().customers).toHaveLength(4);
+  });
+  it('"रमेश शर्मा" (two customers\' names mixed) is not billed to Sharma ji', async () => {
+    await say('रमेश शर्मा के नाम बिल बनाओ, दो पत्ते डोलो');
+    expect(store.getState().billFor ?? null).not.toBe('शर्मा जी');
+  });
+  it('"रमेश शर्मा को याद दिलाओ" does not remind Sharma ji', async () => {
+    const r = await say('रमेश शर्मा को याद दिलाओ');
+    expect(r.share ?? '').not.toContain(encodeURIComponent('शर्मा जी'));
+  });
+  it('"रमेश वर्मा के नाम बिल बनाओ" alone, then the items, is Ramesh\'s bill', async () => {
+    await say('रमेश वर्मा के नाम बिल बनाओ');
+    const r = await say('दो पत्ते डोलो');
+    expect(r.text).toMatch(/रमेश वर्मा के बिल में जोड़ा/);
+  });
+  it.each(['एडवान्स', 'ऐडवांस वाला', 'एडवांस'])('"%s" picks Crocin Advance and keeps Dolo', async (line) => {
+    await say('रमेश वर्मा के नाम बिल बनाओ, दो पत्ते डोलो और एक क्रोसिन');
+    const r = await say(line);
+    expect(r.text).toMatch(/डोलो 650 2 पत्ते, क्रोसिन एडवांस 1 पत्ता। कुल ₹94/);
+  });
+});

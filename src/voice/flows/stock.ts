@@ -2,7 +2,7 @@
 
 import { parseExpiry, type Intent } from '../../domain/intents';
 import { expiryProblem, stockOf, toBase } from '../../domain/inventory';
-import { matchName, normalize } from '../../domain/match';
+import { matchName, normalize, wordScore } from '../../domain/match';
 import type { Medicine } from '../../domain/types';
 import * as store from '../../store/store';
 import { L, money, monthText, qtyLabel, reply } from '../say';
@@ -22,6 +22,26 @@ export function stockout(m: Medicine): Reply {
   );
 }
 
+// "लक्ष्मी ट्रेडर्स से आया", "लक्ष्मी वाले": the words around a supplier's name are not part of it.
+const SUPPLIER_NOISE = new Set(['से', 'se', 'आया', 'आए', 'आये', 'aaya', 'aaye', 'है', 'hai', 'हैं', 'hain', 'वाले', 'wale', 'वाला', 'wala', 'का', 'की', 'के', 'ka', 'ki', 'ke', 'ने', 'ne', 'माल', 'maal', 'थे', 'the', 'from'].map(normalize));
+/** A known supplier, heard the way speech gives it: "लक्ष्मी ट्रेडर", "लक्ष्मीट्रेडर्स", "लछमी ट्रेडर्स". */
+export function findSupplier(spoken: string): { id: string; name: string } | null {
+  const s = store.getState();
+  const words = normalize(spoken).split(' ').filter((w) => w && !SUPPLIER_NOISE.has(w));
+  if (!words.length) return null;
+  const exact = matchName(words.join(' '), s.suppliers);
+  if (exact) return s.suppliers.find((x) => x.id === exact.id)!;
+  // Every spoken word close to a word of the name (so "ट्रेडर्स" alone is not enough), or the whole name run together.
+  const score = (name: string) => {
+    const own = normalize(name).split(' ');
+    const each = words.map((w) => Math.max(...own.map((o) => wordScore(w, o))));
+    return Math.max(Math.min(...each), wordScore(words.join(''), name));
+  };
+  const ranked = s.suppliers.map((x) => ({ x, sc: score(x.name) })).sort((a, b) => b.sc - a.sc);
+  if (!ranked.length || ranked[0].sc < 0.72 || (ranked[1] && ranked[0].sc - ranked[1].sc < 0.1)) return null;
+  return ranked[0].x;
+}
+
 type StockInDraft = { medicine: Medicine; qtyBase: number | null; supplierId: string | null; supplierName: string | null; batchNo: string | null; expiry: string | null; mrp: number; noSupplier?: boolean };
 
 export function stockInFlow(i: Extract<Intent, { type: 'stockin' }>): Reply {
@@ -32,9 +52,8 @@ export function stockInFlow(i: Extract<Intent, { type: 'stockin' }>): Reply {
   const m = i.medicine;
   const draft: StockInDraft = { medicine: m, qtyBase: i.qty === null ? null : toBase(m, i.qty, i.unit ?? (m.unit === 'strip' ? 'strip' : 'piece')), supplierId: null, supplierName: null, batchNo: i.batchNo, expiry: i.expiry, mrp: i.mrp ?? m.mrp };
   if (i.supplierName) {
-    const s = store.getState();
-    const found = matchName(i.supplierName, s.suppliers);
-    if (found) { draft.supplierId = found.id; draft.supplierName = s.suppliers.find((x) => x.id === found.id)!.name; return stockInSteps(draft); }
+    const found = findSupplier(i.supplierName);
+    if (found) { draft.supplierId = found.id; draft.supplierName = found.name; return stockInSteps(draft); }
     const spoken = i.supplierName;
     return confirm(
       () => L(`नया सप्लायर ${spoken}, जोड़ दूं?`, `New supplier ${spoken}. Add them?`),
@@ -55,9 +74,10 @@ function stockInSteps(d: StockInDraft): Reply {
   if (!d.supplierId && !d.noSupplier) {
     const skip = () => { d.noSupplier = true; return stockInSteps(d); };
     return askText(() => L('किस सप्लायर से आया?', 'Which supplier is it from?'), (spoken) => {
-      const s = store.getState();
-      const found = matchName(spoken, s.suppliers);
-      if (found) { d.supplierId = found.id; d.supplierName = s.suppliers.find((x) => x.id === found.id)!.name; return stockInSteps(d); }
+      const found = findSupplier(spoken);
+      if (found) { d.supplierId = found.id; d.supplierName = found.name; return stockInSteps(d); }
+      // A date or a number is not a supplier's name ("मार्च 2028" said one step early): ask again.
+      if (parseExpiry(normalize(spoken).split(' ')) || /\d/.test(spoken)) return null;
       return confirm(
         () => L(`नया सप्लायर ${spoken}, जोड़ दूं?`, `New supplier ${spoken}. Add them?`),
         () => { const x = store.addSupplier(spoken); d.supplierId = x.id; d.supplierName = x.name; return stockInSteps(d); },
