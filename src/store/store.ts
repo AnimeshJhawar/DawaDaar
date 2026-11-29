@@ -134,7 +134,7 @@ export function trimOpenBill(): { medicineId: string; missing: number }[] {
 }
 
 /** Saves the open bill: stock is taken earliest expiry first and udhaar goes to the customer's ledger. Returns null when stock can no longer fill it. */
-export function finishBill(payment: Bill['payment'], customerId: string | null): Bill | null {
+export function finishBill(payment: Bill['payment'], customerId: string | null, byVoice = false): Bill | null {
   const priced = priceOpenBill();
   if (!priced.lines.length || priced.short > 0) return null;
   return update((s) => {
@@ -146,7 +146,7 @@ export function finishBill(payment: Bill['payment'], customerId: string | null):
         lines.push({ medicineId: p.medicineId, batchId: part.batchId, qty: part.qty, saleUnit: open.saleUnit, amount: part.amount });
       }
     }
-    const bill: Bill = { id: id(), at: now(), lines, total: round(lines.reduce((n, l) => n + l.amount, 0)), payment, customerId };
+    const bill: Bill = { id: id(), at: now(), lines, total: round(lines.reduce((n, l) => n + l.amount, 0)), payment, customerId, byVoice };
     s.bills.push(bill);
     if (payment === 'udhaar' && customerId) s.ledger.push({ id: id(), customerId, at: bill.at, amount: bill.total, billId: bill.id });
     s.openBill = [];

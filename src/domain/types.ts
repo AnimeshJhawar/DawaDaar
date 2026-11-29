@@ -51,6 +51,8 @@ export interface Bill {
   total: number;
   payment: 'cash' | 'upi' | 'udhaar';
   customerId: string | null;
+  /** Saved while a voice session was open (Home v3: "9 by voice"). Bills before 29 Nov have none. */
+  byVoice?: boolean;
 }
 
 export interface LedgerEntry {

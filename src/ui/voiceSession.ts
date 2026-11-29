@@ -1,6 +1,6 @@
 import { lowStock } from '../domain/inventory';
 import { getState } from '../store/store';
-import { cancelPending, getPending, handleAsync } from '../voice/conversation';
+import { cancelPending, getPending, handleAsync, setVoiceSession } from '../voice/conversation';
 import { understand } from '../voice/brain';
 import { catalogueFor } from './catalogue';
 import { createSession } from '../voice/session';
@@ -43,7 +43,7 @@ export const assistant = createSession({
   expectsMore: (r) => getPending() !== null || r.buttons.length > 0 || r.again === true,
   greeting,
   lang,
-  onStatus: setStatus,
+  onStatus: (st) => { setVoiceSession(st !== 'closed'); setStatus(st); },
   onTurn: (who, text) => addTurn({ who, text }),
   onInterim: setInterim,
   onNotice: setNotice,

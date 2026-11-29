@@ -30,6 +30,9 @@ type Step = { parse: Pending; ask: () => Reply; on: (i: Intent) => Reply | null 
 let pending: Step | null = null;
 let queue: Intent[] = [];
 let fails = 0;
+/** Whether a voice session is open: a bill saved then counts as made by voice. */
+let voiceOpen = false;
+export function setVoiceSession(open: boolean) { voiceOpen = open; }
 /** Bumped by every line, tap and cancel, so a slow AI answer can tell the conversation has moved on. */
 let turn = 0;
 
@@ -706,7 +709,7 @@ function confirmSave(payment: Payment, customerId: string | null, who: string | 
     () => {
       // The bill may have changed by tap since the total was read back: never save an amount that was not confirmed.
       if (store.priceOpenBill().short > 0 || store.openBillTotal() !== total) return prefix(L('बिल बदल गया है।', 'The bill has changed.'), confirmSave(payment, customerId, who));
-      const bill = store.finishBill(payment, customerId);
+      const bill = store.finishBill(payment, customerId, voiceOpen);
       if (!bill) return reply('बिल सेव नहीं हो सका, स्टॉक देखिए।', 'The bill could not be saved. Please check the stock.', { nav: 'bill' });
       return reply(`बिल सेव हुआ, ${money(bill.total)}।`, `Bill saved, ${money(bill.total)}.`, { share: billLink(bill), nav: 'bill' });
     },
