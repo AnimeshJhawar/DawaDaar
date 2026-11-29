@@ -82,7 +82,7 @@ export const CLEAR_PLACE = new Set(['order', 'ऑर्डर', 'orders', 'म�
 export const actionById = (id: string) => ACTIONS.find((a) => a.id === id) ?? null;
 
 // Words that carry no meaning of their own here: fillers, politeness, pronouns. A line matches an example when the
-// two are the same once these are left out (an exact match, never a fuzzy one: spec, settled point 6).
+// two are the same once these are left out (an exact match, never a fuzzy one).
 const FILLER = new Set(['और', 'aur', 'भी', 'bhi', 'तुम', 'tum', 'आप', 'aap', 'जी', 'ji', 'please', 'प्लीज', 'ज़रा', 'जरा', 'zara',
   'दो', 'do', 'करो', 'karo', 'कर', 'kar', 'दीजिए', 'dijiye', 'देना', 'ना', 'na', 'तो', 'to', 'यार', 'yaar', 'भैया', 'bhaiya', 'है', 'hai', 'हैं',
   'इसे', 'इसको', 'उसे', 'उसको', 'इन्हें', 'इनको', 'उनको', 'this', 'it', 'same', 'वही', 'यही', 'मैडम', 'madam', 'sir']

@@ -1,4 +1,4 @@
-import { Check, Keyboard, Mic, Share2, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Keyboard, Mic, Share2, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { t, type Key } from '../i18n/strings';
 import { undo, useAppState } from '../store/store';
@@ -7,7 +7,7 @@ import { chunks } from '../voice/cloud';
 import { ChatCard } from './cards';
 import { useTheme } from './theme';
 import { assistant } from './voiceSession';
-import { addTurn, applyReply, clearChat, expand, say, tap, useUI } from './ui';
+import { addTurn, applyReply, clearChat, collapse, expand, say, tap, useUI } from './ui';
 
 const STATUS_KEY: Record<string, Key> = { listening: 'stListening', speaking: 'stSpeaking', thinking: 'stThinking', typing: 'stTyping', done: 'stDone' };
 
@@ -59,6 +59,7 @@ export default function Assistant() {
         <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${listening ? 'animate-pulse bg-danger' : ui.status === 'speaking' ? 'animate-pulse bg-green' : 'bg-muted'}`} />
         <button onClick={expand} aria-label={t('showConversation', lang)} className="min-w-0 flex-1 truncate text-left font-semibold">{ui.interim || lastSaid}</button>
         {savedChip}
+        <button onClick={expand} aria-label={t('showConversation', lang)} title={t('showConversation', lang)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line"><ChevronUp size={20} /></button>
         <button onClick={() => assistant.talk()} aria-label={listening ? t('tapToStop', lang) : t('tapToTalk', lang)} title={listening ? t('tapToStop', lang) : t('tapToTalk', lang)} className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${listening ? 'bg-danger text-white' : 'bg-saffron text-saffron-ink'}`}><Mic size={20} /></button>
         <button onClick={() => assistant.close()} aria-label={t('close', lang)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line"><X size={18} /></button>
       </section>
@@ -81,6 +82,7 @@ export default function Assistant() {
           </span>
         </span>
         {ui.turns.length > 0 && <button onClick={clearChat} aria-label={t('clearChat', lang)} title={t('clearChat', lang)} className="grid h-11 w-11 place-items-center rounded-full border border-line text-muted"><Trash2 size={18} /></button>}
+        <button onClick={collapse} aria-label={t('collapse', lang)} title={t('collapse', lang)} className="grid h-11 w-11 place-items-center rounded-full border border-line"><ChevronDown size={20} /></button>
         <button onClick={() => assistant.close()} aria-label={t('close', lang)} title={t('close', lang)} className="grid h-11 w-11 place-items-center rounded-full border border-line"><X size={20} /></button>
       </header>
 

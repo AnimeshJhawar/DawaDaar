@@ -11,7 +11,7 @@ import type { RouteReq, Routed, Understood } from './brain';
 import { forget, recall, remember } from './memory';
 import { list, monthWords } from './spoken';
 import { addMedicineByVoice, addPerson, Find, newMedicineForm, offerAdd, offerAddOnly, onListAs, realNotStocked, swap, within } from './flows/catalogue';
-import { addItems, billSummary, pay, sendLastBill, setBillFor, withCustomer } from './flows/billing';
+import { addItems, billSummary, meaningAnswer, pay, sendLastBill, setBillFor, withCustomer } from './flows/billing';
 import { stockInFlow, stockout } from './flows/stock';
 import { orderFlow, orderList } from './flows/orders';
 import { brief, salesAnswer, stockAnswer, topAnswer } from './flows/records';
@@ -128,6 +128,8 @@ function parseLine(raw: string): Intent {
     const asPick = interpret(text, { ...ctx, pending: pending.parse });
     if (asPick.type === 'pick' && asPick.ordinal) return asPick;
     const fresh = interpret(text, { ...ctx, pending: null });
+    // One offer ("बिल में जोड़ूँ?"): a yes takes it.
+    if (fresh.type === 'yes' && pending.parse.labels.length === 1) return { type: 'pick', index: 0, ordinal: false };
     if ((asPick.type === 'pick' || asPick.type === 'no') && fresh.type === 'unclear') return asPick;
     pending = null;
     return fresh;
@@ -429,7 +431,7 @@ export function tapPress(intent: Intent): Reply {
 
 // ---------- routing ----------
 /** Runs an intent. It is remembered only if it ran: no question left open about which medicine or customer it is
- * (a quantity or payment question is fine: what it is about is settled). Spec, settled point 7; final review, item 2. */
+ * (a quantity or payment question is fine: what it is about is settled). */
 function route(i: Intent): Reply {
   const r = routeOnce(i);
   if (i.type !== 'unclear' && (!pending || SETTLED.has(pending.parse.kind))) remember(i, store.getState().customers);
@@ -468,6 +470,7 @@ function routeOnce(i: Intent): Reply {
     case 'ask.stock': return stockAnswer(i.medicine);
     case 'ask.sales': return salesAnswer(i.period ?? 'today');
     case 'ask.top': return topAnswer();
+    case 'ask.meaning': return meaningAnswer(i.item);
     case 'ask.stockAll': {
       const s = store.getState();
       const sum = stockSummary(s.meds, s.batches);

@@ -1,6 +1,6 @@
 // The app side of Sarvam voice: when a turn ends, what goes to brain, and the fallbacks.
 import { describe, expect, it } from 'vitest';
-import { chunks, endpointer, shopTerms, transcribeAudio, fetchSpeech } from '../src/voice/cloud';
+import { canStreamSpeech, chunks, endpointer, shopTerms, transcribeAudio, fetchSpeech, fetchSpeechStream } from '../src/voice/cloud';
 
 describe('end of speech, from loudness samples every 50 ms', () => {
   const run = (levels: number[]) => { const e = endpointer({ quietMs: 1400, noSpeechMs: 7000, maxMs: 20000 }); return levels.map((l, i) => e.push(i * 50, l)); };
@@ -74,5 +74,24 @@ describe('speaking through brain', () => {
   it('no voice from brain gives null, so the browser voice speaks', async () => {
     const f = (async () => new Response('{}', { status: 503 })) as unknown as typeof fetch;
     expect(await fetchSpeech('जी', 'hi', f)).toBeNull();
+  });
+});
+
+describe('streamed speech', () => {
+  it('asks the relay to stream and hands back the live response', async () => {
+    let sent: { stream?: boolean; text?: string } = {};
+    const f = (async (_u: string, init: RequestInit) => { sent = JSON.parse(String(init.body)); return new Response(new ReadableStream({ start(c) { c.enqueue(new Uint8Array([1])); c.close(); } }), { status: 200 }); }) as unknown as typeof fetch;
+    const r = await fetchSpeechStream('जी, बोलिए।', 'hi', f);
+    expect(sent.stream).toBe(true);
+    expect(r?.body).toBeTruthy();
+  });
+  it('no voice from the relay, or no network: null, and the caller speaks another way', async () => {
+    expect(await fetchSpeechStream('जी', 'hi', (async () => new Response('', { status: 503 })) as unknown as typeof fetch)).toBeNull();
+    expect(await fetchSpeechStream('जी', 'hi', (async () => { throw new Error('offline'); }) as unknown as typeof fetch)).toBeNull();
+  });
+  it('streams only where the browser can play MP3 while it downloads', () => {
+    expect(canStreamSpeech(undefined)).toBe(false);
+    expect(canStreamSpeech({ isTypeSupported: () => false })).toBe(false);
+    expect(canStreamSpeech({ isTypeSupported: (t: string) => t === 'audio/mpeg' })).toBe(true);
   });
 });

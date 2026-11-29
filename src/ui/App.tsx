@@ -1,6 +1,7 @@
 import { ChartColumn, CircleHelp, ClipboardList, House, Mic, Moon, Package, Receipt, Search, Sun, Wallet } from 'lucide-react';
 import { Component, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { useOwner } from './owner';
+import { SPACE_HELP, SPACE_SHORT } from './spaceHelp';
 import Welcome from './Welcome';
 import { stockSummary } from '../domain/inventory';
 import type { Screen } from '../domain/types';
@@ -83,9 +84,13 @@ export default function App() {
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-card text-saffron shadow-sm"><Mic size={22} /></span>
             <span className="font-bold leading-tight">{t('talkTo', lang)}</span>
           </span>
-          {/* The keyboard way, said plainly. */}
-          <span className="mt-2 flex items-center gap-1.5 text-xs font-semibold">
-            {hi ? <><kbd className="rounded-md bg-card px-1.5 py-0.5 text-ink">Space</kbd> दबाकर रखें, या दो बार दबाएं</> : <>Hold <kbd className="rounded-md bg-card px-1.5 py-0.5 text-ink">Space</kbd>, or tap it twice</>}
+          {/* The keyboard way, all three presses. */}
+          <span className="mt-2 block space-y-0.5 text-xs font-semibold leading-snug">
+            {SPACE_HELP.map((h) => (
+              <span key={h.keys} className="block">
+                {hi ? h.hi : <><kbd className="rounded bg-card px-1 font-sans text-ink">{h.keys} Space</kbd> {h.en}</>}
+              </span>
+            ))}
           </span>
         </button>
         <nav className="mt-4 flex-1 space-y-1">{NAV.map(navButton)}</nav>
@@ -168,7 +173,7 @@ function TalkButton({ lang }: { lang: 'hi' | 'en' }) {
     <button onClick={openAssistant} aria-label={t('talkTo', lang)} title={t('talkTo', lang)}
       className="fixed bottom-6 right-6 z-30 hidden items-center gap-3 rounded-full bg-saffron py-2 pl-2 pr-5 font-bold text-saffron-ink shadow-lg ring-4 ring-saffron/25 transition hover:scale-[1.03] lg:flex">
       <img src={theme === 'dark' ? '/brand/mark-dark.png' : '/brand/mark-light.png'} alt="" width={40} height={40} className="h-10 w-10 rounded-full bg-card" />
-      <span className="text-left leading-tight">{t('talkTo', lang)}<span className="block text-xs font-semibold opacity-80">{lang === 'hi' ? 'या Space दबाएं' : 'or press Space'}</span></span>
+      <span className="text-left leading-tight">{t('talkTo', lang)}<span className="block text-xs font-semibold opacity-80">{SPACE_SHORT[lang]}</span></span>
     </button>
   );
 }

@@ -111,6 +111,8 @@ export interface AppState {
   version: 1;
   lang: Lang;
   shopName: string;
+  /** Set only on the demo shop: its version, so a returning visitor gets the current one. */
+  demo?: number;
   meds: Medicine[];
   batches: Batch[];
   bills: Bill[];

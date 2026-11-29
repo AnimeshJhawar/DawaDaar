@@ -114,6 +114,22 @@ export async function fetchSpeech(text: string, lang: Lang, fetchImpl: typeof fe
   } catch { return null; }
 }
 
+type MediaSourceLike = { isTypeSupported(type: string): boolean } | undefined;
+/** Whether this browser can play MP3 while it downloads (Media Source). */
+export function canStreamSpeech(ms: MediaSourceLike = (globalThis as { MediaSource?: MediaSourceLike }).MediaSource): boolean {
+  return !!ms && ms.isTypeSupported('audio/mpeg');
+}
+
+/** Starts a streamed line: the response arrives as Sarvam makes the audio. Only the wait for it to start is limited. */
+export async function fetchSpeechStream(text: string, lang: Lang, fetchImpl: typeof fetch = fetch): Promise<Response | null> {
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = setTimeout(() => ctl?.abort(), 8000);
+  try {
+    const r = await fetchImpl('/api/speak', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: forSpeech(text, lang).trim(), lang, stream: true }), signal: ctl?.signal });
+    return r.ok && r.body ? r : null;
+  } catch { return null; } finally { clearTimeout(timer); }
+}
+
 let player: HTMLAudioElement | null = null;
 let speaking = 0;
 /** The piece playing now: stopping ends it at once. */
@@ -126,11 +142,31 @@ export function stopCloudSpeaking() {
   stopSpeaking();
 }
 
-function play(blob: Blob, mine: number): Promise<boolean> {
+const play = (blob: Blob, mine: number) => playUrl(URL.createObjectURL(blob), mine);
+
+/** Plays a streamed line as it arrives: the response is fed into a Media Source the player reads from. */
+function playStream(res: Response, mine: number): Promise<boolean> {
+  const ms = new MediaSource();
+  ms.addEventListener('sourceopen', async () => {
+    try {
+      const sb = ms.addSourceBuffer('audio/mpeg');
+      const reader = res.body!.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done || mine !== speaking) { if (!done) reader.cancel().catch(() => {}); break; }
+        sb.appendBuffer(value);
+        await new Promise((r) => sb.addEventListener('updateend', r, { once: true }));
+      }
+      if (ms.readyState === 'open') ms.endOfStream();
+    } catch { if (ms.readyState === 'open') ms.endOfStream('decode'); }
+  }, { once: true });
+  return playUrl(URL.createObjectURL(ms), mine);
+}
+
+function playUrl(url: string, mine: number): Promise<boolean> {
   return new Promise((resolve) => {
-    if (mine !== speaking) return resolve(true);
+    if (mine !== speaking) { URL.revokeObjectURL(url); return resolve(true); }
     const p = (player ??= new Audio());
-    const url = URL.createObjectURL(blob);
     let settled = false;
     // Until the length is known, 30 s; then the audio's own length and a little more.
     let ceiling = setTimeout(() => done(true), 30_000);
@@ -160,16 +196,19 @@ function play(blob: Blob, mine: number): Promise<boolean> {
 export async function cloudSpeak(text: string, lang: Lang, onPart: (i: number | null) => void = () => {}): Promise<void> {
   const mine = ++speaking;
   const parts = chunks(text);
-  let next = parts.length ? fetchSpeech(parts[0], lang) : null;
+  // A line already fetched plays from memory; any other is streamed where the browser can, so it starts sooner.
+  const stream = canStreamSpeech();
+  const get = (t: string): Promise<Blob | Response | null> => (stream && !warm.has(`${lang}|${t}`) ? fetchSpeechStream(t, lang) : fetchSpeech(t, lang));
+  let next = parts.length ? get(parts[0]) : null;
   try {
     for (let i = 0; i < parts.length; i++) {
       const blob = await next;
       if (mine !== speaking) return;
-      next = i + 1 < parts.length ? fetchSpeech(parts[i + 1], lang) : null;
+      next = i + 1 < parts.length ? get(parts[i + 1]) : null;
       if (i > 0) { await new Promise((r) => setTimeout(r, PAUSE_MS)); if (mine !== speaking) return; }
       onPart(i);
       // No audio from brain, or the page may not play sound: the rest of the reply goes to the browser voice.
-      if (!blob || !(await play(blob, mine))) {
+      if (!blob || !(await (blob instanceof Blob ? play(blob, mine) : playStream(blob, mine)))) {
         if (mine === speaking) await speakAsync(parts.slice(i).join(' '), lang);
         return;
       }

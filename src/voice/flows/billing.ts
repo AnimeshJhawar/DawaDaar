@@ -69,6 +69,18 @@ function offerOrder(m: Medicine, next: () => Reply): Reply {
   );
 }
 
+/** "दो पत्ते डोलो का मतलब?": what that quantity is in tablets and money, and an offer to bill it. */
+export function meaningAnswer(item: BillItem): Reply {
+  const m = item.medicine;
+  const base = toBase(m, item.qty, item.unit);
+  const price = money(Math.round((base / m.packSize) * m.mrp));
+  const strips = m.unit === 'strip' && item.unit === 'strip';
+  const text = strips
+    ? L(`${m.nameHi} के ${item.qty} पत्ते मतलब ${base} गोली (एक पत्ते में ${m.packSize})। MRP से ${price}। बिल में जोड़ूँ?`, `${item.qty} strip${item.qty === 1 ? '' : 's'} of ${m.name} is ${base} tablets (${m.packSize} in a strip), ${price} at MRP. Add it to the bill?`)
+    : L(`${m.nameHi} ${qtyLabel(m, base)}, MRP से ${price}। बिल में जोड़ूँ?`, `${m.name}, ${qtyLabel(m, base)}, ${price} at MRP. Add it to the bill?`);
+  return { text, buttons: [{ label: L('बिल में जोड़ें', 'Add to bill'), intent: { type: 'bill.add', items: [{ ...item, sure: true }] } }] };
+}
+
 /** added: the reply to adding something, which says so and asks how it was paid. */
 export function billSummary(added = false): Reply {
   const s = store.getState();
@@ -77,12 +89,13 @@ export function billSummary(added = false): Reply {
   const total = store.openBillTotal();
   return {
     text: added
-      ? L(`बिल में जोड़ा: ${lines}। कुल ${money(total)}। पैसे नकद, UPI या उधार?`, `Added to the bill: ${lines}. Total ${money(total)}. Paid by cash, UPI or credit?`)
+      ? L(`बिल में जोड़ा: ${lines}। कुल ${money(total)}। और कुछ? बिल पूरा करना हो तो बताइए, पैसे कैसे मिले: नकद, UPI या उधार।`, `Added to the bill: ${lines}. Total ${money(total)}. Anything else? To finish, say how they paid: cash, UPI or credit.`)
       : L(`बिल: ${lines}। कुल ${money(total)}।`, `Bill: ${lines}. Total ${money(total)}.`),
     buttons: [
-      { label: L('नकद', 'Cash'), intent: { type: 'bill.pay', payment: 'cash', customerName: null } },
-      { label: 'UPI', intent: { type: 'bill.pay', payment: 'upi', customerName: null } },
-      { label: L('उधार', 'Credit'), intent: { type: 'bill.pay', payment: 'udhaar', customerName: null } },
+      // The chips finish the bill, so they say so.
+      { label: L('नकद मिला', 'Paid cash'), intent: { type: 'bill.pay', payment: 'cash', customerName: null } },
+      { label: L('UPI से मिला', 'Paid by UPI'), intent: { type: 'bill.pay', payment: 'upi', customerName: null } },
+      { label: L('उधार में', 'On credit'), intent: { type: 'bill.pay', payment: 'udhaar', customerName: null } },
     ],
     nav: 'bill',
     card: billCard(s.openBill.length ? priceRows() : [], total),

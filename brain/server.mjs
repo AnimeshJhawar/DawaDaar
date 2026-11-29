@@ -11,6 +11,8 @@ const PER_MINUTE = 20;
 // Groq's free plan allows 30 requests a minute; staying under it keeps answers coming instead of errors.
 const ALL_PER_MINUTE = 25;
 const TIMEOUT_MS = 8000;
+// A streamed clip is read to its end within this time (a reply piece is a few seconds of audio).
+const STREAM_TIMEOUT_MS = 20_000;
 // Speech runs two to three calls a turn (listen, maybe understand, speak), so it has its own, higher limit; the Sarvam
 // credit is the real cap there.
 const VOICE_PER_MINUTE = 40;
@@ -191,11 +193,34 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     const kept = voices.get(cacheKey);
     if (kept) return audioOut(kept);
     if (voiceLimited(ip)) return json(429, { error: 'too many lines, wait a minute' });
+    const voice = { model: 'bulbul:v3', speaker: lang === 'hi' ? env.SARVAM_SPEAKER_HI || 'priya' : env.SARVAM_SPEAKER_EN || 'ishita', pace: 1.0, output_audio_codec: 'mp3' };
+    const keep = (buf) => { voices.set(cacheKey, buf); while (voices.size > 200) voices.delete(voices.keys().next().value); };
+    // Streamed: the audio is passed on as Sarvam makes it, so playback starts before the clip is finished.
+    if (req.stream === true) {
+      try {
+        const res = await fetchImpl(`${SARVAM}/text-to-speech/stream`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'api-subscription-key': sarvamKey },
+          body: JSON.stringify({ text, language_code: lang === 'hi' ? 'hi-IN' : 'en-IN', ...voice }),
+          signal: AbortSignal.timeout(STREAM_TIMEOUT_MS),
+        });
+        log(`tts sarvam stream ${res.status}`);
+        if (res.ok && res.body) {
+          async function* relay() {
+            const parts = [];
+            for await (const c of res.body) { parts.push(Buffer.from(c)); yield c; }
+            const buf = Buffer.concat(parts);
+            if (buf.length) keep(buf);
+          }
+          return { status: 200, headers: { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' }, body: relay(), stream: true };
+        }
+      } catch (e) { log(`tts sarvam stream error ${e?.name ?? 'unknown'}`); }
+    }
     try {
       const res = await fetchImpl(`${SARVAM}/text-to-speech`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'api-subscription-key': sarvamKey },
-        body: JSON.stringify({ text, target_language_code: lang === 'hi' ? 'hi-IN' : 'en-IN', model: 'bulbul:v3', speaker: lang === 'hi' ? env.SARVAM_SPEAKER_HI || 'priya' : env.SARVAM_SPEAKER_EN || 'ishita', pace: 1.0, output_audio_codec: 'mp3' }),
+        body: JSON.stringify({ text, target_language_code: lang === 'hi' ? 'hi-IN' : 'en-IN', ...voice }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       log(`tts sarvam ${res.status}`);
@@ -204,8 +229,7 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
         const b64 = d?.audios?.[0];
         if (typeof b64 === 'string' && b64) {
           const buf = Buffer.from(b64, 'base64');
-          voices.set(cacheKey, buf);
-          while (voices.size > 200) voices.delete(voices.keys().next().value);
+          keep(buf);
           return audioOut(buf);
         }
       }
@@ -314,7 +338,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const ip = String(req.headers['x-nf-client-connection-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
       const out = await handle({ method: req.method || 'GET', path, ip, body, raw, query, type: String(req.headers['content-type'] || ''), terms: String(req.headers['x-terms'] || '') });
       res.writeHead(out.status, out.headers);
-      res.end(out.body);
+      if (!out.stream) { res.end(out.body); return; }
+      try { for await (const c of out.body) res.write(c); } catch { /* Sarvam stopped mid-clip: end what was sent */ }
+      res.end();
     });
   }).listen(port, () => console.log(`dawadar brain on :${port}, ai ${process.env.LLM_API_KEY ? 'on' : 'off'}, voice ${process.env.SARVAM_API_KEY ? 'sarvam' : 'off'}`));
 }

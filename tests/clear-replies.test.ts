@@ -17,14 +17,16 @@ beforeEach(async () => {
 const say = (t: string) => conv.handleAsync(t);
 
 describe('adding to the bill says so', () => {
-  it('Hindi: "बिल में जोड़ा", the total, and how it was paid', async () => {
+  it('Hindi: "बिल में जोड़ा", the total, then "और कुछ?" before how it was paid', async () => {
     const r = await say('दो पत्ते डोलो');
-    expect(r.text).toMatch(/^बिल में जोड़ा: डोलो 650 2 पत्ते। कुल ₹66। पैसे नकद, UPI या उधार\?$/);
+    expect(r.text).toMatch(/^बिल में जोड़ा: डोलो 650 2 पत्ते। कुल ₹66। और कुछ\? बिल पूरा करना हो तो बताइए, पैसे कैसे मिले: नकद, UPI या उधार।$/);
+    expect(r.buttons.map((b) => b.label)).toEqual(['नकद मिला', 'UPI से मिला', 'उधार में']);
   });
   it('English: "Added to the bill"', async () => {
     store.setLang('en');
     const r = await say('two strips dolo');
-    expect(r.text).toMatch(/^Added to the bill: Dolo 650 2 strips\. Total ₹66\. Paid by cash, UPI or credit\?$/);
+    expect(r.text).toMatch(/^Added to the bill: Dolo 650 2 strips\. Total ₹66\. Anything else\? To finish, say how they paid: cash, UPI or credit\.$/);
+    expect(r.buttons.map((b) => b.label)).toEqual(['Paid cash', 'Paid by UPI', 'On credit']);
   });
   it('"कुल कितना हुआ" still reads the bill as it is', async () => {
     await say('दो पत्ते डोलो');

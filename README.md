@@ -159,8 +159,9 @@ in Hindi mode it writes English words in Devanagari ("टू स्ट्रि�
   names as spelling hints (never customers' names). It writes the way the shopkeeper talks: "Medical store में क्या-क्या stock पड़ा है?". If Sarvam
   fails, brain asks Groq Whisper with a mixed-language hint; if brain cannot be reached, Chrome's own words (shown live
   while you speak) are used.
-- **Speaking:** replies are spoken with Sarvam's Bulbul v3 voice (brain returns an MP3, cached per line), so the voice
-  does not depend on the browser's speech engine. Without it, the browser voice speaks.
+- **Speaking:** replies are spoken with Sarvam's Bulbul v3 voice, streamed: brain passes the audio on as Sarvam makes
+  it and the app starts playing before the clip is finished (each line is then cached), so the voice does not depend
+  on the browser's speech engine. Without it, the browser voice speaks.
 - **The conversation stays open:** after every reply the mic opens again for the next command; silence, "बस/रुको" or ✕
   ends it. The rules also read English words written in Devanagari, so Chrome's Hindi mode works too.
 
@@ -196,7 +197,7 @@ npm ci
 npm test
 ```
 
-About 1,080 tests (Vitest), including 290 red-team counter lines written blind (a second round written afterwards as a held-out check), a 2,000-line safety fuzz and the catalogue's guard against everyday words, over the domain, store and conversation: spoken-style lines in Devanagari, Latin and Hinglish, glued and hyphenated speech, look-alikes, number words, FEFO allocation, loose tablets, partial stock, undo (including refusing to undo a stock-in that has already been sold), the pending-question rules, the voice session's turn-taking (never listening while speaking, silence, stop words, taps mid-turn, mic denied), the AI's answers (unknown actions, invented numbers, names not on the list), a label on every icon button, and one word per thing in both languages ([docs/glossary.md](docs/glossary.md)).
+About 1,100 tests (Vitest), including 290 red-team counter lines written blind (a second round written afterwards as a held-out check), a 2,000-line safety fuzz and the catalogue's guard against everyday words, over the domain, store and conversation: spoken-style lines in Devanagari, Latin and Hinglish, glued and hyphenated speech, look-alikes, number words, FEFO allocation, loose tablets, partial stock, undo (including refusing to undo a stock-in that has already been sold), the pending-question rules, the voice session's turn-taking (never listening while speaking, silence, stop words, taps mid-turn, mic denied), the AI's answers (unknown actions, invented numbers, names not on the list), a label on every icon button, and one word per thing in both languages ([docs/glossary.md](docs/glossary.md)).
 
 ## Limits
 

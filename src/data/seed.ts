@@ -68,9 +68,13 @@ const ZERO = new Set(['crocin650', 'zincovit']);
 const LOW = new Set(['pan40', 'allegra120', 'montairlc', 'electral']);
 const SOON = new Set(['dolo650', 'cetzine', 'benadryl', 'limcee', 'glycomet500']);
 
+/** Raise when the demo shop changes, so returning visitors get the new one. */
+export const DEMO_VERSION = 2;
+
 export function demoState(today: Date = new Date()): AppState {
   const r = rng(42);
   const s = emptyState();
+  s.demo = DEMO_VERSION;
   s.suppliers = SUPPLIERS.map((x) => ({ ...x }));
   s.meds = ROWS.map(([id, name, nameHi, salt, saltHi, unit, packSize, mrp, reorderLevel], i): Medicine => ({
     id, name, nameHi, salt, unit, packSize, mrp, reorderLevel, defaultSupplierId: SUPPLIERS[i % 3].id, ...medicineWords(name, nameHi, salt, saltHi),
