@@ -2,7 +2,7 @@
 // the first two letters of each brand's sound skeleton (scripts/catalogue.py). Used to tell a real medicine the shop
 // does not stock from a word that is not a medicine, and to check names typed into the new-medicine form.
 import { isKnownWord, medicineTalk } from './intents';
-import { asLatin, isNeverMedicine, normalize, skeleton, wordScore } from './match';
+import { asLatin, isNeverMedicine, isPersonWord, normalize, skeleton, wordScore } from './match';
 
 export type Row = [label: string, form: string, unit: string, packSize: number, salt: string, mrp: number, maker: number];
 export type Shard = Record<string, Row[]>;
@@ -108,7 +108,7 @@ export function findInCatalogue(tokens: string[], get: Get, makers: string[] = [
     if (b && (!hit || b.score + bonus > hit.score)) hit = { brand: b.brand, score: b.score + bonus, at };
   };
   tokens.forEach((t, i) => {
-    if (!candidate(t) || skip.has(t)) return;
+    if (!candidate(t) || skip.has(t) || isPersonWord(tokens[i + 1] ?? '')) return;
     consider(t, [i], 0);
     // Two spoken words can be one brand ("meftal spas" is Meftal-Spas); the longer match wins a tie.
     const next = tokens[i + 1];

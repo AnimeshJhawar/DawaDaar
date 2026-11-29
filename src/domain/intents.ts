@@ -138,6 +138,7 @@ const MONTHS: Record<string, number> = {};
 
 const ENGLISH_I = new Set([normalize('आई')]);
 const DALO = normalize('डालो');
+const ASKED = N(['was asking', 'were asking', 'asked for', 'asking for', 'wanted', 'customer wanted', 'mang raha', 'maang raha', 'mang rahi', 'मांग रहा', 'माँग रहा', 'मांग रही', 'माँग रही', 'मांगा', 'माँगा', 'पूछ रहा', 'पूछ रही', 'puch raha', 'pooch raha']);
 // Words after a leading "डालो" that make it the medicine (a unit, out, missed, how much, have).
 const DALO_CONTEXT = new Set(N(['पत्ते', 'पत्ता', 'पत्ती', 'गोली', 'strip', 'strips', 'patte', 'patta', 'goli', 'खत्म', 'khatam', 'नहीं', 'nahi', 'कितना', 'कितने', 'कितनी', 'kitna', 'kitne', 'बचा', 'बचे', 'bacha', 'है', 'hai', 'चाहिए', 'chahiye', 'दो', 'दे', 'stock', 'स्टॉक', 'ऑर्डर', 'order']));
 class Line {
@@ -483,6 +484,8 @@ function withMedicine(line: Line, match: MedMatch, supplierSaid = false): Intent
   const nikalSale = line.has(N(['निकालो', 'nikalo', 'निकाल', 'nikal'])) && !line.has(N(['हटाओ', 'hatao', 'हटा', 'hata', 'remove', 'delete', 'बिल से', 'bill se'])) && !!firstNumber(line, match.status === 'none' ? new Set() : match.used);
   if (line.has(W.remove) && !nikalSale) return each((m) => ({ type: 'bill.remove', medicine: m }));
   if (line.has(W.subst)) return each((m) => ({ type: 'ask.substitute', medicine: m }));
+  // "customer was asking for allegra but we ran out": someone asked and did not get it, a missed sale.
+  if (out && line.has(ASKED)) return each((m) => ({ type: 'demand', medicine: m, sure }));
   if (out && order) {
     const q = quantities(line, match);
     return { type: 'many', intents: meds.flatMap((x, i) => [{ type: 'stockout', medicine: x.medicine, sure } as Intent, { type: 'order.add', medicine: x.medicine, qty: q[i].qty } as Intent]) };

@@ -98,18 +98,28 @@ const UNIT_WORDS = new Set(['पत्ते', 'पत्ता', 'पत्त�
 const spokenNumber = (t: string | undefined) => (t === undefined ? null : numberOf(t) ?? numberOf(toLatin(t)));
 
 /** Is the token (or the token joined with the next one) this variant? Lenient: ऐडवांस is एडवांस, टेन is 10, "एल सी" is एलसी. */
+/** How many tokens from k say this variant (0 when they do not). */
+function variantLen(v: string, tokens: string[], k: number): number {
+  const nv = normalize(v);
+  if (/^\d+$/.test(nv)) {
+    for (let n = 3; n >= 1; n--) {
+      const value = n === 1 ? spokenNumber(tokens[k]) : numbersAt(tokens.slice(k, k + n), 0)?.len === n ? numbersAt(tokens.slice(k, k + n), 0)!.value : null;
+      if (value === Number(nv) && !UNIT_WORDS.has(tokens[k + n] ?? '')) return n;
+    }
+    // "six fifty", "छह पचास": hundreds then the rest, as strengths are said aloud (650).
+    const a = spokenNumber(tokens[k]);
+    const b = spokenNumber(tokens[k + 1]);
+    if (a !== null && b !== null && a < 10 && b < 100 && a * 100 + b === Number(nv) && !UNIT_WORDS.has(tokens[k + 2] ?? '')) return 2;
+    return 0;
+  }
+  return variantHere(v, tokens, k) ? 1 : 0;
+}
+
 function variantHere(v: string, tokens: string[], k: number): boolean {
+  if (/^\d+$/.test(normalize(v))) return variantLen(v, tokens, k) > 0;
   const nv = normalize(v);
   const t = tokens[k];
   if (!t || SKIP.has(t) && !/^\d+$/.test(nv)) return false;
-  if (/^\d+$/.test(nv)) {
-    // "पांच सौ" is the strength 500; but a number followed by a unit is the quantity ("glycomet एक पत्ता" is not GP 1).
-    for (let n = 1; n <= 3; n++) {
-      const value = n === 1 ? spokenNumber(t) : numbersAt(tokens.slice(k, k + n), 0)?.len === n ? numbersAt(tokens.slice(k, k + n), 0)!.value : null;
-      if (value === Number(nv)) return !UNIT_WORDS.has(tokens[k + n] ?? '');
-    }
-    return false;
-  }
   if (t === nv || (/[a-z]/.test(nv) && toLatin(t) === nv)) return true;
   const pair = tokens[k + 1] ? t + tokens[k + 1] : null;
   if (pair && (pair === nv.replace(/ /g, '') || toLatin(pair) === nv.replace(/ /g, ''))) return true;
@@ -140,6 +150,8 @@ function otherStrength(m: Medicine, tokens: string[], at: number[]): boolean {
 /** "डालो" opening a line is Dolo misheard: Hindi puts the verb "put" at the end ("खाते में डालो"), not first. */
 const START_OK = new Set(['डालो', 'dalo', 'daalo'].map((w) => normalize(w)));
 
+/** A form of address after a word makes it a person ("Thelma aunty", "Sharma ji"). */
+export const isPersonWord = (normalizedWord: string) => PERSON_AFTER.has(normalizedWord);
 const PERSON_AFTER = new Set(['aunty', 'auntie', 'aunti', 'uncle', 'आंटी', 'अंकल', 'भाभी', 'bhabhi', 'ji', 'जी', 'didi', 'दीदी', 'bhaiya', 'भैया', 'sir', 'सर', 'madam', 'मैडम', 'sahab', 'साहब'].map((w) => normalize(w)));
 
 /** Finds which medicine (or medicines) a line of speech names, matching only against the shop's list. */
@@ -204,6 +216,14 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
     for (let k = end + 1; k <= end + 3 && k < tokens.length; k++) if (m.variant.some((v) => variantHere(v, tokens, k))) return k;
     return -1;
   };
+  // Every word of the variant is the medicine's ("पांच सौ" is two words; the "सौ" is not a quantity).
+  const variantSpan = (m: Medicine): number[] => {
+    const k = variantAt(m);
+    if (k < 0) return [];
+    const n = Math.max(1, ...m.variant.map((v) => variantLen(v, tokens, k)));
+    return Array.from({ length: n }, (_, i) => k + i);
+  };
+  const addVariant = (m: Medicine) => variantSpan(m).forEach((i) => used.add(i));
   const strong = scored.filter((s) => s.score >= ACCEPT);
   const overlaps = (a: number[], b: number[]) => a.some((i) => b.includes(i));
   const others = strong.filter((s) => !overlaps(s.at, top.at));
@@ -226,8 +246,7 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
       choices.push(withVariant.length !== 1 && alike.length > 1 ? alike.map((s) => s.m) : null);
       medicines.push(pick.m);
       const pos = [...pick.at];
-      const v = variantAt(pick.m);
-      if (v >= 0) pos.push(v);
+      pos.push(...variantSpan(pick.m));
       positions.push(pos);
       pos.forEach((i) => used.add(i));
     }
@@ -240,13 +259,13 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
   if (close.length > 1) {
     if (withVariant.length === 1) {
       const pick = withVariant[0];
-      used.add(variantAt(pick.m));
+      addVariant(pick.m);
       return { status: 'one', medicine: pick.m, score: pick.score, at: pick.at, used };
     }
     return { status: 'ambiguous', candidates: close.slice(0, 2).map((s) => s.m), at: top.at, used };
   }
   const v = variantAt(top.m);
-  if (v >= 0) used.add(v);
+  if (v >= 0) addVariant(top.m);
   return { status: 'one', medicine: top.m, score: top.score, at: top.at, used };
 }
 

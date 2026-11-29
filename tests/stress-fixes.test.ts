@@ -102,3 +102,20 @@ describe('final stress run (29 Nov)', () => {
     expect((await conv.handleAsync('नमस्ते')).text).toMatch(/^नमस्ते/);
   });
 });
+
+describe('voice run on the live build (29 Nov, third pass)', () => {
+  it.each([['dolo six fifty do patta de do', 'dolo650', 2], ['ग्लाइकोमेट पांच सौ एक पत्ता', 'glycomet500', 1], ['डोलो छह सौ पचास दो पत्ते', 'dolo650', 2], ['dolo six fifty two strips', 'dolo650', 2]])(
+    'a strength said as words is not the quantity: "%s"', (line, med, qty) => {
+      expect(say(line)).toMatchObject({ type: 'bill.add', items: [{ medicine: { id: med }, qty }] });
+    });
+  it('"customer was asking for allegra but we ran out yesterday" is a missed sale, not a stock-out', () => {
+    expect(say('customer was asking for allegra but we ran out yesterday')).toMatchObject({ type: 'demand', medicine: { id: 'allegra120' } });
+  });
+  it('the catalogue never takes a person ("थेल्मा आंटी") for a brand', async () => {
+    const { findInCatalogue } = await import('../src/domain/catalogue');
+    const { normalize } = await import('../src/domain/match');
+    const { existsSync, readFileSync } = await import('node:fs');
+    const get = (k: string) => { const f = `public/catalogue/${k}.json`; return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : undefined; };
+    expect(findInCatalogue(normalize('थेल्मा आंटी आई थी क्या').split(' '), get, [], new Set(), true)).toBeNull();
+  });
+});
