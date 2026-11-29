@@ -1,6 +1,6 @@
 # Demo video (3 minutes or less)
 
-Every line below was run through the app, in order, on a fresh demo shop on 29 Nov 2026, and gave the reply shown.
+Every line below was run through the app, in order, on a fresh demo shop on 30 Nov 2026, and gave the reply shown.
 
 ## How we make it
 
@@ -35,7 +35,9 @@ dawadaar.up.railway.app."
 
 | Time | You say | DawaDaar says or does |
 |---|---|---|
-| 0:15 | Tap **दवादार से बोलिए** (or hold Space) | "नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?" |
+| 0:15 | Tap **दवादार से बोलिए** (or hold Space) | "नमस्ते Animesh! एक ग्राहक पूछ रहे हैं कि दवा है या नहीं, जवाब देने के लिए "ग्राहक के सवाल" बोलिए। बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?" |
+| | "ग्राहक के सवाल" | "ग्राहक पूछ रहे हैं: टेल्मा 40। है या नहीं?" with है / नहीं है |
+| | "है" | "ग्राहक को बता दिया। कोई नया सवाल नहीं है।" (a patient asked from home, the shop answered by voice) |
 | 0:20 | "रमेश वर्मा के नाम बिल बनाओ, दो पत्ते डोलो और एक क्रोसिन" | "क्रोसिन 650 या क्रोसिन एडवांस?" (it never guesses between look-alikes) |
 | | "एडवांस वाला" | Opens the Bill in Ramesh Verma's name, the new row marked "अभी": "बिल में जोड़ा: डोलो 650 2 पत्ते, क्रोसिन एडवांस 1 पत्ता। कुल ₹94। और कुछ? …" |
 | | "उधार में" | "कुल ₹94, रमेश वर्मा के खाते में। बिल सेव कर दूं?" |
@@ -51,12 +53,12 @@ dawadaar.up.railway.app."
 | | "हाँ" | Opens Stock: "स्टॉक में जोड़ा। अब 10 पत्ते।" |
 | 1:50 | "पिछले 7 दिन में कितना धंधा हुआ?" | Opens Reports on 7 days: "यह रिपोर्ट है: पिछले 7 दिन में ₹16,941 की सेल, 76 बिल।" with a chart in the chat |
 | | "सबसे ज्यादा मेरा क्या बिकता है?" | "यह रिपोर्ट है: सबसे ज़्यादा बिकती हैं मोंटेयर एलसी, पैंटोसिड 40 और टेल्मा 40।" with a bar chart |
-| 2:10 | "Zincovit कितना है हमारे पास?" | Opens Stock: "जिंकोविट स्टॉक में नहीं है। 10 पत्ते ऑर्डर में हैं।" |
-| | "Order book में add करो" | "जिंकोविट ऑर्डर बुक में डालूँ?" (it remembers what you were talking about) |
-| | "हाँ" | "जिंकोविट पहले से 10 पत्ते ऑर्डर में है। कितने कर दूं?" |
-| | "बीस पत्ते", then "हाँ" | "जिंकोविट पहले 10 पत्ते, अब 20 पत्ते कर दूं?", then "बदल दिया।" and the Orders row lights up |
+| 2:10 | "Electral Powder 5 add करो" | "इलेक्ट्रॉल पाउडर 5 ट्यूब: बिल में, ऑर्डर बुक में, या दोनों में?" ("add" alone could mean either: it asks) |
+| | "दोनों" | "इलेक्ट्रॉल पाउडर, 5 ट्यूब ऑर्डर में डाले। बिल किसके नाम पर बनाऊँ? …" with बिना नाम and recent customers |
+| | "रमेश वर्मा" | "बिल में जोड़ा: इलेक्ट्रॉल पाउडर 5 ट्यूब। कुल ₹110। …" (then "नकद", "हाँ" if you want to save it) |
 | 2:30 | "कितनी उधारी है" | Opens Credit: "यह उधार है। कुल ₹5,172 बाकी है, 3 ग्राहकों का। सबसे ज़्यादा रमेश वर्मा का, ₹2,335।" |
 | 2:38 | "शुक्रिया" | "आपका स्वागत है! और कुछ मदद चाहिए?" then say "बस" to end |
 
 Amounts after the first bill depend on what was saved before, so small differences in totals are expected. If time is
-short, the Zincovit block (2:10) is the one to drop.
+short, the Electral block (2:10) is the one to drop. Also verified, if you prefer it there: "Zincovit कितना है हमारे पास?"
+("जिंकोविट स्टॉक में नहीं है। 10 पत्ते ऑर्डर में हैं।"), "Order book में add करो", "हाँ", "बीस पत्ते", "हाँ" ("बदल दिया।").
