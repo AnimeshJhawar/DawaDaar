@@ -74,8 +74,8 @@ describe('odd single words', () => {
     expect(r.text).toMatch(/कौन सी दवा/);
     expect(r.again).toBe(true);
   });
-  it('"हाँ हाँ हाँ" with nothing asked says there is no question', async () => {
-    expect((await say('हाँ हाँ हाँ')).text).toContain('सवाल');
+  it('"हाँ हाँ हाँ" with nothing asked invites the next request', async () => {
+    expect((await say('हाँ हाँ हाँ')).text).toBe('जी, बताइए, क्या करना है?');
   });
 });
 

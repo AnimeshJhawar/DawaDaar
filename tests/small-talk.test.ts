@@ -19,10 +19,9 @@ beforeEach(async () => {
 });
 
 describe('small talk gets a friendly answer and the conversation stays open', () => {
-  it('answers "how are you" with what it can do, and keeps listening', () => {
+  it('answers "how are you" like a person and offers help, and keeps listening', () => {
     const r = conv.handle('Hey how are you');
-    expect(r.text).not.toMatch(/didn't catch|didn't get/i);
-    expect(r.text).toContain('Dolo');
+    expect(r.text).toBe("I'm doing well, thank you! How can I help you today?");
     expect(r.again).toBe(true);
   });
   it('answers "who are you" and keeps listening', () => {
@@ -38,7 +37,7 @@ describe('small talk gets a friendly answer and the conversation stays open', ()
   });
   it('greets in Hindi in Hindi mode', () => {
     store.setLang('hi');
-    expect(conv.handle('नमस्ते').text).toContain('डोलो');
+    expect(conv.handle('नमस्ते').text).toBe('नमस्ते! बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?');
   });
 });
 

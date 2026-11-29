@@ -20,7 +20,7 @@ function greeting(): string {
   greeted = true;
   const s = getState();
   const waiting = s.requests.reduce((n, r) => n + r.items.filter((i) => i.status === 'pending').length, 0);
-  // By name: "नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?"
+  // By name: "नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?"
   return greetingText(getOwner()?.name ?? null, lang(), waiting);
 }
 

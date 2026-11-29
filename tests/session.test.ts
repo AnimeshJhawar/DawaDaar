@@ -309,7 +309,7 @@ describe('talking over DawaDaar', () => {
       canListen: () => true,
       run: (text) => conv.handle(text),
       expectsMore: () => false,
-      greeting: () => 'नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?',
+      greeting: () => 'नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?',
       lang: () => 'hi',
       onStatus: () => {}, onTurn: () => {}, onInterim: () => {}, onNotice: () => {},
       cancel: () => {},
@@ -319,7 +319,7 @@ describe('talking over DawaDaar', () => {
     const s = sess.createSession(deps);
     s.open();
     await settle();
-    expect(log).toEqual(['watch', 'speak:नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?']);
+    expect(log).toEqual(['watch', 'speak:नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?']);
     onVoice();
     await settle();
     expect(log.slice(2)).toEqual(['stopSpeaking', 'unwatch', 'listen']);

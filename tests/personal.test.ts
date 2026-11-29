@@ -25,14 +25,14 @@ describe('the name', () => {
 
 describe('the spoken greeting', () => {
   it('uses the name, in Hindi and English', () => {
-    expect(greetingText('Animesh', 'hi', 0)).toBe('नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?');
+    expect(greetingText('Animesh', 'hi', 0)).toBe('नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?');
     expect(greetingText('Animesh', 'en', 0)).toBe('Hi Animesh, how can I help you today?');
   });
   it('mentions customers waiting for an answer', () => {
-    expect(greetingText('Animesh', 'hi', 2)).toBe('नमस्ते Animesh! 2 ग्राहक जवाब का इंतज़ार कर रहे हैं। बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?');
+    expect(greetingText('Animesh', 'hi', 2)).toBe('नमस्ते Animesh! 2 ग्राहक जवाब का इंतज़ार कर रहे हैं। बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?');
   });
   it('works without a name', () => {
-    expect(greetingText(null, 'hi', 0)).toBe('नमस्ते! बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?');
+    expect(greetingText(null, 'hi', 0)).toBe('नमस्ते! बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?');
   });
 });
 

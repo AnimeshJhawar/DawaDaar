@@ -8,5 +8,5 @@ export function greetingText(name: string | null, lang: Lang, waiting: number): 
     return wait ? `Hi ${name}!${wait} How can I help you today?` : `Hi ${name}, how can I help you today?`;
   }
   const wait = waiting ? ` ${waiting} ग्राहक जवाब का इंतज़ार कर रहे हैं।` : '';
-  return `नमस्ते${name ? ` ${name}` : ''}!${wait} बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?`;
+  return `नमस्ते${name ? ` ${name}` : ''}!${wait} बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?`;
 }

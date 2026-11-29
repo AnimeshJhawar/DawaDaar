@@ -65,7 +65,7 @@ export const W = {
   subst: N(['कोई और', 'koi aur', 'substitute', 'alternative', 'दूसरी', 'doosri', 'dusri', 'बदले में', 'badle me', 'generic']),
   // "ka stock", "check stock of", "kitni goli hai", "expiry kab hai": a question about one medicine.
   stockQ: N(['stock', 'स्टॉक', 'check', 'चेक', 'kitni', 'expiry kab', 'एक्सपायरी कब', 'kab expire', 'कब एक्सपायर', 'कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'बचा', 'bacha', 'बचे', 'बची', 'how much', 'how many', 'left', 'है क्या', 'hai kya', 'milega', 'मिलेगा', 'in stock', 'available', 'is there', 'do you have', 'have you got', 'hai ki nahi', 'है कि नहीं', 'mil jayega', 'मिल जाएगा']),
-  arrived: N(['आए', 'आये', 'aaye', 'aaya', 'आया', 'आई', 'aayi', 'received', 'came', 'arrived', 'मिले', 'mile', 'माल', 'स्टॉक में डालो', 'स्टॉक में डाल', 'स्टॉक में जोड़', 'stock me dalo', 'stock mein dalo', 'add to stock', 'maal', 'स्टॉक आ गया', 'स्टॉक आ गए', 'स्टॉक आया', 'stock aa gaya', 'stock aa gaye', 'stock aaya', 'stock arrived']),
+  arrived: N(['आए', 'आये', 'aaye', 'aaya', 'आया', 'आई', 'aayi', 'received', 'came', 'arrived', 'मिले', 'mile', 'माल', 'स्टॉक में डालो', 'स्टॉक में डाल', 'स्टॉक में जोड़', 'stock me dalo', 'stock mein dalo', 'stock me daalo', 'stock mein daalo', 'स्टॉक में जोड़ो', 'स्टॉक में जोड़ दो', 'स्टॉक में डाल दो', 'add to stock', 'to stock', 'into stock', 'to the stock', 'maal', 'स्टॉक आ गया', 'स्टॉक आ गए', 'स्टॉक आया', 'stock aa gaya', 'stock aa gaye', 'stock aaya', 'stock arrived']),
   // Not an arrival: a phone call, or something that will come later.
   notArrived: N(['कम पड़', 'कम पड', 'kam pad', 'जाएगा', 'जाएगी', 'जाएंगे', 'jayega', 'jayegi', 'मांगने', 'माँगने', 'mangne', 'मिला नहीं', 'mila nahi', 'फोन', 'phone', 'call', 'कॉल', 'आएगी', 'आएगा', 'आएंगे', 'aayega', 'aayegi', 'कल', 'kal', 'tomorrow', 'will']),
   batch: N(['बैच', 'batch']),
@@ -146,6 +146,10 @@ export const ALL_SHOP = N(['सब', 'sab', 'सबका', 'sabka', 'सबक�
 export const NOT_A_NAME = new Set(N(['कितना', 'कितनी', 'कितने', 'kitna', 'kitni', 'kitne', 'है', 'हैं', 'hai', 'बाकी', 'baki', 'baaki', 'कुल', 'kul', 'total', 'टोटल', 'सब', 'sab', 'सबका', 'sabka', 'सबकी', 'सारा', 'saara', 'all', 'is', 'due', 'how', 'much', 'pending', 'left', 'का', 'की', 'के', 'ka', 'ki', 'ke', 'उधार', 'उधारी', 'udhaar', 'udhar', 'udhari']));
 /** "what does that mean?": a question about a line, never the line itself. */
 export const MEANING = N(['what does that mean', 'what does it mean', 'what does this mean', 'what is the meaning', 'means what', 'matlab kya', 'kya matlab', 'iska matlab', 'मतलब क्या', 'क्या मतलब', 'इसका मतलब', 'इसका क्या मतलब']);
+/** "go ahead", "बोलिए": said with a yes, it is still just a yes. */
+export const GO_AHEAD = N(['go', 'ahead', 'go ahead', 'proceed', 'bolo', 'boliye', 'बोलो', 'बोलिए', 'batao', 'bataiye', 'बताओ', 'बताइए', 'chalo', 'चलो', 'ji', 'जी', 'please']);
+/** "I need to make a bill", "बिल बनाना है": open the bill (no medicine said yet). */
+export const MAKE_BILL = N(['make a bill', 'make bill', 'create a bill', 'create bill', 'start a bill', 'bill banana', 'bill banao', 'bill bana do', 'बिल बनाना', 'बिल बनाओ', 'बिल बना दो', 'बिल बनाइए']);
 export const NEGATION = N(['नहीं', 'नही', 'nahi', 'nahin', 'मत', 'mat', 'not', 'no', "don't", 'dont']);
 export const GIVE = N(['दे दो', 'दे दीजिए', 'दो', 'दे', 'de do', 'de', 'give', 'dena', 'देना', 'chahiye', 'चाहिए']);
 export const SALE_W = N(['सेल', 'sale', 'sales', 'बिक्री', 'bikri', 'कमाई', 'kamai', 'धंधा', 'धन्धा', 'dhandha', 'dhanda', 'collection', 'कलेक्शन', 'गल्ला', 'galla', 'बिका', 'bika', 'बिकी', 'biki', 'बिके', 'bike', 'बिकता', 'bikta', 'बिकती', 'bikti', 'sold', 'sell', 'sells', 'selling', 'business', 'बिज़नेस', 'पैसे आए', 'पैसे आये', 'paise aaye', 'paisa aaya', 'earning', 'earnings', 'कमाया', 'kamaya', 'गल्ले', 'galle', 'बिक', 'bik', 'बिकने', 'bikne']);

@@ -75,12 +75,12 @@ describe('a female voice everywhere', () => {
     const fetchImpl = (async (_u: string, init: RequestInit) => { sent.push(JSON.parse(String(init.body))); return new Response(JSON.stringify({ audios: ['AAAA'] })); }) as unknown as typeof fetch;
     return { fetchImpl, sent };
   };
-  it('Sarvam speaks Hindi as priya and English as ishita (its recommended female voices)', async () => {
+  it('Sarvam speaks both languages in one male voice, shubh (DawaDaar is a he)', async () => {
     const m = tts();
     const h = createHandler({ fetchImpl: m.fetchImpl, env: { SARVAM_API_KEY: 'sv' } });
     await h({ method: 'POST', path: '/api/speak', ip: '1', body: JSON.stringify({ text: 'जी, बोलिए।', lang: 'hi' }) });
     await h({ method: 'POST', path: '/api/speak', ip: '1', body: JSON.stringify({ text: 'Yes, go ahead.', lang: 'en' }) });
-    expect(m.sent.map((x) => x.speaker)).toEqual(['priya', 'ishita']);
+    expect(m.sent.map((x) => x.speaker)).toEqual(['shubh', 'shubh']);
   });
   it('the browser fallback picks a female voice over a male one, in both languages', async () => {
     const g = globalThis as Record<string, unknown>;

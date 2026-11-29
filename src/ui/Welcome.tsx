@@ -25,7 +25,7 @@ export default function Welcome() {
           </div>
         </div>
         <h1 className="mt-6 text-2xl font-bold">{L('नमस्ते! आपका नाम क्या है?', 'Welcome! What is your name?')}</h1>
-        <p className="mt-1 text-muted">{L(`दवादार आपको इसी नाम से बुलाएगी। ${shop} एक डेमो दुकान है, जो चाहे आज़माइए।`, `DawaDaar will greet you by it. ${shop} is a demo shop: try anything.`)}</p>
+        <p className="mt-1 text-muted">{L(`दवादार आपको इसी नाम से बुलाएगा। ${shop} एक डेमो दुकान है, जो चाहे आज़माइए।`, `DawaDaar will greet you by it. ${shop} is a demo shop: try anything.`)}</p>
         <label className="mt-5 block text-sm font-semibold" htmlFor="owner-name">{L('आपका नाम', 'Your name')}</label>
         <input id="owner-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={30} placeholder={L('जैसे अनिमेष', 'e.g. Animesh')}
           className="mt-1 min-h-[48px] w-full rounded-xl border border-line bg-bg px-3 text-lg" />

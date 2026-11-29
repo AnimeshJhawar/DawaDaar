@@ -429,6 +429,9 @@ export function tapPress(intent: Intent): Reply {
   return press(intent);
 }
 
+/** "how are you", "कैसे हो", "kya haal hai": asked after DawaDaar, not just a hello. */
+const HOW_ARE_YOU = /how are you|how's it going|kaise ho|kaise hain|कैसे हो|कैसे हैं|kya haal|क्या हाल|kaisa hai|कैसा है/i;
+
 // ---------- routing ----------
 /** Runs an intent. It is remembered only if it ran: no question left open about which medicine or customer it is
  * (a quantity or payment question is fine: what it is about is settled). */
@@ -535,7 +538,7 @@ function routeOnce(i: Intent): Reply {
     });
     case 'nav': return reply(GUIDE[i.screen][0], GUIDE[i.screen][1], { nav: i.screen });
     case 'refuse':
-      return reply('यह मैं बोलकर नहीं करती: सब एक साथ मिटाना जोखिम का काम है, एक गलत सुना शब्द पूरी दुकान खाली कर सकता है। एक-एक चीज़ बताइए, जैसे "डोलो खत्म हो गया"।',
+      return reply('यह मैं बोलकर नहीं करता: सब एक साथ मिटाना जोखिम का काम है, एक गलत सुना शब्द पूरी दुकान खाली कर सकता है। एक-एक चीज़ बताइए, जैसे "डोलो खत्म हो गया"।',
         'I won\'t do that by voice: clearing all at once is too risky, one misheard word could empty the shop. Tell me one item at a time, like "Dolo is out of stock".', { nav: REFUSED[i.what] });
     case 'ambiguous': {
       const then = i.then;
@@ -574,14 +577,15 @@ function routeOnce(i: Intent): Reply {
           ['आज का हिसाब', "Today's summary", 'आज का हिसाब', "today's summary"],
           ['नया ग्राहक या दवा', 'New customer or medicine', 'नया ग्राहक जोड़ो राहुल शर्मा', 'add new customer Rahul Sharma'],
         ];
-        return reply('मैं बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालती हूँ, और कुछ भी आपकी हाँ के बाद ही सेव होता है। नीचे हर काम का उदाहरण है।', 'I run bills, stock, orders and credit by voice, and save nothing without your yes. Each job is below with an example.', {
+        return reply('मैं बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालता हूँ, और कुछ भी आपकी हाँ के बाद ही सेव होता है। नीचे हर काम का उदाहरण है।', 'I run bills, stock, orders and credit by voice, and save nothing without your yes. Each job is below with an example.', {
           again: true,
-          card: { kind: 'list', title: L('मैं ये कर सकती हूँ', 'What I can do'), rows: jobs.map(([h, e, sh, se]) => ({ name: L(h, e), detail: `"${L(sh, se)}"` })) },
+          card: { kind: 'list', title: L('मैं ये कर सकता हूँ', 'What I can do'), rows: jobs.map(([h, e, sh, se]) => ({ name: L(h, e), detail: `"${L(sh, se)}"` })) },
         });
       }
       if (i.kind === 'which') return reply(`कौन सी दवा? नाम बोलिए, जैसे ${example('hi')}।`, `Which medicine? Say its name, like ${example('en')}.`, { again: true });
-      if (i.kind === 'who') return reply(`मैं दवादार हूँ, आपकी दुकान की सहायक। बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालती हूँ। जैसे ${example('hi')}।`, `I'm DawaDaar, your shop assistant. I handle bills, stock, orders and credit by voice. Try ${example('en')}.`, { again: true });
-      return reply(`नमस्ते! मैं ठीक हूँ। बोलिए क्या करना है, जैसे ${example('hi')} या "स्टॉक दिखाओ"।`, `Hello! I'm good. Tell me what to do, like ${example('en')} or "show stock".`, { again: true });
+      if (i.kind === 'who') return reply(`मैं दवादार हूँ, आपकी दुकान का सहायक। बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालता हूँ। जैसे ${example('hi')}।`, `I'm DawaDaar, your shop assistant. I handle bills, stock, orders and credit by voice. Try ${example('en')}.`, { again: true });
+      if (HOW_ARE_YOU.test(heard)) return reply('मैं बढ़िया हूँ, शुक्रिया! बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?', "I'm doing well, thank you! How can I help you today?", { again: true });
+      return reply('नमस्ते! बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?', 'Hello! How can I help you today?', { again: true });
     case 'unclear': {
       if (!store.getState().meds.length) {
         return reply('दुकान में अभी कोई दवा नहीं जोड़ी गई है। पहले दवा जोड़िए, फिर बोलकर बिल बनाइए।', 'No medicines have been added to the shop yet. Add a medicine first, then bill by voice.',
@@ -616,6 +620,8 @@ function routeOnce(i: Intent): Reply {
       // A question back, not "didn't understand".
       return reply('दवा, बिल, स्टॉक, ऑर्डर या उधार, किस बारे में?', 'Medicines, bills, stock, orders or credit: which one?', { buttons: guided(), again: true });
     }
+    // "हाँ", "yes go ahead" with nothing asked: ready for the next request.
+    case 'yes': return reply('जी, बताइए, क्या करना है?', 'Yes, how can I help you?', { again: true });
     default: return reply('अभी कोई सवाल नहीं पूछा है। बोलिए क्या करना है।', "There's no question to answer right now. Tell me what to do.", { again: true });
   }
 }

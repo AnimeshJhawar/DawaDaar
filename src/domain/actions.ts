@@ -25,7 +25,7 @@ export type Action = {
 };
 
 export const ACTIONS: Action[] = [
-  { id: 'help.can', label: { hi: 'मैं क्या कर सकती हूँ', en: 'What I can do' }, means: 'say what the app can do', needs: [], optional: [], asks: false, changes: false,
+  { id: 'help.can', label: { hi: 'मैं क्या कर सकता हूँ', en: 'What I can do' }, means: 'say what the app can do', needs: [], optional: [], asks: false, changes: false,
     examples: ['क्या क्या can do', 'what can you do', 'क्या क्या कर सकती हो', 'तुम्हारे features क्या हैं', 'क्या क्या करती हो'] },
   { id: 'order.add', label: { hi: 'ऑर्डर बुक', en: 'Order book' }, means: 'add a medicine to the order book (the list to buy from the supplier)', needs: ['medicine'], optional: ['qty'], asks: false, changes: true,
     ask: { hi: (n) => `${n} ऑर्डर बुक में डालूँ?`, en: (n) => `Add ${n} to the order book?` },
