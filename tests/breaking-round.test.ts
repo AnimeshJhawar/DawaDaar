@@ -348,3 +348,29 @@ describe('a named supplier, a named bill, a new bill', () => {
     expect(store.getState().openBill).toHaveLength(1);
   });
 });
+
+describe('a new medicine while "save the bill?" waits', () => {
+  it('asks to save the last bill first; "हाँ" saves it and starts the next bill with the new medicine', async () => {
+    const n = store.getState().bills.length;
+    await say('डोलो दो पत्ते'); await say('नकद');
+    const r = await say('पैन 40 एक पत्ता');
+    expect(r.text).toMatch(/सेव नहीं हुआ/);
+    await say('हाँ');
+    const s = store.getState();
+    expect(s.bills.length).toBe(n + 1);
+    expect(s.bills.at(-1)!.total).toBe(66);
+    expect(s.openBill.map((l) => s.meds.find((m) => m.id === l.medicineId)!.name)).toEqual(['Pan 40']);
+  });
+  it('"नहीं" adds the medicine to the same bill', async () => {
+    await say('डोलो दो पत्ते'); await say('नकद');
+    await say('पैन 40 एक पत्ता');
+    await say('नहीं');
+    expect(store.getState().openBill).toHaveLength(2);
+  });
+  it('"और एक पत्ता पैन 40 भी" is clearly the same bill: added without asking', async () => {
+    await say('डोलो दो पत्ते'); await say('नकद');
+    const r = await say('और एक पत्ता पैन 40 भी');
+    expect(r.text).not.toMatch(/सेव नहीं हुआ/);
+    expect(store.getState().openBill).toHaveLength(2);
+  });
+});

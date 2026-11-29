@@ -186,6 +186,9 @@ function swapOnBill(text: string): Reply | null {
 }
 
 // "make it 3", "तीन कर दो", "नहीं, तीन पत्ते": the quantity of what is on the bill is changed, never added to.
+const SAVE_ASK = /बिल सेव कर दूं\?|Save the bill\?/;
+// "और एक पत्ता पैन भी": more for the same customer.
+const SAME_BILL = new Set(['और', 'aur', 'भी', 'bhi', 'also', 'more', 'plus', 'साथ', 'saath'].map(canon));
 const NEW_WORDS = new Set(['नया', 'naya', 'new', 'नई', 'nayi', 'fresh', 'अगला', 'agla', 'next'].map(canon));
 const LAST_WORDS = new Set(['आखिरी', 'आखरी', 'aakhri', 'akhri', 'last', 'पिछला', 'पिछली', 'pichla'].map(canon));
 const SET_QTY = new Set(['kar', 'कर', 'karo', 'करो', 'make', 'change', 'बदल', 'बदलो', 'badal', 'badlo', 'set', 'instead'].map(canon));
@@ -225,7 +228,17 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   // The answer to "दवा का नाम बोलिए" after "नई दवा": looked up like "नई दवा <name>".
   if (medicineNameNext && pending?.parse.kind === 'name') { medicineNameNext = false; pending = null; return addMedicineByVoice(text, find); }
   medicineNameNext = false;
+  // "बिल सेव कर दूं?" still waiting when the next customer's medicine is said.
+  const saveStep = pending && pending.parse.kind === 'yesno' && SAVE_ASK.test(pending.ask().text) ? pending : null;
   const intent = parseLine(text);
+  if (saveStep && intent.type === 'bill.add' && !canon(text).split(' ').some((w) => SAME_BILL.has(w))) {
+    const total = store.openBillTotal();
+    return confirm(
+      () => L(`पिछला बिल (${money(total)}) अभी सेव नहीं हुआ। पहले उसे सेव कर दूं?`, `The last bill (${money(total)}) is not saved yet. Save it first?`),
+      () => { const saved = saveStep.on({ type: 'yes' }); pending = null; return saved ? prefix(saved.text, route(intent)) : route(intent); },
+      () => route(intent),
+    );
+  }
   if (intent.type === 'medicine.add' && intent.spokenName) return addMedicineByVoice(intent.spokenName, find);
   const swapped = swapOnBill(text);
   if (swapped) return swapped;
