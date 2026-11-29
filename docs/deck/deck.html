@@ -333,6 +333,9 @@
   .bcard th { text-align: left; font-weight: 600; color: var(--muted); padding: 4px 9px; border-bottom: 1px solid var(--line); }
   .bcard td { padding: 4px 9px; } .bcard th:last-child, .bcard td:last-child { text-align: right; } .bcard td:nth-child(2) { color: var(--muted); }
   .bcard .tot td { font-weight: 700; border-top: 1px solid var(--line); color: var(--ink); }
+  /* the mic drawn as one centred icon, at any size */
+  .mic .dot { display: grid; place-items: center; flex: none; }
+  .mic .dot::before, .mic .dot::after { content: none !important; }
   /* screen view, for the commentable copy: each slide fits the width and sits on a desk */
   @media screen {
     html, body { background: #E6E1D6; }
@@ -375,7 +378,7 @@
       </div>
     </div>
     <div style="display:flex; align-items:center; gap:18px">
-      <div class="mic" style="position:static; font-size:32px; padding:12px 30px 12px 14px"><span class="dot" style="width:50px;height:50px"></span>बोलिए</div>
+      <div class="mic" style="position:static; font-size:32px; padding:12px 30px 12px 14px"><span class="dot" style="width:50px;height:50px"><svg viewBox="0 0 24 24" width="56%" height="56%" fill="none" style="stroke:var(--saffron)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5 10.5v.5a7 7 0 0 0 14 0v-.5"/><path d="M12 18v3.5"/></svg></span>बोलिए</div>
     </div>
     </div>
   </div>
@@ -720,7 +723,7 @@
     <span class="k">Code</span><span class="v"><a href="https://github.com/AnimeshJhawar/DawaDaar">https://github.com/AnimeshJhawar/DawaDaar</a></span>
     <span class="k">Team</span><span class="v">J.O.A.T: Animesh Jhawar and Ritwija Deep</span>
   </div>
-  <div class="mic" style="position:absolute; right:96px; bottom:110px; font-size:40px; padding:18px 44px 18px 22px"><span class="dot" style="width:62px;height:62px"></span>बोलिए</div>
+  <div class="mic" style="position:absolute; right:96px; bottom:110px; font-size:40px; padding:18px 44px 18px 22px"><span class="dot" style="width:62px;height:62px"><svg viewBox="0 0 24 24" width="56%" height="56%" fill="none" style="stroke:var(--saffron)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5 10.5v.5a7 7 0 0 0 14 0v-.5"/><path d="M12 18v3.5"/></svg></span>बोलिए</div>
   <div class="foot" style="bottom:34px"><span class="wm"><span class="dg">Dawa</span><span class="ds">Daar</span> <span class="dg">दवा</span><span class="ds">दार</span></span><span>Scaler X Wispr Flow | 16</span></div>
   <div class="band"></div>
 </section>
