@@ -41,13 +41,13 @@ async function loadMakers(fetchImpl: typeof fetch): Promise<string[]> {
 }
 
 /** The real medicine a spoken line names, if it is medicine talk. names: the shop's customers and suppliers. */
-export async function findReal(text: string, names: string[], fetchImpl: typeof fetch = fetch): Promise<CatalogueHit | null> {
-  if (!medicineTalk(text)) return null;
+export async function findReal(text: string, names: string[], fetchImpl: typeof fetch = fetch, named = false): Promise<CatalogueHit | null> {
+  if (!named && !medicineTalk(text)) return null;
   const tokens = normalize(text).split(' ');
   // Files for each word and each two-word pair ("meftal spas" is Meftal-Spas); plain numbers have no file.
   const words = tokens.filter((t) => !/^\d+$/.test(t));
   await load([...words.map(catalogueKey), ...words.slice(1).map((t, i) => catalogueKey(words[i] + t))], fetchImpl);
-  return findInCatalogue(tokens, get, [], new Set(names.flatMap((n) => normalize(n).split(' '))));
+  return findInCatalogue(tokens, get, [], new Set(names.flatMap((n) => normalize(n).split(' '))), named);
 }
 
 /** Checks a typed medicine name; null when the catalogue could not be reached. */

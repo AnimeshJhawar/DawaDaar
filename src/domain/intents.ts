@@ -10,7 +10,9 @@ export type Pending =
   | { kind: 'kind'; medicine: Medicine }
   | { kind: 'reply' }
   | { kind: 'name' }
-  | { kind: 'payment' };
+  | { kind: 'payment' }
+  /** Options shown as buttons: chosen by position ("दूसरा", "second") or by saying the option. */
+  | { kind: 'pick'; labels: string[] };
 
 export interface ParseCtx {
   pending: Pending | null;
@@ -54,7 +56,11 @@ export type Intent =
   /** notStocked.real: the strengths the brand really comes in (from the medicine catalogue), when known. */
   | { type: 'unclear'; guesses: Medicine[]; notStocked?: { medicine: Medicine; said: string; real?: number[] } }
   /** A real medicine from the catalogue that the shop does not stock (chosen from buttons). */
-  | { type: 'catalogue.add'; product: Product; heard: string };
+  | { type: 'catalogue.add'; product: Product; heard: string; miss?: boolean }
+  /** ordinal: chosen by position ("दूसरा वाला"), not by saying the option's own words. */
+  | { type: 'pick'; index: number; ordinal: boolean }
+  | { type: 'customer.add' | 'supplier.add'; name: string | null }
+  | { type: 'medicine.add'; spokenName: string | null };
 
 const N = (list: string[]) => list.map(normalize);
 // Everyday verbs and fillers that must never fuzzy-match a medicine ("डाल" is not डोलो).
@@ -100,6 +106,9 @@ const W = {
   sell: N(['बेचना', 'बेचो', 'sell', 'बिल']),
   first: N(['pehla', 'pehli', 'pehle', 'पहला', 'पहली', 'पहले', 'first', '1']),
   second: N(['dusra', 'doosra', 'dusri', 'दूसरा', 'दूसरी', 'second', '2']),
+  third: N(['teesra', 'tisra', 'teesri', 'तीसरा', 'तीसरी', 'तीसरे', 'third', '3']),
+  fourth: N(['chautha', 'chauthi', 'चौथा', 'चौथी', 'चौथे', 'fourth', '4']),
+  last: N(['आखिरी', 'आख़िरी', 'अंतिम', 'aakhri', 'akhri', 'last']),
   nameEnd: N(['का', 'की', 'के', 'ने', 'पर', 'ka', 'ki', 'ke', 'ne', 'par']),
   enNameEnd: N(['owes', 'owe', 'paid', 'pays', 'gave', 'has']),
   // The spoken day summary. Bare "हिसाब" is left alone: "शर्मा जी का हिसाब" is a person's account.
@@ -369,8 +378,8 @@ function answer(line: Line, p: Pending, ctx: ParseCtx): Intent {
     case 'choose': {
       const byVariant = p.candidates.filter((m) => m.variant.some((v) => line.tokens.includes(normalize(v))));
       if (byVariant.length === 1) return { type: 'chose', medicine: byVariant[0] };
-      if (line.has(W.first)) return { type: 'chose', medicine: p.candidates[0] };
-      if (line.has(W.second) && p.candidates[1]) return { type: 'chose', medicine: p.candidates[1] };
+      const at = ordinal(line, p.candidates.length);
+      if (at !== null) return { type: 'chose', medicine: p.candidates[at] };
       const r = findMedicine(line.tokens, p.candidates);
       return r.status === 'one' ? { type: 'chose', medicine: r.medicine } : unclear;
     }
@@ -397,7 +406,45 @@ function answer(line: Line, p: Pending, ctx: ParseCtx): Intent {
     }
     case 'payment':
       return payment(line) ?? unclear;
+    case 'pick': {
+      const at = ordinal(line, p.labels.length);
+      if (at !== null) return { type: 'pick', index: at, ordinal: true };
+      const by = byLabel(line, p.labels);
+      return by === null ? unclear : { type: 'pick', index: by, ordinal: false };
+    }
   }
+}
+
+const OPTION_WORDS = N(['वाला', 'वाली', 'वाले', 'wala', 'wali', 'option', 'ऑप्शन', 'नंबर', 'number', 'one', 'the', 'वो', 'जो', 'चुनो', 'चुनें', 'choose', 'select', 'लो', 'करो']);
+/**
+ * A position among n options: "पहला", "second one", "तीसरा वाला", "आखिरी", "option 2", "नंबर दो".
+ * A bare number counts only when the line is that number and option words, so "दो पत्ते डोलो" is not "option 2".
+ */
+function ordinal(line: Line, n: number): number | null {
+  const ok = (i: number) => (i >= 0 && i < n ? i : null);
+  const words: [string[], number][] = [[W.first, 0], [W.second, 1], [W.third, 2], [W.fourth, 3]];
+  const named = (list: string[]) => line.tokens.some((t) => list.includes(t) && !/^\d+$/.test(t));
+  for (const [list, i] of words) if (named(list)) return ok(i);
+  if (line.has(W.last)) return ok(n - 1);
+  const rest = line.tokens.filter((t) => !OPTION_WORDS.includes(t));
+  if (rest.length === 1) {
+    const v = readNumber(rest, 0);
+    if (v && v.len === 1 && Number.isInteger(v.value)) return ok(v.value - 1);
+  }
+  return null;
+}
+
+/** The option whose own words were said ("Meftal TX वाला"), when exactly one fits best. */
+function byLabel(line: Line, labels: string[]): number | null {
+  const said = line.tokens.filter((t) => !OPTION_WORDS.includes(t));
+  if (!said.length) return null;
+  const scores = labels.map((l) => {
+    const words = normalize(l).split(' ');
+    return said.filter((t) => words.some((w) => t === w || (t.length >= 3 && w.length >= 3 && wordScore(t, w) >= 0.85))).length;
+  });
+  const top = Math.max(...scores);
+  if (top === 0 || scores.filter((x) => x === top).length !== 1) return null;
+  return scores.indexOf(top);
 }
 
 /** Builds the intent for a line once the medicine match is known. */
@@ -468,6 +515,11 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
     const person = who && !who.split(' ').every((w) => W.dayWords.includes(w)) ? who : null;
     if (person && findMedicine(line.tokens, ctx.meds).status === 'none') return { type: 'ask.udhaar', customerName: person };
     if (!person && line.has(W.brief) && findMedicine(line.tokens, ctx.meds).status === 'none') return { type: 'brief' };
+  }
+  // "नया ग्राहक जोड़ो राहुल शर्मा", "add new supplier", "नई दवा जोड़ो meftal spas" (not a stock-in: "नई दवा X आई").
+  if (!line.has(W.arrived) && !line.has(W.batch)) {
+    const made = newRecord(line);
+    if (made) return made;
   }
   if (line.has(W.bill) && line.has(W.cancel) && !line.has(N(['मत', 'mat', "don't", 'dont']))) return { type: 'bill.cancel' };
   if (line.has(W.navTrigger)) {
@@ -560,4 +612,19 @@ let known: Set<string> | null = null;
 export function isKnownWord(normalizedWord: string): boolean {
   known ??= new Set([...Object.values(W).flat(), ...Object.keys(MONTHS), ...HAVE].flatMap((p) => p.split(' ')).filter(Boolean));
   return known.has(normalizedWord);
+}
+
+const NEW_CUSTOMER = N(['नया ग्राहक', 'नए ग्राहक', 'नई ग्राहक', 'naya grahak', 'new customer', 'add customer', 'add a customer', 'ग्राहक जोड़ो', 'ग्राहक जोड़ दो', 'grahak jodo']);
+const NEW_SUPPLIER = N(['नया सप्लायर', 'नए सप्लायर', 'naya supplier', 'new supplier', 'add supplier', 'add a supplier', 'सप्लायर जोड़ो', 'सप्लायर जोड़ दो', 'supplier jodo', 'नया डिस्ट्रीब्यूटर', 'new distributor']);
+const NEW_MEDICINE = N(['नई दवा', 'नयी दवा', 'nayi dawa', 'nai dawa', 'new medicine', 'add medicine', 'add a medicine', 'दवा जोड़ो', 'दवा जोड़ दो', 'dawa jodo', 'नई दवाई']);
+const RECORD_WORDS = new Set(N(['नया', 'नए', 'नई', 'नयी', 'naya', 'nayi', 'nai', 'new', 'add', 'a', 'ग्राहक', 'grahak', 'customer', 'सप्लायर', 'supplier', 'डिस्ट्रीब्यूटर', 'distributor',
+  'दवा', 'दवाई', 'dawa', 'medicine', 'जोड़ो', 'जोड़', 'जोड', 'jodo', 'दो', 'दीजिए', 'करो', 'बनाओ', 'banao', 'का', 'की', 'के', 'नाम', 'naam', 'name', 'है', 'hai', 'named', 'called', 'please', 'प्लीज़', 'लिस्ट', 'में', 'list', 'to', 'the']));
+
+/** A command to add a customer, supplier or medicine, with the name that followed (null when none was said). */
+function newRecord(line: Line): Intent | null {
+  const rest = () => { const r = line.tokens.filter((t) => !RECORD_WORDS.has(t)).join(' '); return r || null; };
+  if (line.has(NEW_CUSTOMER)) return { type: 'customer.add', name: rest() };
+  if (line.has(NEW_SUPPLIER)) return { type: 'supplier.add', name: rest() };
+  if (line.has(NEW_MEDICINE)) return { type: 'medicine.add', spokenName: rest() };
+  return null;
 }

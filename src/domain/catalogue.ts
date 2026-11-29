@@ -93,8 +93,9 @@ function pick(products: Product[], brand: string, after: string[]): Product | nu
 export const distinct = (products: Product[]) => products.filter((p, i) => products.findIndex((q) => q.label === p.label) === i);
 
 /** skip: the shop's own words that are not medicines (customer and supplier names: "रमेश" sounds like a brand). */
-export function findInCatalogue(tokens: string[], get: Get, makers: string[] = [], skip: Set<string> = new Set()): CatalogueHit | null {
-  if (!medicineTalk(tokens.join(' '))) return null;
+/** named: the tokens are a medicine's name ("नई दवा जोड़ो <name>"), so the medicine-talk check does not apply. */
+export function findInCatalogue(tokens: string[], get: Get, makers: string[] = [], skip: Set<string> = new Set(), named = false): CatalogueHit | null {
+  if (!named && !medicineTalk(tokens.join(' '))) return null;
   let hit: { brand: string; score: number; at: number[] } | null = null;
   const consider = (word: string, at: number[], bonus: number) => {
     const b = bestBrand(word, get);

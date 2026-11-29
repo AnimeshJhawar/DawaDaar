@@ -3,7 +3,7 @@ import { interpret, parseExpiry, type BillItem, type Intent, type Payment, type 
 import { expiryProblem, nearExpiry, stockOf, substitutes, toBase } from '../domain/inventory';
 import { mostMissed } from '../domain/insights';
 import { balance } from '../domain/ledger';
-import { matchName, normalize } from '../domain/match';
+import { findMedicine, matchName, normalize, SURE } from '../domain/match';
 import type { Medicine, SaleUnit, Screen } from '../domain/types';
 import * as store from '../store/store';
 import type { Understood, UnderstandReq } from './brain';
@@ -130,22 +130,50 @@ function repeat(): Reply {
 }
 
 // ---------- entry points ----------
-export function getPending(): Pending | null { return pending?.parse ?? null; }
+/** The question waiting for an answer. Options shown as buttons are not one: they never hold the conversation. */
+export function getPending(): Pending | null { return pending && pending.parse.kind !== 'pick' ? pending.parse : null; }
 export function cancelPending() { pending = null; queue = []; turn++; }
 
 export function handle(text: string): Reply {
+  return press(parseLine(text));
+}
+
+/** The words just heard, as said (names keep their spelling and case). */
+let heard = '';
+/** Set while "नई दवा" waits for the medicine's name, so the name can be looked up in the catalogue. */
+let medicineNameNext = false;
+
+/**
+ * Reads a line against the pending question. Options shown as buttons are a soft question: a position ("दूसरा")
+ * always picks; the option's own words pick unless the line is also a command on its own; anything else drops the
+ * options and runs as a new line.
+ */
+function parseLine(text: string): Intent {
+  heard = text.trim();
   const s = store.getState();
-  const intent = interpret(text, { pending: pending?.parse ?? null, meds: s.meds, customers: s.customers, suppliers: s.suppliers });
-  return press(intent);
+  const ctx = { meds: s.meds, customers: s.customers, suppliers: s.suppliers };
+  if (pending?.parse.kind === 'pick') {
+    const asPick = interpret(text, { ...ctx, pending: pending.parse });
+    if (asPick.type === 'pick' && asPick.ordinal) return asPick;
+    const fresh = interpret(text, { ...ctx, pending: null });
+    if ((asPick.type === 'pick' || asPick.type === 'no') && fresh.type === 'unclear') return asPick;
+    pending = null;
+    return fresh;
+  }
+  return interpret(text, { ...ctx, pending: pending?.parse ?? null });
 }
 
 /**
  * The same as handle(), but a line the rules cannot parse (with no question pending) is first shown to the AI.
  * The AI's reading is read back and runs through handle() only on "yes", so every rule and guardrail still applies.
  */
-export async function handleAsync(text: string, ask?: (r: UnderstandReq) => Promise<Understood>, find?: (text: string) => Promise<CatalogueHit | null>): Promise<Reply> {
+export async function handleAsync(text: string, ask?: (r: UnderstandReq) => Promise<Understood>, find?: Find): Promise<Reply> {
   const s = store.getState();
-  const intent = interpret(text, { pending: pending?.parse ?? null, meds: s.meds, customers: s.customers, suppliers: s.suppliers });
+  // The answer to "दवा का नाम बोलिए" after "नई दवा": looked up like "नई दवा <name>".
+  if (medicineNameNext && pending?.parse.kind === 'name') { medicineNameNext = false; pending = null; return addMedicineByVoice(text, find); }
+  medicineNameNext = false;
+  const intent = parseLine(text);
+  if (intent.type === 'medicine.add' && intent.spokenName) return addMedicineByVoice(intent.spokenName, find);
   if (intent.type !== 'unclear' || pending || !s.meds.length) return press(intent);
   const mine = ++turn;
   // The medicine catalogue first: a real medicine the shop does not stock, or whether a strength exists at all.
@@ -155,7 +183,7 @@ export async function handleAsync(text: string, ask?: (r: UnderstandReq) => Prom
     if (hit && normalize(intent.notStocked.medicine.name).split(' ')[0] === hit.brand) intent.notStocked.real = strengthsOf(hit.products);
     return press(intent);
   }
-  if (hit) return realNotStocked(hit);
+  if (hit) return pickable(realNotStocked(hit));
   if (!ask) return press(intent);
   // Closest guesses first, then the rest, at most 300 names: the relay keeps the request small.
   const guessed = new Set(intent.guesses.map((m) => m.id));
@@ -187,10 +215,29 @@ export function press(intent: Intent): Reply {
     r = route(intent);
   }
   while (!pending && queue.length) r = merge(r, route(queue.shift()!));
+  return pickable(r);
+}
+
+/** Options shown as buttons can be chosen by voice too ("पहला वाला", "Meftal TX वाला"). */
+function pickable(r: Reply): Reply {
+  if (!pending && r.buttons.length && !r.share) pending = pickStep(r.buttons);
   return r;
 }
 
-const ANSWERS = new Set<Intent['type']>(['yes', 'no', 'chose', 'qty', 'reply', 'name']);
+function pickStep(buttons: Button[]): Step {
+  return {
+    parse: { kind: 'pick', labels: buttons.map((b) => b.label) },
+    ask: () => ({ text: L('कौन सा?', 'Which one?'), buttons }),
+    on: (i) => {
+      if (i.type === 'no') { pending = null; return reply('ठीक है।', 'OK.'); }
+      if (i.type !== 'pick' || !buttons[i.index]) return null;
+      pending = null;
+      return route(buttons[i.index].intent);
+    },
+  };
+}
+
+const ANSWERS = new Set<Intent['type']>(['yes', 'no', 'chose', 'qty', 'reply', 'name', 'pick']);
 /** A tap does what it shows: if it is not an answer to the pending question, the question is dropped and the tap runs. */
 export function tapPress(intent: Intent): Reply {
   if (pending && !ANSWERS.has(intent.type)) cancelPending();
@@ -268,7 +315,13 @@ function route(i: Intent): Reply {
     }
     case 'many': queue = [...i.intents.slice(1), ...queue]; return route(i.intents[0]);
     case 'brief': return brief();
-    case 'catalogue.add': return offerAdd(i.product, i.heard);
+    case 'catalogue.add': return i.miss === false ? offerAddOnly(i.product, i.heard) : offerAdd(i.product, i.heard);
+    case 'customer.add': return i.name ? addPerson('customer', i.name) : askText(() => L('ग्राहक का नाम बोलिए।', "What's the customer's name?"), () => addPerson('customer', heard));
+    case 'supplier.add': return i.name ? addPerson('supplier', i.name) : askText(() => L('सप्लायर का नाम बोलिए।', "What's the supplier's name?"), () => addPerson('supplier', heard));
+    case 'medicine.add':
+      if (i.spokenName) return newMedicineForm(i.spokenName);
+      medicineNameNext = true;
+      return askText(() => L('कौन सी दवा? नाम बोलिए।', 'Which medicine? Say its name.'), () => newMedicineForm(heard));
     case 'chat':
       if (i.kind === 'thanks') return reply('आपका स्वागत है!', "You're welcome!");
       if (i.kind === 'who') return reply(`मैं दवादार हूँ, आपकी दुकान का सहायक। बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालता हूँ। जैसे ${example('hi')}।`, `I'm Dawadar, your shop assistant. I handle bills, stock, orders and udhaar by voice. Try ${example('en')}.`, { again: true });
@@ -331,12 +384,79 @@ function offerAdd(p: Product, heard: string): Reply {
   );
 }
 
-/** Adds the catalogue medicine (no stock) once, notes the missed sale, and offers to order it. */
-function addAndMiss(p: Product, heard: string): Reply {
-  const said = heard.split(' ')[0];
+type Find = (text: string, named?: boolean) => Promise<CatalogueHit | null>;
+
+/** Latin names in title case ("rahul sharma" is Rahul Sharma); Devanagari as said. */
+const titled = (n: string) => n.replace(/[।.,!?]/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b[a-z]/g, (c) => c.toUpperCase());
+
+/** "नया ग्राहक जोड़ो राहुल शर्मा": read back, add on yes, never twice. */
+function addPerson(kind: 'customer' | 'supplier', spoken: string): Reply {
+  const nameSaid = titled(spoken);
+  if (!nameSaid) return reply('नाम समझ नहीं आया।', "I didn't catch the name.", { again: true });
+  const list = kind === 'customer' ? store.getState().customers : store.getState().suppliers;
+  const same = matchName(nameSaid, list);
+  if (same && same.score >= 0.9) {
+    const who = list.find((x) => x.id === same.id)!;
+    return reply(`${who.name} पहले से ${kind === 'customer' ? 'ग्राहकों' : 'सप्लायरों'} में है।`, `${who.name} is already on the ${kind} list.`);
+  }
+  return confirm(
+    () => L(`नया ${kind === 'customer' ? 'ग्राहक' : 'सप्लायर'} ${nameSaid}, जोड़ दूं?`, `New ${kind} ${nameSaid}. Add them?`),
+    () => { const x = kind === 'customer' ? store.addCustomer(nameSaid) : store.addSupplier(nameSaid); return reply(`${x.name} जोड़ दिया।`, `Added ${x.name}.`); },
+    () => reply('ठीक है, नहीं जोड़ा।', 'OK, not added.'),
+  );
+}
+
+/** Without the catalogue: already on the list, or the new-medicine form with the name filled in. */
+function newMedicineForm(spoken: string): Reply {
+  const have = onList(spoken);
+  if (have) return reply(`${name(have)} पहले से लिस्ट में है।`, `${name(have)} is already on the list.`);
+  return confirm(
+    () => L(`"${spoken}" दवाओं की लिस्ट में नहीं मिला। नई दवा का फॉर्म खोल दूँ?`, `"${spoken}" was not found in the medicine list. Open the new-medicine form?`),
+    () => reply('फॉर्म खोल दिया। बाकी जानकारी भरिए।', 'Form opened. Fill in the rest.', { nav: 'stock', openForm: { kind: 'medicine', prefill: { name: titled(spoken) } } }),
+    () => reply('ठीक है।', 'OK.'),
+  );
+}
+const onList = (spoken: string) => {
+  const r = findMedicine(normalize(spoken).split(' '), store.getState().meds);
+  return r.status === 'one' && r.score >= SURE ? r.medicine : null;
+};
+
+/** "नई दवा जोड़ो meftal spas": the real medicine from the catalogue is added (no stock) on yes. */
+async function addMedicineByVoice(spoken: string, find?: Find): Promise<Reply> {
+  const have = onList(spoken);
+  if (have) return reply(`${name(have)} पहले से लिस्ट में है।`, `${name(have)} is already on the list.`);
+  const mine = ++turn;
+  const hit = find ? await find(spoken, true).catch(() => null) : null;
+  if (turn !== mine) return { text: '', buttons: [], stale: true };
+  if (!hit) return press({ type: 'medicine.add', spokenName: spoken });
+  if (hit.picked) return offerAddOnly(hit.picked, hit.said);
+  const options = distinct(hit.products).slice(0, 4);
+  const r = reply(`${options[0].label.split(' ')[0]} की कौन सी?`, `Which ${options[0].label.split(' ')[0]}?`, {
+    buttons: options.map((p) => ({ label: p.label, intent: { type: 'catalogue.add', product: p, heard: hit.said, miss: false } as Intent })),
+  });
+  return pickable(r);
+}
+
+/** Adds a catalogue medicine to the list (no stock, no missed sale), after a read-back. */
+function offerAddOnly(p: Product, heardName: string): Reply {
+  const pack = p.unit === 'strip' ? L(`, ${p.packSize} का पत्ता`, `, ${p.packSize} per strip`) : '';
+  return confirm(
+    () => L(`${p.label} (${p.salt}${pack}, ₹${p.mrp}) लिस्ट में जोड़ दूँ?`, `Add ${p.label} (${p.salt}${pack}, ₹${p.mrp}) to the list?`),
+    () => { const m = addFromCatalogue(p, heardName); return reply(`${m.nameHi} लिस्ट में जोड़ दी। माल आए तो बोलिए, जैसे "${m.nameHi} के 10 पत्ते आए"।`, `Added ${m.name}. When stock comes, say "10 strips of ${m.name} arrived".`); },
+    () => reply('ठीक है, नहीं जोड़ी।', 'OK, not added.'),
+  );
+}
+
+function addFromCatalogue(p: Product, heardName: string): Medicine {
+  const said = heardName.split(' ')[0];
   const nameHi = /[ऀ-ॿ]/.test(said) ? [said, ...p.label.split(' ').slice(1)].join(' ') : p.label;
-  const m = store.getState().meds.find((x) => x.name.toLowerCase() === p.label.toLowerCase())
+  return store.getState().meds.find((x) => x.name.toLowerCase() === p.label.toLowerCase())
     ?? store.addMedicine({ name: p.label, nameHi, salt: p.salt, unit: p.unit, packSize: p.unit === 'strip' ? p.packSize : 1, mrp: p.mrp, reorderLevel: 5, defaultSupplierId: null });
+}
+
+/** Adds the catalogue medicine (no stock) once, notes the missed sale, and offers to order it. */
+function addAndMiss(p: Product, heardAs: string): Reply {
+  const m = addFromCatalogue(p, heardAs);
   store.recordDemand(m.id, m.packSize, 'counter');
   return confirm(
     () => L(`${m.nameHi} लिस्ट में जोड़ दी और मिस नोट किया। ऑर्डर में डालूँ?`, `Added ${m.name} to the list and noted the missed sale. Put it on the order?`),
