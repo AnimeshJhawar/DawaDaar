@@ -39,6 +39,10 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
   const base = (env.LLM_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
   const seen = new Map();
   let all = [];
+  // Answers to identical lines (same words, language and shop names) are kept 30 minutes: a rehearsed demo costs the
+  // free quota once. Only real answers are kept, never an "unsure" from a failure.
+  const answers = new Map();
+  const ANSWER_MS = 30 * 60_000;
 
   function limited(ip) {
     const t = now();
@@ -63,10 +67,16 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     if (!text || text.length > MAX_IN) return json(400, { error: 'text must be 1 to 300 characters' });
     if (limited(ip)) return json(429, { error: 'too many lines, wait a minute' });
     if (!key) return json(200, UNSURE);
+    const lang = req.lang === 'en' ? 'en' : 'hi';
+    const cacheKey = JSON.stringify([text.toLowerCase(), lang, strings(req.medicines, 300, 80), strings(req.customers, 100, 40)]);
+    const kept = answers.get(cacheKey);
+    if (kept && now() - kept.at < ANSWER_MS) return json(200, kept.out);
+    answers.delete(cacheKey);
+    while (answers.size > 500) answers.delete(answers.keys().next().value);
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
     try {
-      const msgs = messages({ text, lang: req.lang === 'en' ? 'en' : 'hi', medicines: strings(req.medicines, 300, 80), customers: strings(req.customers, 100, 40) });
+      const msgs = messages({ text, lang, medicines: strings(req.medicines, 300, 80), customers: strings(req.customers, 100, 40) });
       for (const m of models) {
         const res = await fetchImpl(`${base}/chat/completions`, {
           method: 'POST',
@@ -83,7 +93,8 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
         }
         const data = await res.json();
         const out = check(data?.choices?.[0]?.message?.content ?? '');
-        log(`model ${m} ok ${out.kind} tokens ${data?.usage?.prompt_tokens ?? '?'}+${data?.usage?.completion_tokens ?? '?'}`);
+        log(`model ${m} ok ${out.kind} tokens ${data?.usage?.prompt_tokens ?? '?'}+${data?.usage?.completion_tokens ?? '?'} left today ${res.headers.get('x-ratelimit-remaining-requests') ?? '?'}`);
+        if (out.kind !== 'unsure') answers.set(cacheKey, { at: now(), out });
         return json(200, out);
       }
       return json(200, UNSURE);

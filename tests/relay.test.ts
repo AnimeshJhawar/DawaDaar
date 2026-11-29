@@ -129,3 +129,38 @@ describe('relay log (code review, 29 Nov)', () => {
     expect(logs.join(' ')).not.toContain('शर्मा');
   });
 });
+
+describe('saving the free quota (29 Nov)', () => {
+  const counting = (content: string) => {
+    let calls = 0;
+    const fetchImpl = (async () => { calls++; return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200, headers: { 'x-ratelimit-remaining-requests': '987' } }); }) as unknown as typeof fetch;
+    return { fetchImpl, calls: () => calls };
+  };
+  it('the same line twice within 30 minutes asks the model once', async () => {
+    let t = 0;
+    const m = counting('{"kind":"not_shop"}');
+    const h = createHandler({ fetchImpl: m.fetchImpl, env: { LLM_API_KEY: 'k' }, now: () => t });
+    await post(h, body(good));
+    t += 10 * 60_000;
+    const r = await post(h, body(good), '2.2.2.2');
+    expect(JSON.parse(r.body)).toEqual({ kind: 'not_shop' });
+    expect(m.calls()).toBe(1);
+    t += 25 * 60_000;
+    await post(h, body(good), '3.3.3.3');
+    expect(m.calls()).toBe(2);
+  });
+  it('an "unsure" from a failure is not remembered', async () => {
+    let calls = 0;
+    const fetchImpl = (async () => { calls++; return new Response('x', { status: 500 }); }) as unknown as typeof fetch;
+    const h = createHandler({ fetchImpl, env: { LLM_API_KEY: 'k' } });
+    await post(h, body(good));
+    await post(h, body(good), '2.2.2.2');
+    expect(calls).toBe(2);
+  });
+  it('logs how many requests Groq says are left today', async () => {
+    const logs: string[] = [];
+    const m = counting('{"kind":"not_shop"}');
+    await post(createHandler({ fetchImpl: m.fetchImpl, env: { LLM_API_KEY: 'k' }, log: (x: string) => logs.push(x) }), body(good));
+    expect(logs.join(' ')).toContain('left today 987');
+  });
+});
