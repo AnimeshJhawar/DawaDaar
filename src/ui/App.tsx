@@ -108,7 +108,7 @@ export default function App() {
         {PHONE.slice(0, 2).map((sc) => <PhoneTab key={sc} screen={sc} active={ui.screen === sc} lang={lang} badge={0} />)}
         <div className="flex flex-col items-center">
           <button onClick={openAssistant} aria-label={t('talk', lang)} className="-mt-5 grid h-16 w-16 place-items-center rounded-full bg-saffron text-saffron-ink shadow-lg ring-4 ring-card"><Mic size={28} /></button>
-          <span className="text-xs font-semibold text-saffron-ink dark:text-saffron">{t('talk', lang)}</span>
+          <span className="text-xs font-semibold text-voice">{t('talk', lang)}</span>
         </div>
         {PHONE.slice(2).map((sc) => <PhoneTab key={sc} screen={sc} active={ui.screen === sc} lang={lang} badge={sc === 'stock' ? stockAlerts : 0} />)}
       </nav>

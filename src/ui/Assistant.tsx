@@ -49,7 +49,7 @@ export default function Assistant() {
   if (ui.compact) {
     // The screen is answering: a slim bar keeps the conversation going without covering it.
     return (
-      <section role="dialog" aria-label={t('talk', lang)} className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 flex items-center gap-2 rounded-2xl border border-line bg-card px-3 py-2 shadow-lg lg:inset-x-auto lg:bottom-6 lg:right-6 lg:w-[440px]">
+      <section role="dialog" aria-label={t('talk', lang)} className="fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 flex items-center gap-2 rounded-2xl border border-line bg-card px-3 py-2 shadow-lg lg:inset-x-auto lg:bottom-6 lg:right-6 lg:w-[440px]">
         <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${listening ? 'animate-pulse bg-danger' : ui.status === 'speaking' ? 'animate-pulse bg-green' : 'bg-muted'}`} />
         <button onClick={expand} aria-label={t('showConversation', lang)} className="min-w-0 flex-1 truncate text-left font-semibold">{ui.interim || lastSaid}</button>
         {savedChip}
@@ -63,7 +63,7 @@ export default function Assistant() {
   const orbLabel = listening ? t('tapToStop', lang) : speaking ? t('tapToSkip', lang) : t('tapToTalk', lang);
 
   return (
-    <section role="dialog" aria-label={t('talk', lang)} className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 flex max-h-[62dvh] flex-col rounded-t-3xl border border-line bg-card shadow-[0_-8px_30px_rgba(0,0,0,0.18)] lg:inset-x-auto lg:bottom-6 lg:right-6 lg:max-h-[78vh] lg:w-[420px] lg:rounded-3xl">
+    <section role="dialog" aria-label={t('talk', lang)} className="fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 flex max-h-[62dvh] flex-col rounded-t-3xl border border-line bg-card shadow-[0_-8px_30px_rgba(0,0,0,0.18)] lg:inset-x-auto lg:bottom-6 lg:right-6 lg:max-h-[78vh] lg:w-[420px] lg:rounded-3xl">
       <header className="flex items-center justify-between gap-2 px-4 pb-1 pt-3">
         <span className="flex items-center gap-2 text-sm font-semibold text-muted" aria-live="polite">
           <span className={`h-2.5 w-2.5 rounded-full ${listening ? 'animate-pulse bg-danger' : speaking ? 'animate-pulse bg-green' : 'bg-muted'}`} />

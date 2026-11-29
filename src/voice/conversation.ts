@@ -839,11 +839,14 @@ function brief(): Reply {
     ? L(`आज ${bills.length} बिल बने, कुल ${money(sales)} की सेल हुई।`, `You made ${bills.length} ${bills.length === 1 ? 'bill' : 'bills'} today, ${money(sales)} in sales.`)
     : L('आज अभी तक कोई बिक्री नहीं हुई।', 'No sales yet today.')];
   const missed = mostMissed(s.demand.filter((d) => d.at >= from), s.meds, 3);
+  // The count is every medicine missed today; only the top three are named.
+  const missedCount = new Set(s.demand.filter((d) => d.at >= from).map((d) => d.medicineId)).size;
   if (missed.length) {
-    const names = list(missed.map((x) => name(x.medicine)), lg);
-    parts.push(missed.length === 1
+    const rest = missedCount - missed.length;
+    const names = rest > 0 ? `${missed.map((x) => name(x.medicine)).join(', ')} ${L(`और ${rest} और`, `and ${rest} more`)}` : list(missed.map((x) => name(x.medicine)), lg);
+    parts.push(missedCount === 1
       ? L(`एक दवा ग्राहक ने माँगी जो हमारे पास नहीं थी: ${names}।`, `One medicine a customer asked for was not in stock: ${names}.`)
-      : L(`${missed.length} दवाएं ग्राहकों ने माँगीं जो हमारे पास नहीं थीं: ${names}।`, `${missed.length} medicines customers asked for were not in stock: ${names}.`));
+      : L(`${missedCount} दवाएं ग्राहकों ने माँगीं जो हमारे पास नहीं थीं: ${names}।`, `${missedCount} medicines customers asked for were not in stock: ${names}.`));
   }
   const expiring = nearExpiry(s.batches).sort((a, b) => a.expiry.localeCompare(b.expiry));
   if (expiring.length) {

@@ -28,6 +28,8 @@ export type SessionDeps = {
 };
 
 export const MAX_TURNS = 20;
+/** A conversation is going on (a bill saved now is "by voice"); 'done' waits only for a WhatsApp tap. */
+export const voiceActive = (s: SessionStatus) => s !== 'closed' && s !== 'done';
 const CLOSE_AFTER_MS = 2500;
 
 const STOP = new Set(['रुको', 'रुकिए', 'बस', 'बस करो', 'बंद', 'बंद करो', 'कुछ नहीं', 'ruko', 'bas', 'bas karo', 'band', 'band karo', 'kuch nahi', 'stop', 'close', 'that s all', 'thats all', 'nothing'].map(normalize));

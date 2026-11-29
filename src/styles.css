@@ -19,6 +19,8 @@
   --danger: #b3261e;
   /* Small badges only (Home v3): amber for expiring, blue for orders. */
   --amber: #a15c07;
+  /* Text that names voice ("बोलिए" under the phone's mic): orange that reads on white. */
+  --voice: #9a4f00;
   --blue: #2457c5;
   color-scheme: light;
 }
@@ -36,6 +38,7 @@
     --danger: #ff8a80;
     --amber: #f5b55c;
     --blue: #8fb4ff;
+    --voice: #f5b55c;
     color-scheme: dark;
   }
 }
@@ -51,6 +54,7 @@
     --danger: #ff8a80;
     --amber: #f5b55c;
     --blue: #8fb4ff;
+    --voice: #f5b55c;
     color-scheme: dark;
 }
 @theme inline {
@@ -65,6 +69,7 @@
   --color-line: var(--line);
   --color-danger: var(--danger);
   --color-amber: var(--amber);
+  --color-voice: var(--voice);
   --color-blue: var(--blue);
   --font-sans: 'Mukta', system-ui, sans-serif;
 }

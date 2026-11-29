@@ -3,7 +3,7 @@ import { getState } from '../store/store';
 import { cancelPending, getPending, handleAsync, setVoiceSession } from '../voice/conversation';
 import { understand } from '../voice/brain';
 import { catalogueFor } from './catalogue';
-import { createSession } from '../voice/session';
+import { createSession, voiceActive } from '../voice/session';
 import { beep, canListen, listenOnce, onVoiceStuck, speakAsync } from '../voice/speech';
 import { canRecord, cloudListen, cloudSpeak, loadEngines, shopTerms, stopCloudSpeaking, voiceEngines } from '../voice/cloud';
 import { addTurn, connectAssistant, resetTurns, say, setInterim, setNotice, setStatus, showReply } from './ui';
@@ -43,7 +43,7 @@ export const assistant = createSession({
   expectsMore: (r) => getPending() !== null || r.buttons.length > 0 || r.again === true,
   greeting,
   lang,
-  onStatus: (st) => { setVoiceSession(st !== 'closed'); setStatus(st); },
+  onStatus: (st) => { setVoiceSession(voiceActive(st)); setStatus(st); },
   onTurn: (who, text) => addTurn({ who, text }),
   onInterim: setInterim,
   onNotice: setNotice,
@@ -82,4 +82,6 @@ const space = createSpaceTalk({
 if (typeof window !== 'undefined') {
   window.addEventListener('keydown', (e) => space.keydown(e));
   window.addEventListener('keyup', (e) => space.keyup(e));
+  // A hold whose key-up never arrives (the window lost focus) ends there.
+  window.addEventListener('blur', () => space.reset());
 }

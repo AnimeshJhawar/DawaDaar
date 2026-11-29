@@ -52,6 +52,7 @@ export function ProfileChip({ lang, shop }: { lang: Lang; shop: string }) {
           <p className="flex items-center gap-2 rounded-xl bg-bg px-3 py-2 text-sm font-semibold"><Store size={16} className="shrink-0 text-green" /><span className="truncate">{shop}</span></p>
           <p className="text-xs text-muted">{t('demoAccount', lang)}</p>
           <button role="menuitem" onClick={() => { setOpen(false); setScreen('more'); }} className="w-full rounded-xl border border-green px-3 py-2 text-sm font-semibold text-green">{t('shopSettings', lang)}</button>
+          <button role="menuitem" onClick={() => { setOpen(false); setScreen('orders'); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold lg:hidden">{t('orders', lang)}</button>
           <button role="menuitem" onClick={() => { setOpen(false); setScreen('help'); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold">{t('help', lang)}</button>
           <button role="menuitem" onClick={() => { toggleTheme(); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold lg:hidden">{lang === 'hi' ? 'थीम बदलें' : 'Change theme'}</button>
         </div>

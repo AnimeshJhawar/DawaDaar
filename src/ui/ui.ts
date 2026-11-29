@@ -66,6 +66,9 @@ export function showReply(r: Reply) {
 type Bridge = { isOpen(): boolean; input(run: () => Reply | Promise<Reply>): void };
 let bridge: Bridge | null = null;
 
+/** A new turn through the panel (a tap, a typed line): only what it saves is offered for Undo. */
+const mark = () => { turnMark = lastActivity()?.id ?? null; };
+
 /** Shows and speaks a reply. Share links wait for a tap (browsers block pop-ups otherwise). */
 export function applyReply(r: Reply) {
   if (bridge?.isOpen()) { bridge.input(() => { showReply(r); return r; }); return; }
@@ -76,13 +79,13 @@ export function connectAssistant(b: Bridge) { bridge = b; }
 
 /** Runs one spoken or typed line. Lines the rules cannot parse are shown to the AI first (see handleAsync). */
 export function say(text: string) {
-  const run = async () => { const r = await handleAsync(text, understand, catalogueFor); if (!r.stale) showReply(r); return r; };
+  const run = async () => { mark(); const r = await handleAsync(text, understand, catalogueFor); if (!r.stale) showReply(r); return r; };
   if (bridge?.isOpen()) { addTurn({ who: 'me', text }); bridge.input(run); return; }
   void run().then((r) => { if (!r.stale) speak(r.text, getState().lang); });
 }
 /** Runs a tapped answer or action through the same conversation. */
 export function tap(intent: Intent) {
-  const run = () => { const r = tapPress(intent); showReply(r); return r; };
+  const run = () => { mark(); const r = tapPress(intent); showReply(r); return r; };
   if (bridge?.isOpen()) { bridge.input(run); return; }
   applyReply(run());
 }

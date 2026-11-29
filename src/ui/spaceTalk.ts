@@ -19,12 +19,22 @@ export function createSpaceTalk(s: Session, { holdMs = 250, doubleMs = 400 }: { 
   // A short press waits this long for a second one before it counts as a single press.
   let single: ReturnType<typeof setTimeout> | null = null;
   return {
+    /** The key-up never came (the window lost focus): end a hold, forget a half press. */
+    reset() {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+      if (holding) s.release();
+      holding = false;
+      down = false;
+    },
     keydown(e: Key) {
       if (e.key === 'Escape') { if (s.status() !== 'closed') s.close(); return; }
-      if (!isSpace(e) || typing(e.target)) return;
+      if (!isSpace(e)) return;
+      // A hold in progress owns every Space until it is released, even if focus moved into a field meanwhile.
+      if (down) { e.preventDefault(); return; }
+      if (typing(e.target)) return;
       // Outside a text field Space is ours: a focused button must not also be clicked.
       e.preventDefault();
-      if (e.repeat || down) return;
+      if (e.repeat) return;
       down = true;
       holdTimer = setTimeout(() => {
         holding = true;
@@ -33,9 +43,9 @@ export function createSpaceTalk(s: Session, { holdMs = 250, doubleMs = 400 }: { 
       }, holdMs);
     },
     keyup(e: Key) {
-      if (!isSpace(e) || typing(e.target)) return;
-      e.preventDefault();
+      if (!isSpace(e)) return;
       if (!down) return;
+      e.preventDefault();
       down = false;
       if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
       if (holding) { holding = false; s.release(); return; }
