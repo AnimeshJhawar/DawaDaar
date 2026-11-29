@@ -37,7 +37,7 @@ const MIXED_HINT = 'Dolo 650 के two strips bill में add करो। S
 
 /** A daily ceiling of paid calls per shop (visitor): past it the free path takes over (the browser's own voice and
  *  ears, or a question back instead of the AI), so one shop's cost a day can never pass a known number. */
-export const VOICE_PER_DAY = 400;
+export const VOICE_PER_DAY = 200;
 export const AI_PER_DAY = 150;
 function makeDailyCap(now, perDay) {
   let day = -1;

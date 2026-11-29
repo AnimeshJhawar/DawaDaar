@@ -34,3 +34,11 @@ describe('already on order', () => {
     expect(store.getState().orders.find((o) => o.status === 'open' && store.getState().meds.find((m) => m.id === o.medicineId)?.name === 'Zincovit')?.qty).toBe(20);
   });
 });
+
+describe('orders sent on WhatsApp carry the name', () => {
+  it('the voice order message ends with where it was made', () => {
+    conv.handle('क्या क्या मंगवाना है');
+    const r = conv.handle('हाँ');
+    expect(decodeURIComponent(r.share ?? '')).toMatch(/Made by voice with DawaDaar: dawadaar\.up\.railway\.app$/);
+  });
+});

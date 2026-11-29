@@ -63,9 +63,9 @@ describe('daily ceiling on paid calls', () => {
     expect(m.calls()).toBe(1);
   });
 
-  it('defaults: 400 paid voice calls and 150 AI lines a shop a day', async () => {
+  it('defaults: 200 paid voice calls and 150 AI lines a shop a day', async () => {
     const h = createHandler({ env: {} });
     const r = await h({ method: 'GET', path: '/health', ip: '', body: '' });
-    expect(JSON.parse(r.body as string)).toMatchObject({ voicePerDay: 400, aiPerDay: 150 });
+    expect(JSON.parse(r.body as string)).toMatchObject({ voicePerDay: 200, aiPerDay: 150 });
   });
 });

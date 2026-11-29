@@ -109,7 +109,7 @@ export default function Home() {
           {recent.length === 0 && <p className="px-4 pb-4 text-muted">{L('आज अभी कोई बिल नहीं।', 'No bills yet.')}</p>}
           <ul>
             {recent.map((b) => {
-              const who = s.customers.find((c) => c.id === b.customerId)?.name ?? L('बिना नाम', 'Walk-in');
+              const who = s.customers.find((c) => c.id === b.customerId)?.name ?? L('बिना नाम', 'No name');
               const items = [...new Set(b.lines.map((l) => l.medicineId))].map((id) => s.meds.find((m) => m.id === id)).filter((m): m is Medicine => !!m);
               const [chip, tone] = pay[b.payment];
               return (

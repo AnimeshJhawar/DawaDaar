@@ -13,7 +13,7 @@ http://localhost:3000.
 | Command | What it does |
 |---|---|
 | `npm ci && npm run dev` | dev server (Node 20.19+ or 22.12+) |
-| `npm test` | the full suite, about 1,160 tests in 67 files (Vitest) |
+| `npm test` | the full suite, about 1,180 tests in 71 files (Vitest) |
 | `npx tsc --noEmit -p .` | type check (strict, no unused locals) |
 | `npm run eval:names` | malformed medicine names, report in `eval-reports/names.txt` |
 | `npm run eval:redteam` / `eval:redteam4` | red-team rounds 3 and 4, reports in `eval-reports/` |
@@ -85,6 +85,10 @@ example phrases), the flow in `src/voice/flows/`, and a test in `tests/` that fa
 - Keys live only in `brain/`; the app must run with none (`docker compose up`).
 
 ## External services
+
+Every paid call has a daily ceiling per shop in the relay (`VOICE_PER_DAY`, default 200; `AI_PER_DAY`, default 150);
+past it the browser's own voice and ears take over, and an unclear line gets a question back. A medicine said in a stock
+line that is not on the shop's list is looked up in the bundled catalogue and added in the same conversation.
 
 Groq (`gpt-oss-120b`, then `gpt-oss-20b`, `qwen3.8-27b`) for the AI step, with OpenRouter free models as the backup;
 Sarvam AI (Saaras v4 speech to text, Bulbul v3 voice), with Groq Whisper as the speech fallback; the browser's Web

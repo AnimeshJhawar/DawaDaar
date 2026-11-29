@@ -205,7 +205,7 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   // Stock of a medicine not on the list: found in the catalogue and added in the same conversation (day-one setup).
   if (intent.type === 'stockin' && !intent.medicine && intent.spokenName && !pending && find) {
     const mine = ++turn;
-    const hit = await find(intent.spokenName.replace(/\s+(in|aaye|aaya)$/i, ''), true).catch(() => null);
+    const hit = await find(intent.spokenName, true).catch(() => null);
     if (turn !== mine) return { text: '', buttons: [], stale: true };
     const own = hit?.picked ? onListAs(hit.picked) : null;
     if (own) return press({ ...intent, medicine: own });

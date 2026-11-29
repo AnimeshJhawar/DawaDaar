@@ -250,6 +250,29 @@
   .zero.tight { margin-top: 14px; }
   .zero.tight .n { font-size: 38px; }
   .zero.tight p { font-size: 16px; }
+
+  /* the name in the flag's colours */
+  .wm .a { color: var(--green); } .wm .z { color: #C2650C; }
+  .foot .wm { font-weight: 700; }
+  .title-slide .brand .z { color: var(--saffron); }
+  .title-slide .brand span.hi { font-weight: 600; margin-left: 24px; }
+  .title-slide .brand span.hi span { margin-left: 0; }
+  .big3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .big3 .card { padding: 18px 22px; }
+  .big3 .n { font-size: 50px; font-weight: 700; line-height: 1; color: var(--green); }
+  .big3 .n.s { color: #C2650C; }
+  .big3 .l { font-size: 17px; line-height: 1.38; margin-top: 8px; }
+  .big3 .src { margin-top: 8px; }
+  .tight2 .card { padding: 12px 18px; } .tight2 .n { font-size: 40px; } .tight2 .l { font-size: 15.5px; margin-top: 5px; } .tight2 .src { margin-top: 5px; font-size: 12px; }
+  .wall { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 22px; }
+  .wall .card h3 { font-size: 20px; color: var(--green); }
+  .wall .card p { font-size: 16px; line-height: 1.4; color: var(--muted); margin-top: 6px; }
+  .quote { font-size: 22px; line-height: 1.4; border-left: 5px solid var(--saffron); padding: 4px 0 4px 18px; margin-top: 20px; }
+  .cost { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
+  .cost .card { padding: 12px 16px; }
+  .cost .n { font-size: 30px; font-weight: 700; color: var(--green); line-height: 1.05; }
+  .cost .l { font-size: 14.5px; line-height: 1.35; margin-top: 4px; }
+  .tag-next { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #9A5A0B; background: var(--saffron-tint); border: 1px solid #F6D3A0; border-radius: 999px; padding: 1px 9px; margin-left: 6px; vertical-align: 2px; }
 </style>
 </head>
 <body>
@@ -258,9 +281,9 @@
 <section class="slide title-slide">
   <div class="event">SCALER x WISPR FLOW · INDIA RUNS ON VOICE · HEALTHCARE ACCESS</div>
   <img src="../../public/brand/mark-light.png" alt="" style="width:96px;height:96px;border-radius:22px;border:1px solid var(--line);margin-bottom:18px">
-  <h1 class="brand">DawaDaar<span>दवादार</span></h1>
+  <h1 class="brand">Dawa<span class="z" style="margin:0;font-weight:700">Daar</span><span class="hi"><span style="color:var(--green)">दवा</span><span class="z">दार</span></span></h1>
   <p class="meaning">"Keeper of medicines." Historically, the court official who kept the inkstand and wrote everything down.</p>
-  <p class="tag">A voice-first point of sale for India's<br>small pharmacies. <span class="green">Tap once and just talk.</span></p>
+  <p class="tag">The counter of India's small chemist,<br>run by voice. <span class="green">No setup, no typing: just talk.</span></p>
   <div class="mic"><span class="dot"></span>बोलिए</div>
   <div class="foot" style="bottom:34px"><span>Team <b>J.O.A.T</b></span><span>dawadaar.up.railway.app</span></div>
   <div class="band"></div>
@@ -269,96 +292,153 @@
 <!-- 2. Problem -->
 <section class="slide">
   <p class="kicker">The problem</p>
-  <h2>Every "नहीं है" at the counter is a sale the shop never learns from.</h2>
-  <div class="row" style="margin-top:34px; align-items:flex-start;">
-    <div class="grow" style="max-width:520px">
+  <h2 style="font-size:34px">Stock lives in a notebook and the owner's memory. So medicines run out, and nobody notices until a patient is turned away.</h2>
+  <div class="row" style="margin-top:22px; gap:36px; align-items:flex-start">
+    <div style="width:390px; flex:none">
       <div class="chat">
-        <div class="b p"><small>Customer</small>मोंटेयर एलसी है?</div>
+        <div class="b p"><small>Patient</small>मोंटेयर एलसी है?</div>
         <div class="b d" style="background:var(--card); border-color:var(--line)"><small style="color:var(--muted)">Shop</small>नहीं है।</div>
-        <div class="b c" style="align-self:center; font-size:18px; color:var(--muted)">The customer leaves. Nothing is written down.</div>
+        <div class="b c" style="align-self:center; font-size:17px; color:var(--muted)">The patient leaves. Nothing is written down, so it runs out again next week.</div>
       </div>
-      <p class="lede" style="font-size:19px; margin-top:28px">The person at the counter is serving a queue with their hands full. Typing a bill, a stock entry or a credit entry means stopping, so the small things never get recorded.</p>
+      <p class="quote" style="font-size:18px">"5 to 6 times a week" a customer asks for a medicine the shop does not have, and it goes unrecorded. <span class="muted" style="font-size:15px">Owners, in our Round 1 interviews. [9]</span></p>
     </div>
-    <div class="grow">
-      <div class="card" style="padding:26px 32px">
-        <div class="stat">
-          <div class="n">5 to 6<span style="font-size:30px; color:var(--ink); margin-left:12px">times a week</span></div>
-          <div class="l">a customer asks for a medicine the shop does not have. Nobody writes it down, so the shop never learns what to stock.</div>
-        </div>
-        <p class="src" style="margin-top:12px">Source: our Round 1 interviews with pharmacy owners.</p>
-      </div>
-      <div class="card" style="margin-top:16px; padding:22px 32px">
-        <h3 style="font-size:20px">The brief</h3>
-        <p style="font-size:18px; line-height:1.4; margin-top:4px" class="muted">Take something people in India do today by typing, tapping or filling forms, and make it work by voice. At a chemist's counter, that is the whole day.</p>
-      </div>
+    <div class="grow big3 tight2" style="grid-template-columns:1fr 1fr; gap:12px">
+      <div class="card"><div class="n">80%</div><div class="l">of the 40+ pharmacy owners we interviewed manage stock and sales in <b>books</b>, not software.</div><p class="src">Our Round 1 interviews with 40+ pharmacy owners. [9]</p></div>
+      <div class="card"><div class="n s">66.1%</div><div class="l">of pharmacies in a tier-2 city (Ujjain) have <b>no digital billing or inventory</b>, and 66.1% run short of stock at least once or twice a month.</div><p class="src">Paradkar and Khirwadkar, JPPCM 2026, 56 pharmacies. [1]</p></div>
+      <div class="card"><div class="n">58%</div><div class="l">average availability of essential medicines in private pharmacies of aspirational districts, against <b>WHO's 80% benchmark</b>.</div><p class="src">Meher et al., J Family Med Prim Care 2025 [2]; WHO/HAI benchmark via Kotwani 2013 [3].</p></div>
+      <div class="card"><div class="n s">2,000 to 6,000</div><div class="l">medicines (SKUs) on an independent pharmacy's shelves: too many to track from memory.</div><p class="src">Technopak industry report, 2021. [4]</p></div>
     </div>
   </div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>02</span></div>
+  <div class="foot"><span><span class="wm"><span class="a">Dawa</span><span class="z">Daar</span> <span class="a">दवा</span><span class="z">दार</span></span></span><span>02</span></div>
 </section>
 
-<!-- 3. Who and how many -->
+<!-- 3. Why software has not fixed it -->
+<section class="slide">
+  <p class="kicker">Why software has not fixed it</p>
+  <h2>Pharmacy software exists. Getting started is the wall.</h2>
+  <p class="lede" style="font-size:20px">Before the first bill, today's software wants the whole shelf typed in: every medicine, batch, expiry and MRP. Owners told us their scale does not justify that, so they stay on books.</p>
+  <div class="wall">
+    <div class="card"><h3>Typing it all in first</h3><p><b style="color:var(--ink)">Data-entry time is the top reason chemists do not adopt software: 42.9%</b>, ahead of training (28.6%) and cost (26.8%). [1]</p></div>
+    <div class="card"><h3>A screen at a busy counter</h3><p>The owner serves a queue with full hands. Stopping to type a bill, a stock entry or a credit entry is the step that gets skipped. Kirana stores that do have a POS mostly use it only to print bills, not to keep stock. [5]</p></div>
+    <div class="card"><h3>English menus</h3><p>98% of India's internet users use Indian languages online; 57% of urban users prefer them. [6] Forms and menus are in English.</p></div>
+  </div>
+  <div class="card" style="margin-top:18px; padding:16px 24px; display:flex; gap:22px; align-items:center">
+    <div style="font-size:40px; font-weight:700; color:var(--green); white-space:nowrap">1.75 lakh</div>
+    <p style="font-size:17px; line-height:1.4">shops use the biggest pharmacy software, Marg ERP [7], out of about 9.8 lakh retail chemists [8]: <b>fewer than one in five</b> (our division). The rest are the market DawaDaar is for.</p>
+  </div>
+  <div class="foot"><span><span class="wm"><span class="a">Dawa</span><span class="z">Daar</span> <span class="a">दवा</span><span class="z">दार</span></span></span><span>03</span></div>
+</section>
+
+<!-- 4. Who and how many -->
 <section class="slide">
   <p class="kicker">Who it is for, and how many</p>
-  <h2>The person behind the counter of India's neighbourhood chemist.</h2>
-  <p class="lede" style="font-size:20px">Owners and helpers at independent pharmacies, Hindi-first, hands busy, not typists. First user: the founder's father's pharmacy.</p>
-  <div class="row" style="margin-top:30px; gap:20px">
-    <div class="card stat grow">
-      <div class="n">12.4 lakh+</div>
-      <div class="l">chemists and druggists that AIOCD, the national trade body, says it represents.</div>
-      <p class="src" style="margin-top:10px">AIOCD press note, 5 March 2026. A membership figure, not a government count. [1]</p>
-    </div>
-    <div class="card stat grow">
-      <div class="n">54%</div>
-      <div class="l">of India's pharma market (by value, 2023) sold through standalone pharmacies. Chains: 11.6%. Online: 2.5%.</div>
-      <p class="src" style="margin-top:10px">Pharmarack, Changing Dynamics of Indian Pharma Supply Chain, 2024. [2]</p>
-    </div>
-    <div class="card stat grow">
-      <div class="n" style="font-size:44px; line-height:64px">Metro + Tier 1</div>
-      <div class="l">is where chains and most online pharmacies focus. In tier 2 and 3 towns the counter is the standalone chemist.</div>
-      <p class="src" style="margin-top:10px">Chain and online focus: Pharmarack 2024 [2]. Tier 2/3 conclusion is our inference; we found no outlet count by tier.</p>
-    </div>
+  <h2>The owner and helper behind the counter of India's neighbourhood chemist.</h2>
+  <p class="lede" style="font-size:20px">Independent pharmacies, mostly outside the metros: Hindi-first, hands busy, not typists. First user: the founder's father's pharmacy.</p>
+  <div class="big3" style="margin-top:26px">
+    <div class="card"><div class="n">9.8 lakh</div><div class="l">retail chemists in India (12.5 lakh with wholesalers). The Competition Commission counts about 9 lakh.</div><p class="src">AIOCD to The Federal, Sep 2026 [8]; CCI market study, 2021 [10].</p></div>
+    <div class="card"><div class="n s">54%</div><div class="l">of the pharma market by value goes through standalone pharmacies. Chains: 11.6%, mostly metro and tier 1. Online: 2.5%.</div><p class="src">Pharmarack, 2024. [11]</p></div>
+    <div class="card"><div class="n">6%</div><div class="l">organised (chain) share of pharmacy retail in tier II towns and beyond. Everything else is the independent counter.</div><p class="src">Technopak, 2021. [4]</p></div>
   </div>
-  <p class="src" style="margin-top:16px; font-size:15px">How records are kept today: we found no independent survey of billing software use among chemists, only vendor claims. What we can show is our own interview finding: missed requests are not written down at all.</p>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>03</span></div>
+  <div class="card" style="margin-top:16px; padding:14px 24px">
+    <p style="font-size:17px; line-height:1.4"><b>Why voice, why now:</b> 140 million Indians already use voice commands online, and rural India is now 55% of internet users. [6] The people at these counters talk all day; DawaDaar lets that talk become the record.</p>
+  </div>
+  <div class="foot"><span><span class="wm"><span class="a">Dawa</span><span class="z">Daar</span> <span class="a">दवा</span><span class="z">दार</span></span></span><span>04</span></div>
 </section>
 
-<!-- 4. Solution -->
+<!-- 5. Solution -->
 <section class="slide">
   <p class="kicker">The solution</p>
-  <div class="row" style="gap:40px; flex:1; align-items:center;">
-    <div style="width:360px; flex:none;">
-      <h2 style="font-size:44px">One saffron button.<br>Then just talk.</h2>
-      <p class="lede" style="font-size:19px">DawaDaar is a point of sale the counter runs by voice. Say the bill, the stock that came in, the order or the credit, in Hindi, English or both. It does the work on the right screen, reads it back, and saves only after a yes.</p>
-      <div style="margin-top:26px"><div class="mic" style="font-size:24px; padding:10px 26px 10px 12px"><span class="dot" style="width:38px;height:38px"></span>बोलिए</div></div>
+  <div class="row" style="gap:38px; flex:1; align-items:center;">
+    <div style="width:380px; flex:none;">
+      <h2 style="font-size:42px">Talk to the counter. It keeps the books.</h2>
+      <p class="lede" style="font-size:18px">DawaDaar is a point of sale run by voice, in Hindi, English or both. Say the bill, the stock that came in, the order or the credit. It does the work on the right screen, reads it back, and saves only after a yes.</p>
+      <ul class="clean sm" style="margin-top:16px">
+        <li><b>No setup.</b> Medicines come from a built-in catalogue of 2.4 lakh medicines as stock arrives.</li>
+        <li><b>No typing.</b> Every job is one spoken line.</li>
+        <li><b>No guessing.</b> Look-alikes and big numbers are asked back.</li>
+      </ul>
     </div>
     <div class="grow">
-      <div class="shot" style="width:720px; height:430px"><img src="shots/home.png" alt="DawaDaar home screen: Talk to DawaDaar, today's sales, needs attention and recent activity"></div>
-      <p class="cap">The home screen of the live app: today's sales, credit due, missed sales, and what needs attention. The saffron button is on every screen.</p>
+      <div class="shot" style="width:700px; height:438px"><img src="shots/home.png" alt="DawaDaar home screen"></div>
+      <p class="cap">The live app's home: today's sales, credit due, missed sales and what needs attention. The saffron button is on every screen.</p>
     </div>
   </div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>04</span></div>
+  <div class="foot"><span><span class="wm"><span class="a">Dawa</span><span class="z">Daar</span> <span class="a">दवा</span><span class="z">दार</span></span></span><span>05</span></div>
 </section>
 
-<!-- 5. How it works by voice -->
+<!-- 6. Onboarding by voice -->
 <section class="slide">
-  <p class="kicker">How it works, by voice</p>
+  <p class="kicker">Day one, with no data entry</p>
+  <h2 style="font-size:40px">The shelf gets set up as the stock comes in, by voice.</h2>
+  <div class="row" style="gap:32px; margin-top:20px; align-items:flex-start;">
+    <div style="width:380px; flex:none;">
+      <div class="chat tight">
+        <div class="b p"><small>Counter</small>Meftal Spas ke 10 patte aaye</div>
+        <div class="b d"><small>DawaDaar</small>Meftal-Spas (Dicyclomine + Mefenamic Acid, 10 per strip, ₹50) is not on the shop's list. Add it and take the stock?</div>
+        <div class="b p">हाँ</div>
+        <div class="b d">Which supplier? ... Expiry? ... Added. Now 10 strips.</div>
+      </div>
+      <ul class="clean sm" style="margin-top:14px">
+        <li>The name is found among <b>2.4 lakh real medicines</b> with salt, pack and MRP. Nothing is typed.</li>
+        <li>A shop starts empty and fills itself through ordinary deliveries, so the wall from slide 3 disappears.</li>
+        <li><b>Next:</b> a photo of the supplier's bill adds every line at once.<span class="tag-next">Planned</span></li>
+      </ul>
+    </div>
+    <div class="grow">
+      <div class="shot crop" style="width:740px; height:440px"><img src="shots/catalogue-stockin.png" alt="Stock screen with the chat offering to add Meftal-Spas from the catalogue" style="width:900px; left:-160px; top:-40px"></div>
+      <p class="cap">Real screen: a medicine the shop had never listed, found in the catalogue and taken into stock in one conversation.</p>
+    </div>
+  </div>
+  <div class="foot"><span><span class="wm"><span class="a">Dawa</span><span class="z">Daar</span> <span class="a">दवा</span><span class="z">दार</span></span></span><span>06</span></div>
+</section>
+
+<!-- 7. Say the bill -->
+<section class="slide">
+  <p class="kicker">Billing, by voice</p>
   <h2 style="font-size:40px">Say the bill. It fills it in and asks how they paid.</h2>
   <div class="row" style="gap:34px; margin-top:22px; align-items:flex-start;">
     <div style="width:346px; flex:none;">
-      <div class="vs first"><span class="k">1</span><div><h3>Tap once, or hold Space</h3><p>DawaDaar greets and listens until you stop.</p></div></div>
+      <div class="vs first"><span class="k">1</span><div><h3>Tap once, or hold Space</h3><p>DawaDaar listens until you stop.</p></div></div>
       <div class="vs"><span class="k">2</span><div><h3>Talk</h3><div class="b p">रमेश वर्मा के नाम बिल, दो पत्ते डोलो 650 और एक पत्ता अज़िथ्रल 500</div></div></div>
-      <div class="vs"><span class="k">3</span><div><h3>It acts on the right screen</h3><p>The Bill opens in Ramesh Verma's name with his phone, rows at MRP from the earliest-expiry batch, the new row marked "Just now". The chat shows the same bill as a table.</p></div></div>
-      <div class="vs" style="margin-bottom:0"><span class="k">4</span><div><h3>It closes</h3><p>Cash, UPI or Credit, saved only after a yes, shared on WhatsApp. Talk over it to interrupt.</p></div></div>
+      <div class="vs"><span class="k">3</span><div><h3>It acts on the right screen</h3><p>The Bill opens in Ramesh Verma's name, rows at MRP from the earliest-expiry batch, the new row marked "Just now".</p></div></div>
+      <div class="vs" style="margin-bottom:0"><span class="k">4</span><div><h3>With medicine and money, it never guesses</h3><p>Look-alikes (Crocin 650 or Advance?) and big numbers (पांच or पचास?) are asked back. Nothing is saved without a yes, every record has undo, and expired stock is never sold.</p></div></div>
     </div>
     <div class="grow">
-      <div class="shot crop" style="width:740px; height:414px"><img src="shots/bill-voice.png" alt="A bill made by voice in Ramesh Verma's name, with the chat showing the bill table" style="width:902px; left:-153px; top:-56px"></div>
-      <p class="cap">Real screen: one spoken sentence made this bill. ₹185, Dolo 650 two strips, Azithral 500 one strip.</p>
+      <div class="shot crop" style="width:740px; height:414px"><img src="shots/bill-voice.png" alt="A bill made by voice in Ramesh Verma's name" style="width:902px; left:-153px; top:-56px"></div>
+      <p class="cap">Real screen: one spoken sentence made this bill. Cash, UPI or Credit, then shared on WhatsApp.</p>
     </div>
   </div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>05</span></div>
+  <div class="foot"><span><span class="wm"><span class="a">Dawa</span><span class="z">Daar</span> <span class="a">दवा</span><span class="z">दार</span></span></span><span>07</span></div>
 </section>
 
-<!-- 6. Answers -->
+<!-- 8. Missed sale to order -->
+<section class="slide">
+  <p class="kicker">Stockouts, caught</p>
+  <h2 style="font-size:40px">"नहीं है" becomes a missed sale, a substitute and an order.</h2>
+  <div class="row" style="gap:32px; margin-top:20px; align-items:flex-start;">
+    <div style="width:380px; flex:none;">
+      <div class="chat tight">
+        <div class="b p"><small>Counter</small>क्रोसिन 650 एक पत्ता</div>
+        <div class="b d"><small>DawaDaar</small>क्रोसिन 650 नहीं है, मिस नोट किया। डोलो 650 है, वो दे दूं?</div>
+        <div class="b p">हाँ</div>
+        <div class="b d">क्रोसिन 650 ऑर्डर में डालूं?</div>
+        <div class="b p">हाँ</div>
+      </div>
+      <ul class="clean sm" style="margin-top:14px">
+        <li>The patient still leaves with a <b>same-salt medicine</b> that is in stock.</li>
+        <li>The gap is counted, so <b>Reports</b> shows what is asked for most and not stocked.</li>
+        <li>The order book is grouped by supplier and sent on WhatsApp.</li>
+      </ul>
+    </div>
+    <div class="grow">
+      <div class="shot crop" style="width:740px; height:440px"><img src="shots/orders-voice.png" alt="Order book with Crocin 650 just added and highlighted, and the chat saying it was added" style="width:900px; left:-160px; top:-40px"></div>
+      <p class="cap">Real screen: "Crocin 650 ke 10 patte order mein daalo". The chat says what it did, and the new row lights up in the order book.</p>
+    </div>
+  </div>
+  <div class="foot"><span><span class="wm"><span class="a">Dawa</span><span class="z">Daar</span> <span class="a">दवा</span><span class="z">दार</span></span></span><span>08</span></div>
+</section>
+
+<!-- 9. Answers -->
 <section class="slide">
   <p class="kicker">Ask the shop a question</p>
   <h2 style="font-size:40px">It answers in the chat and opens the right screen.</h2>
@@ -367,7 +447,7 @@
       <div class="chat tight">
         <div class="b p"><small>Counter</small>पिछले 7 दिन में कितना धंधा हुआ?</div>
       </div>
-      <p style="font-size:16px; line-height:1.4; margin-top:8px" class="muted">Reports opens on <b style="color:var(--ink)">7 days</b>, and the chat says "₹16,814 in sales in the last 7 days, from 74 bills" with a bar chart by day.</p>
+      <p style="font-size:16px; line-height:1.4; margin-top:8px" class="muted">Reports opens on <b style="color:var(--ink)">7 days</b>, and the chat gives the total and the number of bills, with a bar chart by day.</p>
       <div class="chat tight" style="margin-top:14px">
         <div class="b p"><small>Counter</small>सबसे ज्यादा मेरा क्या बिकता है?</div>
       </div>
@@ -376,190 +456,137 @@
     </div>
     <div class="grow">
       <div class="shot crop" style="width:720px; height:452px"><img src="shots/sales-chat.png" alt="Reports on 7 days with the chat answer and its bar chart" style="width:875px; left:-146px; top:-52px"></div>
-      <p class="cap">Also "कल कितना धंधा हुआ?" and "डोलो कितना बचा है?". Filters: Today, Yesterday, 7 days, 30 days.</p>
+      <p class="cap">Also "डोलो कितना बचा है?", "कितनी उधारी है?" and "आज का हिसाब", which speaks the day.</p>
     </div>
   </div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>06</span></div>
+  <div class="foot"><span><span class="wm"><span class="a">Dawa</span><span class="z">Daar</span> <span class="a">दवा</span><span class="z">दार</span></span></span><span>09</span></div>
 </section>
 
-<!-- 7. Every feature -->
+<!-- 10. Every feature -->
 <section class="slide">
   <p class="kicker">Every feature</p>
   <h2 style="font-size:40px">Everything it does, by voice.</h2>
   <div class="row" style="gap:18px; margin-top:18px;">
     <div class="fcard grow">
-      <div class="shot crop" style="width:100%; height:150px"><img src="shots/orders-voice.png" alt="Order book with Combiflam just added by voice" style="width:864px; left:-150px; top:-135px"></div>
+      <div class="shot crop" style="width:100%; height:150px"><img src="shots/orders-voice.png" alt="Order book with Crocin 650 highlighted" style="width:864px; left:-150px; top:-225px"></div>
       <div class="body">
         <h3>Orders</h3>
         <div class="say">Zincovit order book में डालो</div>
-        <ul class="mini"><li>Grouped by supplier, sent on WhatsApp.</li><li><b>"आगे कितनी गोली मंगवाई है?"</b> lists what is on order.</li></ul>
+        <ul class="mini"><li>Grouped by supplier, sent on WhatsApp.</li><li>Says what is already on order before adding more.</li></ul>
       </div>
     </div>
     <div class="fcard grow">
-      <div class="shot crop" style="width:100%; height:150px"><img src="shots/stock-voice.png" alt="Stock list with Zincovit out of stock" style="width:815px; left:-148px; top:-286px"></div>
+      <div class="shot crop" style="width:100%; height:150px"><img src="shots/stock-voice.png" alt="Stock list" style="width:815px; left:-148px; top:-286px"></div>
       <div class="body">
         <h3>Stock</h3>
-        <div class="say">डोलो कितना बचा है?</div>
-        <ul class="mini"><li>Stock in with batch and expiry, all in one sentence.</li><li>Oldest batch sold first; expired stock never sold.</li></ul>
+        <div class="say">डोलो के 10 पत्ते आए, मार्च 2028</div>
+        <ul class="mini"><li>Batch, expiry and supplier in one sentence.</li><li>Oldest batch sold first; expired stock never sold.</li></ul>
       </div>
     </div>
     <div class="fcard grow">
-      <div class="shot crop" style="width:100%; height:150px"><img src="shots/credit-voice.png" alt="Credit screen with total outstanding and customers" style="width:864px; left:-150px; top:-57px"></div>
+      <div class="shot crop" style="width:100%; height:150px"><img src="shots/credit-voice.png" alt="Credit screen" style="width:864px; left:-150px; top:-57px"></div>
       <div class="body">
         <h3>Credit</h3>
         <div class="say">शर्मा जी का दो सौ उधार</div>
-        <ul class="mini"><li>Credit and payments with running balances.</li><li>Reminders on WhatsApp to the customer's number.</li></ul>
+        <ul class="mini"><li>Credit and payments with running balances.</li><li>Reminders on WhatsApp.</li></ul>
       </div>
     </div>
   </div>
   <div class="grid4">
     <div class="feat"><h3>Billing</h3><p>Strips or loose tablets, at MRP, in a customer's name. Cash, UPI or Credit.</p></div>
-    <div class="feat"><h3>Missed sales</h3><p>A "नहीं है" is recorded, a same-salt substitute in stock is offered, and it goes into the order book.</p></div>
-    <div class="feat"><h3>Reports and the day</h3><p>Sales, top sellers, most missed, expiring, who owes. "आज का हिसाब" speaks the day.</p></div>
-    <div class="feat"><h3>Customer mode</h3><p>A patient asks by voice, "मुझे टेल्मा 40 चाहिए". The shop answers है or नहीं.</p></div>
+    <div class="feat"><h3>Missed sales</h3><p>Recorded, a same-salt substitute offered, and sent to the order book.</p></div>
+    <div class="feat"><h3>Setup by voice</h3><p>New medicines from a 2.4 lakh catalogue as deliveries arrive.</p></div>
+    <div class="feat"><h3>Customer mode</h3><p>A patient asks by voice; the shop answers है or नहीं.</p></div>
   </div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>07</span></div>
+  <div class="foot"><span><span class="wm"><span class="a">Dawa</span><span class="z">Daar</span> <span class="a">दवा</span><span class="z">दार</span></span></span><span>10</span></div>
 </section>
 
-<!-- 8. Built for India -->
+<!-- 11. Built for India -->
 <section class="slide">
   <p class="kicker">Built for India</p>
   <h2 style="font-size:40px">Hindi, English, or both in one line. When unsure, it asks.</h2>
   <div class="row" style="gap:44px; margin-top:22px; align-items:flex-start;">
     <div class="grow">
       <ul class="clean mid">
-        <li>It understands <b>Hindi, English and Hinglish</b>, in Devanagari or Latin, and answers in the shop's language. The app switches between हिंदी and English; English says Credit, Hindi says उधार.</li>
+        <li>It understands <b>Hindi, English and Hinglish</b>, in Devanagari or Latin, and answers in the shop's language with a natural Indian male voice.</li>
         <li>It knows how a counter talks: पत्ते and गोली, number words, "do patte dolo", names said the way people say them.</li>
-        <li><b>Rules on the device understand most lines</b>: instantly, with no network and no cost.</li>
-        <li>Only a line the rules miss goes to an open-source AI, with just the shop's medicine names. It may only use names from that list, never picks a medicine from a symptom, and its reading is said back for a yes.</li>
-        <li><b>It asks instead of guessing.</b> "do patte dolo, ek crocin" gets "Crocin 650 or Crocin Advance?", with the choices as buttons.</li>
+        <li><b>Rules on the phone understand most lines</b>: instantly, with no network and no cost.</li>
+        <li>Only a line the rules miss goes to an open AI model, on its own: <b>the shop's stock, sales and customers never leave the device.</b> A medicine name from the AI counts only if it was actually said, so a symptom never becomes a medicine.</li>
+        <li>Runs in the browser of the phone or PC the shop already has. Taps and typing work offline.</li>
       </ul>
     </div>
     <div style="flex:none; width:322px;">
-      <div class="shot crop" style="width:322px; height:420px"><img src="shots/phone-chat.png" alt="Phone: do patte dolo, ek crocin, and DawaDaar asks Crocin 650 or Crocin Advance?" style="width:322px; left:0; top:-184px"></div>
+      <div class="shot crop" style="width:322px; height:420px"><img src="shots/phone-chat.png" alt="Phone: DawaDaar asks Crocin 650 or Crocin Advance?" style="width:322px; left:0; top:-184px"></div>
       <p class="cap">On a phone: it asks which Crocin, and waits.</p>
     </div>
   </div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>08</span></div>
+  <div class="foot"><span><span class="wm"><span class="a">Dawa</span><span class="z">Daar</span> <span class="a">दवा</span><span class="z">दार</span></span></span><span>11</span></div>
 </section>
 
-<!-- 9. Safety and quality -->
-<section class="slide">
-  <p class="kicker">Safety and quality</p>
-  <h2>With medicine and money, it never guesses.</h2>
-  <div class="row" style="margin-top:30px; gap:48px">
-    <div class="grow">
-      <div class="rule"><span class="k">1</span><p>It only matches the shop's own medicine list, across Devanagari, Latin and Hinglish.</p></div>
-      <div class="rule"><span class="k">2</span><p>Look-alikes are never picked silently: Crocin 650 vs Crocin Advance, Montair 10 vs Montair LC.</p></div>
-      <div class="rule"><span class="k">3</span><p>A weak match is confirmed out loud before it is used.</p></div>
-      <div class="rule"><span class="k">4</span><p>Money and stock changes are saved only after a yes.</p></div>
-      <div class="rule"><span class="k">5</span><p>Every record has undo.</p></div>
-      <div class="rule" style="margin-bottom:0"><span class="k">6</span><p>Counter guardrails: a big number (पांच vs पचास) is read back again, expired stock is refused, and a sudden MRP jump is called out against the old price.</p></div>
-    </div>
-    <div style="width:440px; flex:none; display:flex; flex-direction:column; gap:14px">
-      <div class="card stat" style="padding:20px 26px">
-        <div class="n" style="font-size:56px"><span style="font-size:26px; color:var(--ink); margin-right:12px">About</span>1,160</div>
-        <div class="l">automated tests (Vitest) over the domain, the store and the conversation: look-alikes, number words, undo.</div>
-      </div>
-      <div class="card stat" style="padding:20px 26px">
-        <div class="n" style="font-size:56px">139/140<span style="font-size:26px; color:var(--ink); margin-left:12px">0 unsafe</span></div>
-        <div class="l">lines from a blind red-team round, scored on the reply the person gets.</div>
-      </div>
-      <div class="ex" style="margin-bottom:0">
-        <div class="lab">Weak match</div>
-        <div class="chat tight">
-          <div class="b p">दो पत्ते पेंटासिड</div>
-          <div class="b d">पैंटोसिड 40?</div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>09</span></div>
-</section>
-
-<!-- 10. Dependencies -->
-<section class="slide">
+<!-- 12. Dependencies and cost -->
+<section class="slide" style="padding-top:44px">
   <p class="kicker">What it depends on</p>
-  <h2 style="font-size:38px">What it relies on, and what if that gets costly or stops.</h2>
-  <table class="deps tight">
-    <tr><th>Dependency</th><th>Today</th><th>If it becomes costly or stops</th></tr>
-    <tr>
-      <td>Speech to text</td>
-      <td>Sarvam AI, Saaras v4, through our relay. It hears Hindi, English and both mixed in one line. [4]</td>
-      <td>Falls back to Groq Whisper, then to the browser's own speech recognition (Chrome Web Speech). [3]</td>
-    </tr>
-    <tr>
-      <td>The voice that answers</td>
-      <td>Sarvam AI, Bulbul v3. [4]</td>
-      <td>The browser's own voice speaks instead.</td>
-    </tr>
-    <tr>
-      <td>Understanding a line</td>
-      <td>Rules on the device understand most lines, with no network and no cost.</td>
-      <td>Nothing to stop: they run inside the app.</td>
-    </tr>
-    <tr>
-      <td>AI for unclear lines</td>
-      <td>Groq, open models: gpt-oss-120b, then gpt-oss-20b, then qwen3.8-27b. OpenRouter free models as backup.</td>
-      <td>The app still works on its rules, and for a line they miss it asks a question back instead of guessing. The relay takes any OpenAI-compatible host.</td>
-    </tr>
-    <tr>
-      <td>Data</td>
-      <td>On the device, in IndexedDB. No account.</td>
-      <td>Taps and typing work offline. With no internet, voice pauses and the app says "टैप से चलाइए".</td>
-    </tr>
-    <tr>
-      <td>Hosting</td>
-      <td>Railway, for the app and the relay.</td>
-      <td><code>docker compose up</code> runs it on any machine with no keys. Keys only turn on the AI and the Sarvam voice.</td>
-    </tr>
+  <h2 style="font-size:34px">What it relies on, what it costs, and what if that gets costly or stops.</h2>
+  <table class="deps tight" style="margin-top:12px">
+    <tr><th>Dependency</th><th>Today, at list price</th><th>If it becomes costly or stops</th></tr>
+    <tr><td>Speech to text</td><td>Sarvam Saaras v4: ₹0.49 a minute, about <b>₹0.03 a spoken line</b>. [12]</td><td>Groq Whisper turbo, already wired as the fallback: ₹3.40 an hour, about 9 times cheaper. [13] Then the browser's own recognition, free.</td></tr>
+    <tr><td>The voice that answers</td><td>Sarvam Bulbul v3: ₹3 per 1,000 characters. A reply averages 50 characters: <b>₹0.15</b>. [12]</td><td>The browser's own voice, free, already the fallback. Repeated lines are cached once for every shop.</td></tr>
+    <tr><td>Understanding a line</td><td>Rules on the device: <b>free</b>, offline, most lines.</td><td>Nothing to stop: they run inside the app.</td></tr>
+    <tr><td>AI for unclear lines</td><td>Groq gpt-oss-120b: about <b>₹0.01 a line</b>, about 1 line in 8. [13]</td><td>gpt-oss-20b at half the price, any OpenAI-compatible host or open weights. Off: the app asks a question back instead.</td></tr>
+    <tr><td>Data and hosting</td><td>On the device (IndexedDB). Railway hosts the app and relay.</td><td><code>docker compose up</code> runs it anywhere with no keys.</td></tr>
   </table>
-  <div class="zero tight">
-    <span class="n">0 keys</span>
-    <p><b>needed to run the shop.</b> With every outside service off, DawaDaar still bills, stocks, orders and keeps credit by tap and typing, on its own rules. <span class="muted">React, TypeScript, Vite, IndexedDB; Docker images: nginx for the app, a small Node relay for AI and voice.</span></p>
+  <div class="cost">
+    <div class="card"><div class="n">₹0.18</div><div class="l">per spoken turn (listen + reply), at today's list prices.</div></div>
+    <div class="card"><div class="n">≈ ₹18</div><div class="l">a shop a day at most, at typical reply length: a built-in ceiling of 200 paid voice calls a shop a day (<code>VOICE_PER_DAY</code>).</div></div>
+    <div class="card"><div class="n">Free</div><div class="l">past the ceiling: the browser's voice and ears take over. Nothing stops working.</div></div>
+    <div class="card"><div class="n">0 keys</div><div class="l">needed to run the shop: bills, stock, orders and credit work with every outside service off.</div></div>
   </div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>10</span></div>
+  <div class="foot"><span><span class="wm"><span class="a">Dawa</span><span class="z">Daar</span> <span class="a">दवा</span><span class="z">दार</span></span></span><span>12</span></div>
 </section>
 
-<!-- 11. Launch plan -->
+<!-- 13. Launch plan -->
 <section class="slide">
   <p class="kicker">Launch plan</p>
   <h2 style="font-size:40px">Start at one counter, prove it, then ride the distributor's route.</h2>
   <div class="tl tight">
-    <div class="ph first"><div class="dot">1</div><div class="when">Now</div><h3>Pilot</h3><p>The founder's father's pharmacy, on the live version today, with a written backup until sync exists. Then 10 shops nearby in tier 2/3 towns.</p></div>
-    <div class="ph"><div class="dot">2</div><div class="when">First must-have</div><h3>Accounts and sync</h3><p>Phone OTP login. A Node and Postgres API on Railway syncs each shop's activity log across devices, still offline-first.</p></div>
-    <div class="ph"><div class="dot">3</div><div class="when">Compliance</div><h3>GST and privacy</h3><p>GST invoices (GSTIN, HSN, tax split, drug licence no.), a Schedule H / H1 register, DPDP Act 2023 consent and deletion.</p></div>
-    <div class="ph"><div class="dot">4</div><div class="when">Counter ready</div><h3>Data in, bills out</h3><p>Medicine list import from CSV or the distributor's catalogue, barcode stock in, Bluetooth receipt printer, UPI QR on the bill.</p></div>
-    <div class="ph"><div class="dot">5</div><div class="when">Distribute</div><h3>Store and distributors</h3><p>Play Store listing, Hindi onboarding video and WhatsApp help. Through distributors, who already visit every chemist: 60,000+ independent ones. [2]</p></div>
+    <div class="ph first"><div class="dot">1</div><div class="when">December</div><h3>Pilot</h3><p>The founder's father's pharmacy, then 10 shops nearby in tier 2/3 towns.</p></div>
+    <div class="ph"><div class="dot">2</div><div class="when">First must-have</div><h3>Accounts and sync</h3><p>Phone OTP login and a cloud copy of each shop's records across devices, still offline-first.</p></div>
+    <div class="ph"><div class="dot">3</div><div class="when">Setup in minutes</div><h3>Bill photo to stock</h3><p>Photograph a supplier's bill and every line goes into stock. Import from the distributor's catalogue or a CSV.</p></div>
+    <div class="ph"><div class="dot">4</div><div class="when">Compliance</div><h3>GST and privacy</h3><p>GST invoices, a Schedule H / H1 register, DPDP Act 2023 consent and deletion. Receipt printer and UPI QR.</p></div>
+    <div class="ph"><div class="dot">5</div><div class="when">Distribute</div><h3>Distributors and WhatsApp</h3><p>Through the distributor's salesman, who visits every chemist each week: 60,000+ independent distributors. [11] Hindi demo videos on WhatsApp.</p></div>
   </div>
   <div class="metrics tight">
-    <div class="card"><div class="lab">Pilot success looks like</div><p>Missed requests recorded each week, against the 5 to 6 a week owners told us go unrecorded. Seconds per bill by voice, and shops still using it after a month.</p></div>
-    <div class="card"><div class="lab">Business model</div><p>Freemium. Billing by voice stays free. Shops pay for cloud backup, more than one device, and GST invoices.</p></div>
-    <div class="card"><div class="lab">Running it</div><p>Error monitoring, privacy-friendly usage numbers, daily database backups, an uptime alert. Voice measured on real counter recordings.</p></div>
+    <div class="card"><div class="lab">Pilot success looks like</div><p>Missed requests recorded each week, against the 5 to 6 owners told us go unrecorded. Shops still using it after a month.</p></div>
+    <div class="card"><div class="lab">Business model</div><p>Free with taps and the phone's own voice. A monthly plan adds the natural Sarvam voice, cloud backup, more devices and GST invoices, priced above its capped voice cost.</p></div>
+    <div class="card"><div class="lab">Growth loop</div><p>Every order a shop sends its distributor on WhatsApp ends "Made by voice with DawaDaar", and each distributor serves hundreds of other chemists.</p></div>
   </div>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>11</span></div>
+  <div class="foot"><span><span class="wm"><span class="a">Dawa</span><span class="z">Daar</span> <span class="a">दवा</span><span class="z">दार</span></span></span><span>13</span></div>
 </section>
 
-<!-- 12. Sources -->
-<section class="slide">
+<!-- 14. Sources -->
+<section class="slide" style="padding-top:44px">
   <p class="kicker">Sources</p>
-  <h2 style="font-size:38px">Where the numbers come from.</h2>
-  <ol class="sources">
-    <li>AIOCD (All India Organisation of Chemists &amp; Druggists), press note "No Compromise on Public Health", 5 March 2026: "AIOCD represents more than 12.40 lakh chemists and druggists".
-      <span class="u">https://medicaldialogues.in/pdf_upload/2026/03/07/pacs-letter-and-press-note-english-5-3-26-331597.pdf</span></li>
-    <li>Pharmarack Technologies, "Changing Dynamics of Indian Pharma Supply Chain 2024": standalone pharmacies 54% of the market in 2023, chains 11.6% (concentrated in metro and tier 1), online 2.5%, 60,000+ independent distributors.
-      <span class="u">https://ipa-india.org/wp-content/uploads/2024/09/ChangingDynamics-of-Indian-PharmaSupplychain-1.pdf</span></li>
-    <li>MDN Web Docs, "Using the Web Speech API": audio may be sent to a server-based recognition service, which then does not work offline.
-      <span class="u">https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API</span></li>
-    <li>Sarvam AI developer docs, models (Saaras speech-to-text, Bulbul text-to-speech).
-      <span class="u">https://docs.sarvam.ai/api/getting-started/models</span></li>
-    <li>Team J.O.A.T, Round 1 interviews with pharmacy owners (primary research): 5 to 6 missed requests a week, not recorded.</li>
+  <h2 style="font-size:32px">Where the numbers come from (all accessed 29 Nov 2026).</h2>
+  <ol class="sources" style="margin-top:12px; columns:2; column-gap:36px">
+    <li style="font-size:13px; margin-bottom:7px">Paradkar, Khirwadkar, J. Pharm. Pract. Comm. Med. 13(1):101-109 (accepted Oct 2026, ahead of print): 56 Ujjain pharmacies; 66.1% no digital system, 66.1% monthly shortages, top barrier data-entry time 42.9%.<span class="u" style="font-size:11px">jppcm.org/article/13/1/101</span></li>
+    <li style="font-size:13px; margin-bottom:7px">Meher et al., J Family Med Prim Care, Sep 2025: mean availability 58% in private pharmacies, aspirational districts.<span class="u" style="font-size:11px">pmc.ncbi.nlm.nih.gov/articles/PMC12517659</span></li>
+    <li style="font-size:13px; margin-bottom:7px">Kotwani, BMC Health Serv Res 13:285, 2013: WHO/HAI benchmark of 80% availability.<span class="u" style="font-size:11px">pmc.ncbi.nlm.nih.gov/articles/PMC3733775</span></li>
+    <li style="font-size:13px; margin-bottom:7px">Technopak, Pharma Retail industry report, Nov 2021 (in MedPlus filings): independent pharmacy 2,000 to 6,000 SKUs; organised share 6% in tier II and beyond.<span class="u" style="font-size:11px">medplusindia.com/pdf/Tpk-Industry-Report-Pharma-Retail-Consolidated-Report-19112021-FV.pdf</span></li>
+    <li style="font-size:13px; margin-bottom:7px">BofA Merrill Lynch study via PTI/IBEF, May 2019: kiranas use POS mainly for billing, not inventory.<span class="u" style="font-size:11px">ibef.org/news/reliance-entry-to-digitise-5-million-kirana-stores-by-2023-report</span></li>
+    <li style="font-size:13px; margin-bottom:7px">IAMAI and Kantar, Internet in India 2024 (Jan 2025): 98% use Indic languages online, 57% urban prefer them, 140M voice users; rural 55% (Business Standard).<span class="u" style="font-size:11px">iamai.in/sites/default/files/research/Kantar_%20IAMAI%20report_2024_.pdf</span></li>
+    <li style="font-size:13px; margin-bottom:7px">Pharmabiz, Nov 2026: Marg ERP connects over 175,000 retail chemist shops.<span class="u" style="font-size:11px">pharmabiz.com/NewsDetails.aspx?aid=191778&amp;sid=1</span></li>
+    <li style="font-size:13px; margin-bottom:7px">The Federal, Sep 2026, AIOCD: 12.5 lakh chemists, 9.8 lakh of them retailers.<span class="u" style="font-size:11px">thefederal.com/category/business/cctv-chemist-shops-rajiv-singhal-aiocd-256909</span></li>
+    <li style="font-size:13px; margin-bottom:7px">Team J.O.A.T, Round 1 interviews with 40+ pharmacy owners (primary research): 80% manage on books; 5 to 6 missed requests a week, unrecorded.</li>
+    <li style="font-size:13px; margin-bottom:7px">Competition Commission of India, market study of the pharmaceutical sector, 2021: about 9 lakh private retail chemists.<span class="u" style="font-size:11px">cci.gov.in (market study on the pharmaceutical sector in India)</span></li>
+    <li style="font-size:13px; margin-bottom:7px">Pharmarack, Changing Dynamics of Indian Pharma Supply Chain, 2024: standalone 54%, chains 11.6%, online 2.5%, 60,000+ distributors.<span class="u" style="font-size:11px">ipa-india.org/wp-content/uploads/2024/09/ChangingDynamics-of-Indian-PharmaSupplychain-1.pdf</span></li>
+    <li style="font-size:13px; margin-bottom:7px">Sarvam AI API pricing: speech to text ₹0.49/min; Bulbul v3 ₹3 per 1,000 characters (excl. GST).<span class="u" style="font-size:11px">sarvam.ai/api-pricing</span></li>
+    <li style="font-size:13px; margin-bottom:7px">Groq models and pricing: gpt-oss-120b $0.15/$0.60 per 1M tokens; Whisper large v3 turbo $0.04 an hour (₹85 to the dollar).<span class="u" style="font-size:11px">console.groq.com/docs/models</span></li>
   </ol>
-  <p class="caveat">Not found: a reliable tier-wise count of pharmacies, and an independent survey of billing software use among chemists. Where the deck draws a conclusion from these gaps, it says so.</p>
-  <div class="foot"><span><b>DawaDaar</b> दवादार</span><span>12</span></div>
+  <p class="caveat" style="font-size:13px; margin-top:4px">Not found: a national survey of software use among chemists, and a count of chemists by town tier. Cost per turn uses the 50-character average of the demo replies and a 4-second spoken line.</p>
+  <div class="foot"><span><span class="wm"><span class="a">Dawa</span><span class="z">Daar</span> <span class="a">दवा</span><span class="z">दार</span></span></span><span>14</span></div>
 </section>
 
-<!-- 13. Close -->
+<!-- 15. Close -->
 <section class="slide close">
   <p class="kicker">Try it</p>
   <p class="big">बोलिए।<br><span style="color:var(--ink); font-size:56px">DawaDaar writes it down.</span></p>
@@ -569,7 +596,7 @@
     <span class="k">Team</span><span class="v">J.O.A.T <span class="muted" style="font-weight:400">(2 members)</span></span>
   </div>
   <div class="mic" style="position:absolute; right:96px; bottom:110px; font-size:40px; padding:18px 44px 18px 22px"><span class="dot" style="width:62px;height:62px"></span>बोलिए</div>
-  <div class="foot" style="bottom:34px"><span>Scaler x Wispr Flow · India Runs on Voice</span><span>13</span></div>
+  <div class="foot" style="bottom:34px"><span>Scaler x Wispr Flow · India Runs on Voice</span><span>15</span></div>
   <div class="band"></div>
 </section>
 

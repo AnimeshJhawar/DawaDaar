@@ -5,6 +5,7 @@ import { markSent, removeOrder, setOrderQty, useAppState } from '../../store/sto
 import { openForm, tap } from '../ui';
 import { SpotItem } from '../Spot';
 import { startOfDay } from '../format';
+import { MADE_WITH } from '../../voice/say';
 
 const DAY = 86_400_000;
 const unitWord = (m: Medicine, qty: number, hi: boolean) => (m.unit === 'strip' ? (hi ? `${qty} पत्ते` : `${qty} strip${qty === 1 ? '' : 's'}`) : hi ? `${qty} पीस` : `${qty} pc`);
@@ -27,7 +28,7 @@ export default function Orders() {
   for (const d of s.demand) if (d.at >= week) missed.set(d.medicineId, (missed.get(d.medicineId) ?? 0) + 1);
 
   const shareText = (supId: string, lines: OrderLine[]) =>
-    `https://wa.me/?text=${encodeURIComponent(`${s.shopName} order for ${supName(supId)}\n${lines.map((o) => `- ${med(o.medicineId).name} ${unitWord(med(o.medicineId), o.qty, false)}`).join('\n')}`)}`;
+    `https://wa.me/?text=${encodeURIComponent(`${s.shopName} order for ${supName(supId)}\n${lines.map((o) => `- ${med(o.medicineId).name} ${unitWord(med(o.medicineId), o.qty, false)}`).join('\n')}${MADE_WITH}`)}`;
 
   return (
     <div className="space-y-5">

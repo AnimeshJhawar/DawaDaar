@@ -249,7 +249,7 @@ function stockIn(line: Line, meds: Medicine[]): Intent {
   const medicine = match.status === 'one' ? match.medicine : null;
   const skip = new Set([...mask, ...(match.status === 'one' ? match.used : [])]);
   const qty = firstNumber(line, skip);
-  const nameWords = visible.filter((x, i) => x !== '·' && !(qty && i >= qty.at && i < qty.end) && !W.arrived.includes(x) && !W.numFiller.includes(x) && !W.filler.includes(x) && !unitOf(x) && !readNumber([x], 0));
+  const nameWords = visible.filter((x, i) => x !== '·' && !(qty && i >= qty.at && i < qty.end) && !W.arrived.includes(x) && !W.numFiller.includes(x) && !W.stockNoise.includes(x) && !W.filler.includes(x) && !unitOf(x) && !readNumber([x], 0));
   return {
     type: 'stockin',
     medicine,

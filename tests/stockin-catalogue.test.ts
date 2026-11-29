@@ -54,4 +54,13 @@ describe('stock of a medicine not on the list comes in by voice', () => {
     const r = await conv.handleAsync('10 strips of Meftal Spas came in', ask, one);
     expect(r.text).toBe('Meftal-Spas (Dicyclomine (10mg) + Mefenamic Acid (250mg), 10 per strip, ₹45) is not on the shop\'s list. Add it and take the stock?');
   });
+
+  it.each([
+    ['Meftal Spas ke 10 patte aaye'], ['Meftal Spas के 10 पत्ते आए'], ['10 strips of Meftal Spas came in'],
+  ])('the name heard in "%s" is just the medicine', async (line) => {
+    const { interpret } = await import('../src/domain/intents');
+    const s = store.getState();
+    const i = interpret(line, { meds: s.meds, customers: s.customers, suppliers: s.suppliers } as never);
+    expect(i.type === 'stockin' && i.spokenName).toBe('meftal spas');
+  });
 });

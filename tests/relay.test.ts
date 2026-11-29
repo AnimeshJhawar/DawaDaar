@@ -57,7 +57,7 @@ describe('relay', () => {
   });
   it('health says whether the AI is on, without the key', async () => {
     const r = await createHandler({ fetchImpl: modelSays('{}').fetchImpl, env })({ method: 'GET', path: '/health', ip: '1', body: '' });
-    expect(JSON.parse(r.body)).toEqual({ ok: true, ai: true, model: 'test-model', backup: false, stt: 'whisper', tts: false, voicePerDay: 400, aiPerDay: 150 });
+    expect(JSON.parse(r.body)).toEqual({ ok: true, ai: true, model: 'test-model', backup: false, stt: 'whisper', tts: false, voicePerDay: 200, aiPerDay: 150 });
   });
 });
 
