@@ -51,7 +51,7 @@ export interface Bill {
   total: number;
   payment: 'cash' | 'upi' | 'udhaar';
   customerId: string | null;
-  /** Saved while a voice session was open (Home v3: "9 by voice"). Bills before 29 Nov have none. */
+  /** Saved while a voice session was open. Older bills have none. */
   byVoice?: boolean;
 }
 
@@ -123,4 +123,6 @@ export interface AppState {
   requests: RefillRequest[];
   activity: Activity[];
   openBill: OpenLine[];
+  /** Who the open bill is for ("शर्मा जी का बिल बनाओ"); null or absent for a walk-in customer. */
+  billFor?: string | null;
 }

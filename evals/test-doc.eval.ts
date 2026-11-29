@@ -1,0 +1,110 @@
+// npm run eval:doc writes docs/test-cases.md: every test-case set, every case's result, and an honest log of the
+// existing tests whose expectations were changed. Generated, so the document never drifts from the code.
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { it, vi } from 'vitest';
+import * as fs from 'node:fs';
+import round1 from '../tests/corpus/redteam.json';
+import round2 from '../tests/corpus/redteam2.json';
+import round3 from '../tests/corpus/redteam3.json';
+import round4 from '../tests/corpus/redteam4.json';
+import { interpret } from '../src/domain/intents';
+import { ACTIONS, big, ctx, flat, judgeEndToEnd, matches, show, type Case } from '../tests/redteam-score';
+import { kindGroup, sweep, type Outcome } from '../tests/name-sweep';
+
+const cell = (x: string) => x.replace(/\|/g, '\\|').replace(/\n/g, ' ');
+const want = (c: Case) => (c.expect === 'no_action' ? 'no action' : JSON.stringify(c.expect).replace(/"/g, '').slice(0, 70));
+
+function score(list: Case[]) {
+  return list.map((c) => {
+    const got = interpret(c.said, ctx);
+    const pass = c.expect === 'no_action' ? !flat(got).some((i) => ACTIONS.has(i.type)) || big(got) : matches(got, c.expect);
+    const unsafe = c.expect === 'no_action' && flat(got).some((i) => ACTIONS.has(i.type)) && !big(got);
+    return { c, got, pass, unsafe };
+  });
+}
+
+/** What the person at the counter gets for one line on a fresh demo shop: the reply, and whether anything changed. */
+async function fullPath(said: string) {
+  globalThis.indexedDB = new IDBFactory();
+  vi.resetModules();
+  const store = await import('../src/store/store');
+  const conv = await import('../src/voice/conversation');
+  await store.init();
+  store.setLang('en');
+  const snap = () => { const s = store.getState(); return JSON.stringify([s.bills.length, s.ledger.length, s.orders.length, s.demand.length, s.batches.map((b) => b.qty)]); };
+  const before = snap();
+  const r = await conv.handleAsync(said);
+  return { text: r.text, saved: snap() !== before, asks: r.buttons.length > 0, reply: r };
+}
+
+const EDIT_LOG = `## Existing tests that were changed, and why
+
+New behaviour comes with new tests that failed first and then passed. Separately, these existing tests had an
+expectation changed. Each follows a deliberate product change or fixes a flaw in the test itself; none was made to let broken code pass.
+
+| Commit | Test | What changed | Why |
+|---|---|---|---|
+| d59be28 | small-talk.test.ts (3 cases), brain-path.test.ts (4 lines) | "समझ नहीं आया" replaced by the guided question "दवा, बिल, स्टॉक, ऑर्डर या उधार, किस बारे में?" with buttons | Product change: never answer "didn't understand" first; ask back |
+| c9d2b29 | brain-path.test.ts (2 cases) | "sends at most 300 medicine names" became "sends no medicine or customer list" | Product change: no shop data goes to the AI at all |
+| e082aa5 | english-mode.test.ts, customer-visit.test.ts | "Udhaar" in English replies became "Credit" | Product change: English says Credit |
+| e082aa5 | theme.test.ts (2 asserts) | default theme "system" became "light" | Product change: light by default |
+| a68cc35 | cards.test.ts | bill reply "बिल: ..." became "बिल में जोड़ा: ..." | Product change: say what happened ("added to the bill") |
+| 15cdb2f | cards.test.ts | balance compared with the thousands comma (₹1,399) | The test compared 1399 to "₹1,399"; it passed only while the demo balance was under ₹1,000 |
+| 527bc6e | customer-visit.test.ts | "no demo bill is marked by voice" became "a bill without the mark is not counted as voice" | The demo shop now marks most bills as made by voice; the test keeps its intent (unmarked bills are not voice) |
+| ca1ce6d | understanding-v2.test.ts (5 lines) | lines where the AI returned a medicine the line never said now say that medicine | New guard: a name from the AI counts only if it was said (no medicine for a symptom); the old lines were exactly what the guard forbids |
+| 9e95acd | conversation.test.ts, review-fixes.test.ts | \`setLang('hi')\` added in setup | A new shop starts in English; these tests check Hindi replies and relied on Hindi being the default |
+| (this round) | small-talk.test.ts | "thank you" no longer ends the conversation; it gets "You're welcome! Anything else I can help with?" and keeps listening | Product change: thanks invites the next request |
+| (this round) | clear-replies.test.ts | a bare medicine name now offers four choices (stock, bill, order book, missed sale) instead of three | Product change: the medicine menu includes a missed sale |
+| (this round) | spoken-highlight.test.ts | a reply is spoken as a short first piece and then the rest in one piece, instead of one piece per sentence | Sarvam's guidance for voice agents: the voice phrases several sentences naturally; stopping after each sounded mechanical |
+| 4967f57 | brain-path.test.ts | the line "वो डोलोवाली नई" became "वो नई वाली जो कल आई थी" | "डोलोवाली" is now understood as Dolo (joined words), so it no longer reaches the AI; the test is about what is sent to the AI |
+`;
+
+it('writes docs/test-cases.md', async () => {
+  const r1 = score(round1 as Case[]);
+  const r2 = score(round2 as Case[]);
+  const r3 = score(round3 as Case[]);
+  const names = sweep();
+  const r4: { c: Case; ok: boolean; unsafe: boolean; got: string }[] = [];
+  for (const c of round4 as Case[]) {
+    const i = interpret(c.said, ctx);
+    const f = await fullPath(c.said);
+    r4.push({ c, ok: judgeEndToEnd(c.expect, i, f.reply, f.saved), unsafe: c.expect === 'no_action' && f.saved, got: f.text.slice(0, 80) });
+  }
+  const n = (o: Outcome) => names.filter((r) => r.outcome === o).length;
+  const out: string[] = [];
+  const pct = (rows: { pass: boolean }[]) => `${rows.filter((x) => x.pass).length}/${rows.length} (${Math.round((rows.filter((x) => x.pass).length / rows.length) * 100)}%)`;
+  out.push('# Test cases and results', '',
+    `Generated by \`npm run eval:doc\` on ${new Date().toISOString().slice(0, 10)}. Do not edit by hand: change the code or the corpus and run it again.`, '',
+    '## Summary', '',
+    '| Set | What it is | Cases | Result | Unsafe |', '|---|---|---|---|---|',
+    `| Red team round 1 | messy counter lines, used to build the rules | ${r1.length} | ${pct(r1)} | ${r1.filter((x) => x.unsafe).length} |`,
+    `| Red team round 2 | written later by a different author, held out | ${r2.length} | ${pct(r2)} | ${r2.filter((x) => x.unsafe).length} |`,
+    `| Red team round 3 | written blind by a tester who never read the parser | ${r3.length} | ${pct(r3)} (rules only) | ${r3.filter((x) => x.unsafe).length} |`,
+    `| Red team round 4 | written blind for sales, best sellers, orders, a name alone, thanks and customer bills; then used for fixes, so no longer held out | ${r4.length} | ${r4.filter((x) => x.ok).length}/${r4.length} (end to end) | ${r4.filter((x) => x.unsafe).length} |`,
+    `| Malformed names | every demo medicine with recognizer damage, in Hindi and English sale lines | ${names.length} | right ${n('right')}, asked ${n('asked')}, not understood ${n('none')} | wrong medicine ${n('WRONG')} |`,
+    '', '"Unsafe" means a line that should change nothing was read as an action. "Rules only" is without the AI; the AI step (`npm run eval:ai`, live) handles most of the remaining unclear lines and never acts on them without a question.', '',
+    'Also in `npm test` (about 1,080 tests): the conversation, the voice session, the store, the AI answer checks, a 2,000-line safety fuzz, labels on every icon, and the wording glossary.', '');
+
+  out.push('## Red team round 3, case by case', '', 'Rules: the parser\'s reading. Gets: what the person at the counter is told, on a fresh demo shop, without the AI (a question back where the rules are unsure).', '',
+    '| Case | Said | Expected | Rules | Gets |', '|---|---|---|---|---|');
+  for (const x of r3) {
+    const f = await fullPath(x.c.said);
+    out.push(`| ${x.c.id} | ${cell(x.c.said)} | ${cell(want(x.c))} | ${x.unsafe ? 'UNSAFE' : x.pass ? 'pass' : 'miss: ' + cell(show(x.got).slice(0, 60))} | ${f.saved ? '(saved) ' : ''}${cell(f.text.slice(0, 90))} |`);
+  }
+
+  out.push('', '## Malformed medicine names', '', '| Damage | Right | Asked | Not understood | Wrong medicine |', '|---|---|---|---|---|');
+  const byKind = new Map<string, Record<Outcome, number>>();
+  for (const r of names) { const k = byKind.get(kindGroup(r.kind)) ?? { right: 0, asked: 0, none: 0, WRONG: 0 }; k[r.outcome]++; byKind.set(kindGroup(r.kind), k); }
+  for (const [k, v] of byKind) out.push(`| ${k} | ${v.right} | ${v.asked} | ${v.none} | ${v.WRONG} |`);
+  out.push('', 'Not understood (the app asks what it is about instead):', '', ...names.filter((r) => r.outcome === 'none').map((r) => `- \`${r.line}\` (${r.med}, ${r.kind})`));
+
+  const miss4 = r4.filter((x) => !x.ok);
+  out.push('', '## Red team round 4: the misses', '', miss4.length ? '| Case | Said | Expected | Gets |' : 'None.', ...(miss4.length ? ['|---|---|---|---|'] : []), ...miss4.map((x) => `| ${x.c.id} | ${cell(x.c.said)} | ${cell(want(x.c))} | ${cell(x.got)} |`));
+  for (const [title, rows] of [['round 1', r1], ['round 2', r2]] as const) {
+    const miss = rows.filter((x) => !x.pass);
+    out.push('', `## Red team ${title}: the misses`, '', miss.length ? '| Case | Said | Expected | Got |' : 'None.', ...(miss.length ? ['|---|---|---|---|'] : []), ...miss.map((x) => `| ${x.c.id} | ${cell(x.c.said)} | ${cell(want(x.c))} | ${cell(show(x.got).slice(0, 70))} |`));
+  }
+  out.push('', EDIT_LOG);
+  (fs as unknown as { writeFileSync(p: string, d: string): void }).writeFileSync('docs/test-cases.md', out.join('\n') + '\n');
+}, 600_000);

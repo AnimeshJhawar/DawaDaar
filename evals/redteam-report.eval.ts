@@ -1,4 +1,4 @@
-// npm run eval:redteam: round 3 through the rules and the full conversation path (no AI). Report: eval-reports/redteam3.txt
+// npm run eval:redteam: through the rules and the full conversation path (no AI). Report: eval-reports/redteam3.txt
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { it, vi } from 'vitest';

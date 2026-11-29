@@ -1,7 +1,13 @@
 import type { Product } from './catalogue';
-import { findMedicine, isNeverMedicine, matchName, nameInText, neverMedicine, normalize, SURE, wordScore, type MedMatch } from './match';
+import { findMedicine, isNeverMedicine, matchName, nameInText, normalize, SURE, wordScore, type MedMatch } from './match';
 import { readNumber } from './numbers';
+export { canon } from './vocabulary';
+export { numbersSaid } from './line';
+import type { Period } from './periods';
 import type { Medicine, SaleUnit, Screen } from './types';
+import { ASKED, BARE_WORDS, CAN_DO, GENERIC, GENERIC_SUPPLIER, GIVE, HAVE, HONORIFIC_WORDS, LETTERS, LYING, MONTHS, N, NAME_JOIN, NEGATION, NEW_CUSTOMER, NEW_MEDICINE, NEW_SUPPLIER, NOT_A_NAME, NOT_SALE, OPTION_WORDS, RECORD_WORDS, TELL, UDHAAR, W, WHATSAPP } from './vocabulary';
+import { defaultUnit, firstNumber, Line, one, unitOf, verbDo } from './line';
+import { askedIfArrived, bulkWipe, creditQuestion, customerIn, recordsQuestion, stockAll } from './questions';
 
 export type Pending =
   | { kind: 'yesno' }
@@ -36,7 +42,9 @@ export type Intent =
   | { type: 'order.add'; medicine: Medicine; qty: number | null }
   | { type: 'order.list' }
   | { type: 'ask.stock'; medicine: Medicine }
-  | { type: 'ask.sales' }
+  | { type: 'ask.sales'; period?: Period }
+  /** What sells most (top sellers by amount). */
+  | { type: 'ask.top' }
   | { type: 'ask.expiry' }
   | { type: 'ask.substitute'; medicine: Medicine }
   | { type: 'ask.udhaar'; customerName: string }
@@ -70,103 +78,6 @@ export type Intent =
   /** "clear all my stock", "सब कुछ मिटा दो": never done by voice; said back with the safe way instead. */
   | { type: 'refuse'; what: 'stock' | 'bills' | 'udhaar' | 'customers' | 'everything' };
 
-// Chrome's Hindi recognizer writes English words in Devanagari ("टू स्ट्रिप्स", "ऐड करो", "आज की सेल्स"): read them as the
-// English words the rules know (29 Nov: 8 of 52 mixed lines did the wrong thing without this). Only words that are not
-// everyday Hindi: "लो" (take), "इस" (this) and "इन" (these) stay Hindi.
-const DEVANAGARI_ENGLISH = new Map<string, string>(([
-  ['वन', 'one'], ['टू', 'two'], ['टु', 'two'], ['थ्री', 'three'], ['फोर', 'four'], ['फ़ोर', 'four'], ['फाइव', 'five'], ['फ़ाइव', 'five'], ['सिक्स', 'six'],
-  ['एट', 'eight'], ['नाइन', 'nine'], ['टेन', 'ten'], ['इलेवन', 'eleven'], ['ट्वेल्व', 'twelve'], ['फिफ्टीन', 'fifteen'], ['ट्वेंटी', 'twenty'],
-  ['ट्वेन्टी', 'twenty'], ['थर्टी', 'thirty'], ['फोर्टी', 'forty'], ['फ़ोर्टी', 'forty'], ['फिफ्टी', 'fifty'], ['फ़िफ़्टी', 'fifty'], ['फिफ़्टी', 'fifty'],
-  ['सिक्सटी', 'sixty'], ['सेवेंटी', 'seventy'], ['एटी', 'eighty'], ['नाइंटी', 'ninety'], ['हंड्रेड', 'hundred'], ['हन्ड्रेड', 'hundred'],
-  ['थाउजेंड', 'thousand'], ['थाउज़ेंड', 'thousand'], ['ऐड', 'add'], ['एड', 'add'], ['रिमूव', 'remove'], ['डिलीट', 'delete'], ['न्यू', 'new'],
-  ['सेल्स', 'sales'], ['समरी', 'summary'], ['पेमेंट', 'payment'], ['कस्टमर', 'customer'], ['मेडिसिन', 'medicine'], ['मेडिसीन', 'medicine'],
-  ['मेडिसिन्स', 'medicines'], ['मेडिसिंस', 'medicines'], ['रिटर्न', 'return'], ['रुपीस', 'rupees'], ['रुपीज', 'rupees'], ['रुपीज़', 'rupees'],
-  ['बैलेंस', 'balance'], ['ऑल', 'all'], ['शो', 'show'], ['ओपन', 'open'], ['सेंड', 'send'], ['चेक', 'check'], ['फुल', 'full'], ['व्हाट', 'what'],
-  ['वॉट', 'what'], ['इन्वेंटरी', 'inventory'], ['अवेलेबल', 'available'], ['स्टोर', 'store'], ['मेडिकल', 'medical'], ['लाइंग', 'lying'],
-  ['हाउ', 'how'], ['मच', 'much'], ['सप्लायर', 'supplier'], ['डीलर', 'dealer'],
-] as [string, string][]).map(([h, e]) => [normalize(h), e]));
-// "सेवन" is left out on purpose: it is Hindi for "intake" ("डोलो का सेवन कैसे करें"), not seven.
-const LOW_STOCK_HI = normalize('लो स्टॉक').split(' ');
-function english(text: string): string {
-  const t = text.split(' ');
-  const out: string[] = [];
-  for (let i = 0; i < t.length; i++) {
-    // Whole words only: "डोलो स्टॉक" must stay Dolo's stock (review, 29 Nov).
-    if (t[i] === LOW_STOCK_HI[0] && t[i + 1] === LOW_STOCK_HI[1]) { out.push('low', 'stock'); i++; continue; }
-    out.push(DEVANAGARI_ENGLISH.get(t[i]) ?? t[i]);
-  }
-  return out.join(' ');
-}
-/** A line as the rules read it: normalised, with Hindi spellings of English words mapped to English. */
-export const canon = (text: string) => english(normalize(text));
-// Every phrase list goes through the same mapping as the line, so "नया सप्लायर" still matches "नया supplier".
-const N = (list: string[]) => list.map((w) => english(normalize(w)));
-// Everyday verbs and fillers that must never fuzzy-match a medicine ("डाल" is not डोलो).
-neverMedicine(['पान', 'ना', 'ने', 'नी', 'अपन', 'apan', 'आपो', 'aapo', 'दीजिए', 'dijiye', 'डाल', 'डालो', 'दे', 'देना', 'दीजिए', 'दिया', 'दिए', 'कर', 'करो', 'करना', 'निकाल', 'निकालो', 'भेजो', 'रख', 'रखो', 'लिख', 'लिखो', 'लो', 'ले', 'है', 'हैं', 'था', 'जी', 'भैया', 'दीदी', 'वाली', 'वाला', 'खाते', 'में', 'पे', 'pe', 'dal', 'daal', 'karo', 'kar', 'diya', 'de', 'do', 'lo', 'hai',
-  // Latin "mein" and "total" joined read like "menthol" (Vicks's salt): everyday words never match a medicine (round 3).
-  'mein', 'me', 'total', 'टोटल', 'kitna', 'कितना', 'kitni', 'कितनी']);
-const W = {
-  yes: N(['haan', 'han', 'haa', 'ha', 'हाँ', 'हां', 'हा', 'sahi', 'सही', 'theek', 'ठीक', 'yes', 'ok', 'okay', 'ओके', 'bilkul', 'बिल्कुल', 'kar do', 'कर दो', 'yeah', 'sure', 'correct', 'right', 'done', 'हो गया', 'ho gaya', 'bhej di', 'भेज दी', 'bhej diya', 'भेज दिया', 'sent']),
-  no: N(['nahi', 'nahin', 'nai', 'नहीं', 'नही', 'galat', 'गलत', 'no', 'mat', 'मत', 'rehne do', 'रहने दो', 'not', 'wrong', 'ना']),
-  cancel: N(['रद्द', 'radd', 'cancel', 'कैंसल', 'कैंसिल', 'cancil', 'छोड़ो', 'chhodo', 'रहने दो', 'rehne do']),
-  send: N(['bhej', 'भेज', 'send']),
-  filler: N(['है', 'hai', 'जी', 'ji', 'please', 'भैया', 'bhaiya', 'bhai', 'भाई', 'तो', 'to', 'yaar', 'यार', 'sir', 'madam', 'is', 'it', 'that', 'वाला', 'वाली', 'wala', 'wali']),
-  unitStrip: N(['strip', 'strips', 'पत्ता', 'पत्ते', 'पत्ती', 'patta', 'patte', 'स्ट्रिप', 'स्ट्रिप्स', 'पत्तों']),
-  unitTablet: N(['गोली', 'गोलियां', 'गोलियाँ', 'goli', 'goliyan', 'tablet', 'tablets', 'tab', 'tabs', 'टेबलेट', 'टैबलेट', 'कैप्सूल', 'capsule', 'capsules', 'kapsul']),
-  unitPiece: N(['bottle', 'bottles', 'बोतल', 'botal', 'shishi', 'शीशी', 'piece', 'pieces', 'पीस', 'tube', 'tubes', 'ट्यूब', 'डिब्बा', 'dibba', 'box', 'पैकेट', 'packet', 'packets', 'sachet', 'पाउच', 'pouch']),
-  numFiller: N(['of', 'का', 'की', 'के', 'wali', 'वाली', 'wala', 'वाला']),
-  navTrigger: N(['दिखाओ', 'dikhao', 'दिखा दो', 'dikha do', 'खोलो', 'kholo', 'खोल दो', 'khol do', 'show', 'open', 'चलो', 'chalo', 'ले चलो', 'le chalo', 'ले जाओ', 'le jao', 'go', 'take me', 'जाओ', 'jao', 'पेज', 'page', 'screen', 'स्क्रीन']),
-  cashW: N(['नकद', 'naqad', 'nakad', 'कैश', 'cash', 'kesh']),
-  upiW: N(['upi', 'यूपीआई', 'यू पी आई', 'online', 'ऑनलाइन', 'gpay', 'google pay', 'google pe', 'गूगल पे', 'phonepe', 'phone pe', 'फोनपे', 'फोन पे', 'paytm', 'पेटीएम']),
-  account: N(['खाते', 'खाता', 'khate', 'khata', 'account', 'उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'udhaari', 'credit']),
-  owe: N(['उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'udhaari', 'owe', 'owes', 'credit', 'लिखो', 'likho', 'लिख लो', 'likh lo', 'बकाया', 'चढ़ा', 'चढा', 'chadha', 'chadhao', 'baki likh', 'बाकी लिख']),
-  paid: N(['दिए', 'दिये', 'diye', 'जमा', 'jama', 'paid', 'pays', 'pay', 'चुकाए', 'लौटाए', 'lautaye', 'gave', 'दे गए', 'दे गये', 'de gaye', 'दे दिए', 'दिया', 'returned', 'return कर दिए', 'return kar diye', 'return कर दिया', 'return kiye', 'return किए']),
-  howMuch: N(['कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'kitni', 'how much', 'how many', 'बाकी', 'baki', 'baaki', 'balance']),
-  total: N(['कुल', 'kul', 'total', 'टोटल', 'कितना हुआ', 'kitna hua']),
-  bill: N(['बिल', 'bill']),
-  // गल्ला is the cash box: "आज का गल्ला कितना हुआ" is today's sales.
-  sales: N(['सेल', 'sale', 'sales', 'बिक्री', 'bikri', 'कमाई', 'kamai', 'बिका', 'bika', 'गल्ला', 'galla', 'gallа']),
-  expiry: N(['एक्सपायर', 'एक्सपायरी', 'expire', 'expiring', 'expiry', 'exp']),
-  question: N(['क्या', 'kya', 'what', 'which', 'कौन', 'kaun', 'होने', 'hone', 'soon', 'वाला', 'wala', 'वाली', 'wali']),
-  list: N(['लिस्ट', 'list', 'सूची', 'suchi']),
-  remove: N(['हटाओ', 'hatao', 'हटा', 'hata', 'remove', 'delete', 'निकालो', 'nikalo', 'बिल में से', 'bill mein se', 'bill me se', 'बिल से', 'bill se']),
-  subst: N(['कोई और', 'koi aur', 'substitute', 'alternative', 'दूसरी', 'doosri', 'dusri', 'बदले में', 'badle me', 'generic']),
-  // "ka stock", "check stock of", "kitni goli hai", "expiry kab hai": a question about one medicine (round 3).
-  stockQ: N(['stock', 'स्टॉक', 'check', 'चेक', 'kitni', 'expiry kab', 'एक्सपायरी कब', 'kab expire', 'कब एक्सपायर', 'कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'बचा', 'bacha', 'बचे', 'बची', 'how much', 'how many', 'left', 'है क्या', 'hai kya', 'milega', 'मिलेगा', 'in stock', 'available', 'is there', 'do you have', 'have you got', 'hai ki nahi', 'है कि नहीं', 'mil jayega', 'मिल जाएगा']),
-  arrived: N(['आए', 'आये', 'aaye', 'aaya', 'आया', 'आई', 'aayi', 'received', 'came', 'arrived', 'मिले', 'mile', 'माल', 'स्टॉक में डालो', 'स्टॉक में डाल', 'स्टॉक में जोड़', 'stock me dalo', 'stock mein dalo', 'add to stock', 'maal', 'स्टॉक आ गया', 'स्टॉक आ गए', 'स्टॉक आया', 'stock aa gaya', 'stock aa gaye', 'stock aaya', 'stock arrived']),
-  // Not an arrival: a phone call, or something that will come later.
-  notArrived: N(['कम पड़', 'कम पड', 'kam pad', 'जाएगा', 'जाएगी', 'जाएंगे', 'jayega', 'jayegi', 'मांगने', 'माँगने', 'mangne', 'मिला नहीं', 'mila nahi', 'फोन', 'phone', 'call', 'कॉल', 'आएगी', 'आएगा', 'आएंगे', 'aayega', 'aayegi', 'कल', 'kal', 'tomorrow', 'will']),
-  batch: N(['बैच', 'batch']),
-  mrp: N(['mrp', 'एमआरपी', 'एम आर पी']),
-  from: N(['से', 'se', 'from']),
-  out: N(['ज़ीरो हो', 'जीरो हो', 'zero ho', 'स्टॉक ज़ीरो', 'स्टॉक जीरो', 'stock zero', 'खत्म', 'khatam', 'khatm', 'खतम', 'finished', 'ran out', 'out of stock', 'we are out', 'out of', 'finish', 'is over', 'are over', 'over ho gaya', 'over ho gayi', 'khatam ho gaya', 'एक भी नहीं', 'ek bhi nahi', 'नहीं बचा', 'nahi bacha', 'नहीं बची', 'none left']),
-  // "खत्म तो नहीं हुई ना?" asks; it does not report.
-  askTag: N(['तो नहीं', 'to nahi', 'ना', 'na', 'क्या', 'kya', 'is it']),
-  missed: N(['मांगने', 'माँगने', 'mangne', 'मिला नहीं', 'mila nahi', 'नहीं है', 'nahi hai', 'नहीं था', 'nahi tha', 'not available', 'unavailable', 'नहीं मिला', 'nahi mila', 'मांगा', 'maanga', 'manga', 'asked', 'नहीं', 'nahi', 'nahin', 'मिस', 'miss', 'missed', 'पूछ', 'पूछा', 'poochh', 'puchh', 'asking', 'माँग रहा', 'मांग रहा', 'don t have', 'dont have', 'do not have', 'not have']),
-  orderW: N(['order', 'ऑर्डर', 'आर्डर', 'reorder', 'भेजो', 'bhejo', 'भिजवा', 'bhijwa']),
-  orderPrefix: N(['मंगवा', 'मंगा', 'mangwa', 'mangva', 'mangaa', 'लाना', 'lana']),
-  sell: N(['बेचना', 'बेचो', 'sell', 'बिल']),
-  first: N(['pehla', 'pehli', 'pehle', 'पहला', 'पहली', 'पहले', 'first', '1']),
-  second: N(['dusra', 'doosra', 'dusri', 'दूसरा', 'दूसरी', 'second', '2']),
-  third: N(['teesra', 'tisra', 'teesri', 'तीसरा', 'तीसरी', 'तीसरे', 'third', '3']),
-  fourth: N(['chautha', 'chauthi', 'चौथा', 'चौथी', 'चौथे', 'fourth', '4']),
-  last: N(['आखिरी', 'आख़िरी', 'अंतिम', 'aakhri', 'akhri', 'last']),
-  nameEnd: N(['का', 'की', 'के', 'ने', 'पर', 'ka', 'ki', 'ke', 'ne', 'par']),
-  enNameEnd: N(['owes', 'owe', 'paid', 'pays', 'gave', 'has']),
-  // The spoken day summary. Bare "हिसाब" is left alone: "शर्मा जी का हिसाब" is a person's account.
-  orderListQ: N(['क्या क्या मंगाना', 'क्या क्या मंगवाना', 'kya kya mangana', 'kya kya mangwana', 'what to order', 'what all to order']),
-  brief: N(['दिन भर का', 'पूरा हिसाब', 'pura hisab', 'poora hisab', 'हिसाब किताब', 'hisab kitab', 'आज का हिसाब', 'हिसाब सुनाओ', 'हिसाब बताओ', 'दिन कैसा रहा', 'आज कैसा रहा', 'aaj ka hisab', 'aaj ka hisaab', 'hisab sunao', 'hisaab sunao', "today's summary", 'todays summary', 'day summary', 'daily summary', 'how was today', 'summary sunao', 'summary batao', 'summary bolo',
-    'aaj ka summary', 'aaj ki summary', 'din ka summary', 'समरी सुनाओ', 'समरी बताओ', 'आज का समरी', 'आज की समरी', 'दिन का समरी']),
-  hisab: N(['हिसाब', 'hisab', 'hisaab']),
-  dayWords: N(['आज', 'aaj', 'today', 'दिन', 'din', 'भर', 'bhar', 'पूरा', 'पूरे', 'pura', 'poora', 'भाई', 'bhai', 'भैया', 'bhaiya', 'यार', 'yaar', 'whole', 'the', 'day']),
-  // Small talk: answered politely, never treated as a failed command.
-  who: N(['who are you', 'what can you do', 'कौन हो', 'kaun ho', 'कौन हैं', 'kaun hain', 'क्या कर सकते', 'kya kar sakte']),
-  thanks: N(['thank you', 'thanks', 'thank', 'धन्यवाद', 'dhanyavaad', 'dhanyawad', 'शुक्रिया', 'shukriya', 'थैंक यू', 'थैंक्स']),
-  greet: N(['hi', 'hello', 'hey', 'हेलो', 'हैलो', 'हाय', 'namaste', 'नमस्ते', 'नमस्कार', 'namaskar', 'good morning', 'good evening', 'how are you',
-    'कैसे हो', 'kaise ho', 'कैसे हैं', 'kaise hain', 'क्या हाल है', 'kya haal hai', 'हाल चाल', 'haal chaal']),
-};
-// A line that names a medicine but is not a sale: advice questions, rules, chit-chat, the future.
-const NOT_SALE = N(['मत', 'mat', 'सकते', 'सकता', 'sakte', 'sakta', 'बिक रही', 'बिकती', 'बिक रहा', 'bik rahi', 'आएगी', 'आएगा', 'आएंगे', 'कल', 'kal', 'tomorrow', 'खुराक', 'dose', 'dosage', 'साथ ले', 'with', 'can i', 'should', 'चाहिए क्या', 'बहुत']);
 const SCREENS: [Screen, string[]][] = [
   ['home', N(['होम', 'home'])], ['bill', N(['बिल', 'bill', 'billing'])], ['stock', N(['स्टॉक', 'stock', 'inventory', 'माल'])],
   ['orders', N(['ऑर्डर', 'order', 'orders'])], ['udhaar', N(['उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'खाता', 'khata', 'credit'])],
@@ -174,74 +85,6 @@ const SCREENS: [Screen, string[]][] = [
   ['customer', N(['ग्राहक', 'grahak', 'customer', 'customers'])],
   ['help', N(['मदद', 'madad', 'help', 'guide', 'गाइड', 'how to use'])],
 ];
-const MONTHS: Record<string, number> = {};
-[['जनवरी', 'jan', 'january'], ['फरवरी', 'feb', 'february'], ['मार्च', 'mar', 'march'], ['अप्रैल', 'apr', 'april'], ['मई', 'may'], ['जून', 'jun', 'june'],
-  ['जुलाई', 'jul', 'july'], ['अगस्त', 'aug', 'august'], ['सितंबर', 'सितम्बर', 'sep', 'sept', 'september'], ['अक्टूबर', 'अक्तूबर', 'oct', 'october'],
-  ['नवंबर', 'नवम्बर', 'nov', 'november'], ['दिसंबर', 'दिसम्बर', 'dec', 'december']].forEach((names, i) => names.forEach((n) => { MONTHS[normalize(n)] = i + 1; }));
-
-const ENGLISH_I = new Set([normalize('आई')]);
-const DALO = normalize('डालो');
-const ASKED = N(['was asking', 'were asking', 'asked for', 'asking for', 'wanted', 'customer wanted', 'mang raha', 'maang raha', 'mang rahi', 'मांग रहा', 'माँग रहा', 'मांग रही', 'माँग रही', 'मांगा', 'माँगा', 'पूछ रहा', 'पूछ रही', 'puch raha', 'pooch raha']);
-// Words after a leading "डालो" that make it the medicine (a unit, out, missed, how much, have).
-const DALO_CONTEXT = new Set(N(['पत्ते', 'पत्ता', 'पत्ती', 'गोली', 'strip', 'strips', 'patte', 'patta', 'goli', 'खत्म', 'khatam', 'नहीं', 'nahi', 'कितना', 'कितने', 'कितनी', 'kitna', 'kitne', 'बचा', 'बचे', 'bacha', 'है', 'hai', 'चाहिए', 'chahiye', 'दो', 'दे', 'stock', 'स्टॉक', 'ऑर्डर', 'order']));
-class Line {
-  readonly tokens: string[];
-  private readonly text: string;
-  constructor(raw: string) {
-    // "और कुछ नहीं" / "aur kuch nahi" is "nothing else", not "we don't have it".
-    const clean = english(normalize(raw)).replace(/(^| )((aur|और) )?(kuch|कुछ) (nahi|nahin|नहीं)( (chahiye|चाहिए))?(?= |$)/g, ' ');
-    this.tokens = clean.split(' ').filter(Boolean);
-    // A line that opens with "आई" is English "I" ("आई एम ..."); Hindi says "आई" (arrived) after the thing.
-    if (this.tokens.length > 1 && ENGLISH_I.has(this.tokens[0])) this.tokens.shift();
-    // "डालो" first is Dolo misheard only when medicine words follow ("डालो खत्म", "डालो दो पत्ते"); "डालो इसको थैली में" is "put".
-    if (this.tokens[0] === DALO && !this.tokens.slice(1).some((t, i, rest) => /^\d+$/.test(t) || !!readNumber(rest, i) || DALO_CONTEXT.has(t))) this.tokens[0] = normalize('डाल');
-    this.text = ` ${this.tokens.join(' ')} `;
-  }
-  has(list: string[]) { return list.some((w) => this.text.includes(` ${w} `)); }
-  hasPrefix(list: string[]) { return this.tokens.some((t) => list.some((p) => t.startsWith(p))); }
-  indexOf(list: string[], from = 0) { return this.tokens.findIndex((t, i) => i >= from && list.includes(t)); }
-  get size() { return this.tokens.length; }
-}
-
-const unitOf = (t: string | undefined): SaleUnit | null => {
-  if (!t) return null;
-  if (W.unitStrip.includes(t)) return 'strip';
-  if (W.unitTablet.includes(t)) return 'tablet';
-  if (W.unitPiece.includes(t)) return 'piece';
-  return null;
-};
-const defaultUnit = (m: Medicine): SaleUnit => (m.unit === 'strip' ? 'strip' : 'piece');
-const one = (m: Medicine, score = 1, at: number[] = []): MedMatch => ({ status: 'one', medicine: m, score, at, used: new Set(at) });
-
-const VERB_BEFORE_DO = new Set(['डाल', 'दे', 'कर', 'लिख', 'भेज', 'निकाल', 'रख', 'बता', 'दिखा', 'मंगा', 'मंगवा', 'जोड़', 'जोड', 'चढ़ा', 'चढा', 'dal', 'daal', 'de', 'kar', 'likh', 'bhej', 'nikal', 'rakh', 'bata', 'jod'].map(normalize));
-/** "डाल दो", "दे दो": दो right after a verb means "give", not 2. */
-const verbDo = (line: Line, i: number) => (line.tokens[i] === normalize('दो') || line.tokens[i] === 'do') && VERB_BEFORE_DO.has(line.tokens[i - 1] ?? '');
-
-/** First number in the line (outside skipped positions), with the unit word after it if any. */
-/** Every number said in a line ("दस", "10"), leaving out "दो" as the verb "give" ("मंगवा दो"). */
-export function numbersSaid(text: string): number[] {
-  const line = new Line(text);
-  const out: number[] = [];
-  for (let i = 0; i < line.size; i++) {
-    if (verbDo(line, i)) continue;
-    const r = readNumber(line.tokens, i);
-    if (r) out.push(r.value);
-  }
-  return out;
-}
-
-function firstNumber(line: Line, skip: Set<number> = new Set()): { value: number; unit: SaleUnit | null; at: number; end: number } | null {
-  for (let i = 0; i < line.size; i++) {
-    if (skip.has(i) || verbDo(line, i)) continue;
-    const r = readNumber(line.tokens, i);
-    if (r) {
-      const unit = unitOf(line.tokens[i + r.len]);
-      return { value: r.value, unit, at: i, end: i + r.len + (unit ? 1 : 0) };
-    }
-  }
-  return null;
-}
-
 function namesAndPositions(m: MedMatch): { medicine: Medicine; pos: number[] }[] {
   if (m.status === 'one') return [{ medicine: m.medicine, pos: [...m.used] }];
   if (m.status === 'many') return m.medicines.map((medicine, i) => ({ medicine, pos: m.positions[i] }));
@@ -291,7 +134,6 @@ function quantities(line: Line, m: MedMatch): { medicine: Medicine; qty: number 
   return named.map(({ medicine, qty, unit }) => ({ medicine, qty, unit }));
 }
 
-const GENERIC_SUPPLIER = new Set(['pharma', 'pharmaceuticals', 'traders', 'trader', 'medicos', 'medico', 'medical', 'medicals', 'distributors', 'distributor', 'agencies', 'agency', 'enterprises', 'shree', 'shri', 'sri']);
 /** Does the line name a supplier by its distinctive word ("Lakshmi", "Aastha", not "Pharma")? */
 function supplierIn(text: string, suppliers: { id: string; name: string }[]): boolean {
   const own = suppliers.map((sp) => ({ id: sp.id, name: normalize(sp.name).split(' ').filter((w) => !GENERIC_SUPPLIER.has(w)).join(' ') })).filter((sp) => sp.name);
@@ -311,7 +153,7 @@ function personBefore(line: Line, ends: string[]): string | null {
   return i > 0 ? line.tokens.slice(0, i).join(' ') : null;
 }
 
-function customerName(line: Line): string | null {
+export function customerName(line: Line): string | null {
   const t = line.tokens;
   const naam = line.indexOf(N(['नाम', 'naam']));
   if (naam > 1 && W.nameEnd.includes(t[naam - 1])) return t.slice(0, naam - 1).join(' ');
@@ -330,10 +172,6 @@ function customerName(line: Line): string | null {
   return null;
 }
 
-// Letter names as they come out of Hindi speech recognition: "टीएन 4410" is batch TN4410.
-const LETTERS: [string, string][] = ([['डब्ल्यू', 'W'], ['डबल्यू', 'W'], ['क्यू', 'Q'], ['एक्स', 'X'], ['वाई', 'Y'], ['ज़ेड', 'Z'], ['जेड', 'Z'], ['एच', 'H'], ['एफ', 'F'], ['एल', 'L'], ['एम', 'M'],
-  ['एन', 'N'], ['एस', 'S'], ['आर', 'R'], ['आई', 'I'], ['टी', 'T'], ['बी', 'B'], ['सी', 'C'], ['डी', 'D'], ['जी', 'G'], ['जे', 'J'], ['के', 'K'], ['ओ', 'O'], ['पी', 'P'], ['यू', 'U'], ['वी', 'V'], ['ई', 'E'], ['ए', 'A']] as [string, string][])
-  .map(([h, l]): [string, string] => [normalize(h), l]).sort((a, b) => b[0].length - a[0].length);
 /** Number words in a code become digits: "डी एक सौ" is D 100. */
 function spokenDigits(tokens: string[]): string[] {
   const out: string[] = [];
@@ -489,7 +327,6 @@ function answer(line: Line, p: Pending, ctx: ParseCtx): Intent {
   }
 }
 
-const OPTION_WORDS = N(['वाला', 'वाली', 'वाले', 'wala', 'wali', 'option', 'ऑप्शन', 'नंबर', 'number', 'one', 'the', 'वो', 'जो', 'चुनो', 'चुनें', 'choose', 'select', 'लो', 'करो']);
 /**
  * A position among n options: "पहला", "second one", "तीसरा वाला", "आखिरी", "option 2", "नंबर दो".
  * A bare number counts only when the line is that number and option words, so "दो पत्ते डोलो" is not "option 2".
@@ -552,6 +389,8 @@ function withMedicine(line: Line, match: MedMatch, supplierSaid = false): Intent
   if (out && line.has(W.askTag)) return each((m) => ({ type: 'ask.stock', medicine: m }));
   if (out) return each((m) => ({ type: 'stockout', medicine: m, sure }));
   // "is dolo available" asks; "dolo not available" is a customer who did not get it (a missed sale).
+  // "zincovit aayi kya": asking whether it came is a stock question, not a missed sale.
+  if (askedIfArrived(line)) return each((m) => ({ type: 'ask.stock', medicine: m }));
   if (line.has(W.stockQ) && !line.has(N(['not available', 'unavailable', 'nahi available', 'available nahi', 'available नहीं']))) return each((m) => ({ type: 'ask.stock', medicine: m }));
   if (line.has(W.missed) || line.tokens[0] === 'no') return each((m) => ({ type: 'demand', medicine: m, sure }));
   const q = quantities(line, match);
@@ -578,7 +417,18 @@ function dropCorrections(text: string): string {
 }
 
 export function interpret(text: string, ctx: ParseCtx): Intent {
-  const intent = interpretLine(text, ctx);
+  // "डोलो नहीं, कैलपोल दे दो", "dolo mat dena, crocin de do": only the part being asked for acts.
+  const parts = text.split(/,|।| but | लेकिन | instead /).map((p) => p.trim()).filter(Boolean);
+  if (!ctx.pending && parts.length >= 2 && parts.slice(0, -1).every((p) => new Line(p).has(NEGATION)) && new Line(parts[parts.length - 1]).has(GIVE)) {
+    return interpret(parts[parts.length - 1], ctx);
+  }
+  let intent = interpretLine(text, ctx);
+  // "रमेश वर्मा का बिल, तीन पत्ते ग्लाइकोमेट": a customer on the list named anywhere in a bill line is the bill's customer.
+  if (!ctx.pending && intent.type === 'bill.add' && !intent.customerName) {
+    const line = new Line(text);
+    const who = line.has(W.bill) ? customerIn(line, ctx.customers) : null;
+    if (who) intent = { ...intent, customerName: who };
+  }
   // "loser hai tu", "okay set kar do AC ko": a sale with no quantity and no medicine words around it is only a guess.
   if (!ctx.pending && intent.type === 'bill.add' && intent.items.some((i) => i.sure)) {
     const line = new Line(text);
@@ -593,12 +443,14 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
   if (ctx.pending) return answer(line, ctx.pending, ctx);
   const wipe = bulkWipe(line, ctx);
   if (wipe) return wipe;
-  // "शर्मा जी को उधार मत देना", "combiflam nahi chahiye": a rule or a refusal, never an action (red-team round 3).
+  // "शर्मा जी को उधार मत देना", "combiflam nahi chahiye": a rule or a refusal, never an action.
   if (line.has(N(['मत', 'mat', "don't", 'dont'])) && (line.has(UDHAAR) || line.has(W.account))) return { type: 'unclear', guesses: [] };
   if (line.has(N(['नहीं चाहिए', 'नही चाहिए', 'nahi chahiye', 'nahin chahiye', 'nai chahiye', "don't want", 'not needed', 'no need']))) return { type: 'unclear', guesses: [] };
-  // Credit asked about, in any of the ways people ask (round 3): one customer's, or the whole shop's.
+  // Credit asked about, in any of the ways people ask: one customer's, or the whole shop's.
   const credit = creditQuestion(line, ctx);
   if (credit) return credit;
+  const records = recordsQuestion(line, ctx);
+  if (records) return records;
 
   // Navigation and whole-shop commands.
   if (line.has(N(['नया बिल', 'naya bill', 'new bill']))) return { type: 'nav', screen: 'bill' };
@@ -639,7 +491,7 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
   const match = findMedicine(line.tokens, ctx.meds);
   if (match.status === 'none') {
     if (line.has(W.list) || line.has(W.send)) return { type: 'order.list' };
-    // "कितनी उधारी है", "total udhaar kitna hai": the whole shop's udhaar (founder, 29 Nov: it opened the bill instead).
+    // "कितनी उधारी है", "total udhaar kitna hai": the whole shop's udhaar.
     // A name that is only question words ("कितना है", "is due") is no customer.
     if (line.has(UDHAAR) && !firstNumber(line) && (line.has(W.howMuch) || line.has(W.total))) {
       const who = customerName(line);
@@ -720,8 +572,6 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
   return intent;
 }
 
-/** Ways of asking whether the shop has a medicine, or asking for one. */
-const HAVE = N(['है क्या', 'hai kya', 'हैं क्या', 'मिलेगा', 'मिलेगी', 'milega', 'milegi', 'चाहिए', 'chahiye', 'available', 'do you have', 'have you got', 'दे दो', 'de do', 'दीजिए', 'देना', 'give', 'want', 'need', 'रखते हो', 'rakhte ho']);
 /**
  * Whether a line sounds like talk about a medicine: a quantity or unit, asking for one or whether the shop has it,
  * missing it, ordering it, or stock arriving. The medicine catalogue is consulted only then, because 132,361 real
@@ -741,14 +591,6 @@ export function isKnownWord(normalizedWord: string): boolean {
   return known.has(normalizedWord);
 }
 
-const TELL = N(['बोल देना', 'बोल दो', 'बोलना', 'कह देना', 'कह दो', 'कहना', 'बता देना', 'बता दो', 'मंगवा', 'मंगा लो', 'bol dena', 'bol do', 'bolna', 'keh dena', 'kehna', 'tell', 'ask them']);
-const NEW_CUSTOMER = N(['नया ग्राहक', 'नए ग्राहक', 'नई ग्राहक', 'naya grahak', 'new customer', 'add customer', 'add a customer', 'ग्राहक जोड़ो', 'ग्राहक जोड़ दो', 'grahak jodo', 'naya customer', 'customer add', 'नया कस्टमर', 'कस्टमर जोड़ो', 'कस्टमर ऐड', 'grahak add', 'new costumer']);
-const NEW_SUPPLIER = N(['नया सप्लायर', 'नए सप्लायर', 'naya supplier', 'new supplier', 'add supplier', 'supplier add', 'नया डीलर', 'naya dealer', 'new dealer', 'add a supplier', 'सप्लायर जोड़ो', 'सप्लायर जोड़ दो', 'supplier jodo', 'नया डिस्ट्रीब्यूटर', 'new distributor']);
-const NEW_MEDICINE = N(['नई दवा', 'नयी दवा', 'nayi dawa', 'nai dawa', 'new medicine', 'add medicine', 'add a medicine', 'दवा जोड़ो', 'दवा जोड़ दो', 'dawa jodo', 'नई दवाई']);
-const RECORD_WORDS = new Set(N(['नया', 'नए', 'नई', 'नयी', 'naya', 'nayi', 'nai', 'new', 'add', 'a', 'ग्राहक', 'grahak', 'customer', 'सप्लायर', 'supplier', 'डिस्ट्रीब्यूटर', 'distributor',
-  'karo', 'kar', 'kardo', 'jodo', 'jod', 'dena', 'de', 'ka', 'ki', 'ke', 'karna', 'karni', 'pls', 'plz', 'bhai', 'bhaiya', 'कस्टमर', 'ऐड', 'एड', 'kastamar', 'dealer', 'डीलर',
-  'दवा', 'दवाई', 'dawa', 'medicine', 'जोड़ो', 'जोड़', 'जोड', 'jodo', 'जोड़नी', 'जोड़ना', 'जोड़ने', 'jodni', 'jodna', 'बनानी', 'बनाना', 'करनी', 'करना', 'चाहिए', 'chahiye', 'हैं', 'दो', 'दीजिए', 'करो', 'बनाओ', 'banao', 'का', 'की', 'के', 'नाम', 'naam', 'name', 'है', 'hai', 'named', 'called', 'please', 'प्लीज़', 'लिस्ट', 'में', 'list', 'to', 'the']));
-
 /** A command to add a customer, supplier or medicine, with the name that followed (null when none was said). */
 function newRecord(line: Line): Intent | null {
   const rest = () => { const r = line.tokens.filter((t) => !RECORD_WORDS.has(t)).join(' '); return r || null; };
@@ -758,7 +600,6 @@ function newRecord(line: Line): Intent | null {
   return null;
 }
 
-const HONORIFIC_WORDS = N(['जी', 'ji', 'दीदी', 'didi', 'भैया', 'bhaiya', 'साहब', 'sahab']);
 /**
  * The customer spoken of with जी / दीदी / भैया: the one or two words before it, matched as a whole name.
  * "शर्मा जी को" is Sharma ji; "राहुल शर्मा जी को" is not (Rahul is a different person).
@@ -774,89 +615,13 @@ function honorificName(line: Line, customers: { id: string; name: string }[]): s
   return matchName(line.tokens[at - 1], customers)?.id ?? null;
 }
 
-// "कितना माल पड़ा है", "dolo kitna bacha": stock lying on the shelf is asked about, not arriving.
-const LYING = N(['पड़ा', 'पडा', 'पड़ी', 'पडी', 'पड़े', 'पडे', 'pada', 'padi', 'pade', 'बचा', 'बचे', 'बची', 'bacha', 'bache', 'lying']);
 /** Stock arriving: "माल आया", "dolo ka maal aa gaya 50 strips", not a question about it. */
-function arrivalSaid(line: Line): boolean {
-  // "kitna maal hai" asks about the stock; it does not record any arriving (round 3).
+export function arrivalSaid(line: Line): boolean {
+  // "kitna maal hai" asks about the stock; it does not record any arriving.
   if (line.has(W.howMuch) && !firstNumber(line)) return false;
   return line.has(W.arrived) && !line.has(W.notArrived) && !askedIfArrived(line) && !line.has(LYING);
 }
 
-const STOCK_WORDS = N(['stock', 'स्टॉक', 'माल', 'maal', 'inventory', 'medicine', 'medicines', 'दवा', 'दवाएं', 'दवाइयां', 'दवाइयाँ', 'दवाई', 'dawa', 'dawai', 'dawaiyan', 'सामान', 'saman', 'samaan']);
-const SHOP_WORDS = N(['दुकान', 'dukaan', 'dukan', 'shop', 'store', 'medical']);
-const ALL_WORDS = N(['क्या क्या', 'kya kya', 'सारा', 'सारी', 'सारे', 'saara', 'sara', 'sari', 'पूरा', 'पूरी', 'poora', 'pura', 'puri', 'full', 'all', 'total stock', 'stock value', 'टोटल स्टॉक', 'सब', 'sab',
-  'what all', 'which all', 'what medicines', 'which medicines', 'कितना माल', 'kitna maal', 'कितना स्टॉक', 'kitna stock', 'check', 'do we have', 'have we got', 'कौन कौन', 'kaun kaun']);
-// Said with or without a stock word ("kya kya khatam hone wala hai"); "कम है" alone could be a price or a bill.
-const LOW_STRONG = N(['low stock', 'कम स्टॉक', 'स्टॉक कम', 'stock kam', 'खत्म होने', 'khatam hone', 'running low', 'running out']);
-const LOW_WEAK = N(['कम है', 'कम हैं', 'kam hai', 'kam hain', 'कम बचा', 'kam bacha', 'कम बची', 'low']);
-const MEDICINE_WORDS = N(['stock', 'स्टॉक', 'माल', 'maal', 'inventory', 'medicine', 'medicines', 'दवा', 'दवाएं', 'दवाइयां', 'दवाइयाँ', 'दवाई', 'dawa', 'dawai', 'dawaiyan']);
-/** "क्या क्या स्टॉक पड़ा है", "full stock", "low stock dikhao": the whole shelf, with no one medicine named. */
-function stockAll(line: Line, ctx: ParseCtx): Intent | null {
-  if (line.has(W.expiry) || line.has(W.sales) || findMedicine(line.tokens, ctx.meds).status !== 'none') return null;
-  // Money back, removing, ordering or stock arriving is not a question about the shelf ("सारी दवाई return कर दी").
-  if (line.has(W.paid) || line.has(N(['return', 'returned', 'वापस', 'wapas', 'vapas'])) || line.has(W.remove) || line.has(W.orderW) || arrivalSaid(line)) return null;
-  // "दुकान का total" is the bill's total, not the shelf's.
-  if (line.has(W.total) && !line.has(N(['stock', 'स्टॉक', 'माल', 'maal', 'inventory']))) return null;
-  const about = line.has(STOCK_WORDS) || line.has(SHOP_WORDS);
-  if (line.has(LOW_STRONG) && (about || line.has(W.question))) return { type: 'ask.stockAll', kind: 'low' };
-  if (line.has(LOW_WEAK) && line.has(MEDICINE_WORDS)) return { type: 'ask.stockAll', kind: 'low' };
-  if (about && (line.has(ALL_WORDS) || (line.has(LYING) && line.has(W.question)))) return { type: 'ask.stockAll', kind: 'all' };
-  return null;
-}
-
-// Wiping many records at once is never done by voice (founder, 29 Nov): one misheard line must not empty a shop.
-const WIPE = N(['clear', 'delete', 'wipe', 'reset', 'erase', 'khali kar', 'खाली कर', 'empty', 'मिटा', 'मिटाओ', 'मिटा दो', 'mita', 'mitao', 'zero kar', 'ज़ीरो कर', 'जीरो कर', 'saaf kar', 'साफ कर']);
-const TAKE_AWAY = N(['remove', 'hata', 'hatao', 'हटा', 'हटाओ', 'khatam kar', 'खत्म कर', 'nikal do', 'निकाल दो', 'maaf kar', 'माफ कर', 'माफ़ कर', 'band kar', 'बंद कर']);
-const EVERY = N(['all', 'sab', 'सब', 'saara', 'sara', 'saari', 'sari', 'सारा', 'सारी', 'सारे', 'sare', 'poora', 'pura', 'पूरा', 'पूरी', 'everything', 'sab kuch', 'सब कुछ', 'entire', 'whole', 'every']);
-const BULK_TARGETS: [Extract<Intent, { type: 'refuse' }>['what'], string[]][] = [
-  ['stock', N(['stock', 'स्टॉक', 'माल', 'maal', 'inventory', 'medicine', 'medicines', 'दवा', 'दवाई', 'दवाइयां', 'दवाइयाँ', 'dawa', 'dawai', 'dawaiyan'])],
-  ['bills', N(['bills', 'बिल', 'bill'])],
-  ['udhaar', N(['udhaar', 'udhar', 'उधार', 'khata', 'खाता', 'credit'])],
-  ['customers', N(['customers', 'customer', 'ग्राहक', 'grahak', 'suppliers', 'supplier', 'orders', 'order'])],
-  ['everything', N(['everything', 'sab kuch', 'सब कुछ', 'data', 'डेटा', 'shop', 'दुकान', 'dukaan', 'app'])],
-];
-function bulkWipe(line: Line, ctx: ParseCtx): Intent | null {
-  const strong = line.has(WIPE);
-  if (!strong && !line.has(TAKE_AWAY)) return null;
-  if (findMedicine(line.tokens, ctx.meds).status !== 'none') return null;
-  const target = BULK_TARGETS.find(([, words]) => line.has(words));
-  const every = line.has(EVERY);
-  if (!target && !every) return null;
-  const what = target?.[0] ?? 'everything';
-  // "हटा दो" or "remove" needs "सब/all"; "clear the bill" is the open bill, not every bill.
-  if (!every && (!strong || what === 'bills')) return null;
-  return { type: 'refuse', what };
-}
-
-/** "आई थी क्या?", "aaya kya": asking whether something came, not saying it arrived. */
-function askedIfArrived(line: Line): boolean {
-  return line.has(N(['क्या', 'kya', 'kyaa'])) && !firstNumber(line);
-}
-
-const UDHAAR = N(['उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'udhaari', 'बकाया', 'bakaya']);
-const CREDIT_W = N(['उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'udhaari', 'बकाया', 'bakaya', 'credit', 'dues', 'outstanding', 'owe', 'owes', 'owed']);
-const CREDIT_ASK = N(['कितना', 'कितनी', 'कितने', 'kitna', 'kitni', 'kitne', 'how much', 'किसका', 'kiska', 'किसके', 'kiske', 'who owes', 'total', 'टोटल', 'कुल', 'kul', 'outstanding', 'pending', 'बाकी', 'baki', 'baaki']);
-const ALL_SHOP = N(['सब', 'sab', 'सबका', 'sabka', 'सबकी', 'sabki', 'कुल', 'kul', 'total', 'टोटल', 'all', 'in all', 'customers', 'ग्राहकों', 'grahakon', 'सबसे', 'sabse', 'बाहर', 'bahar', 'market', 'दुकान', 'dukan', 'dukaan', 'pending', 'outstanding']);
-
-/** "कितनी उधारी है", "gupta ji ka udhaar total kitna", "total credit outstanding": a credit question, not the bill. */
-function creditQuestion(line: Line, ctx: ParseCtx): Intent | null {
-  if (!line.has(CREDIT_W) || !line.has(CREDIT_ASK)) return null;
-  // "शर्मा जी का 200 उधार" gives credit; a number only stays a question with "how much" ("how much do ... owe").
-  if (firstNumber(line) && !line.has(W.howMuch)) return null;
-  const who = customerName(line);
-  const known = who ? matchName(who, ctx.customers) : null;
-  const named = ctx.customers.find((c) => matchName(c.name, [{ id: 'x', name: line.tokens.join(' ') }]) || line.tokens.join(' ').includes(normalize(c.name).split(' ')[0]));
-  if (known) return { type: 'ask.udhaar', customerName: who! };
-  if (named) return { type: 'ask.udhaar', customerName: named.name };
-  if (line.has(ALL_SHOP) || !who || who.split(' ').every((w) => NOT_A_NAME.has(w))) return { type: 'ask.udhaarAll' };
-  return null;
-}
-const NOT_A_NAME = new Set(N(['कितना', 'कितनी', 'कितने', 'kitna', 'kitni', 'kitne', 'है', 'हैं', 'hai', 'बाकी', 'baki', 'baaki', 'कुल', 'kul', 'total', 'टोटल', 'सब', 'sab', 'सबका', 'sabka', 'सबकी', 'सारा', 'saara', 'all', 'is', 'due', 'how', 'much', 'pending', 'left', 'का', 'की', 'के', 'ka', 'ki', 'ke', 'उधार', 'उधारी', 'udhaar', 'udhar', 'udhari']));
-const CAN_DO = N(['what can you do', 'what all can you do', 'how can you help', 'what do you do', 'क्या क्या कर सकते', 'क्या क्या कर सकती', 'kya kya kar sakte', 'kya kya kar sakti', 'तुम क्या करते', 'आप क्या करते', 'tum kya karte', 'aap kya karte', 'features', 'feature', 'फीचर', 'फीचर्स', 'capabilities', 'kya kya hota', 'क्या क्या होता']);
-const GENERIC = new Set(N(['दवा', 'दवाई', 'dawa', 'dawai', 'medicine', 'medicines', 'पत्ता', 'पत्ते', 'patta', 'patte', 'गोली', 'goli', 'tablet', 'strip', 'कुछ', 'kuch', 'एक', 'ek', 'वो', 'wo', 'वाली', 'वाला']));
-const WHATSAPP = N(['whatsapp', 'व्हाट्सएप', 'वॉट्सऐप', 'व्हाट्सऐप', 'watsapp', 'whats app']);
-const NAME_JOIN = N(['और', 'aur', 'and', 'एक', 'ek', 'one', 'भी', 'bhi']);
 /** A word right after a quantity, a unit, "और" or "एक": where a medicine's name would be said. */
 function namedLater(line: Line, i: number): boolean {
   const prev = line.tokens[i - 1];
@@ -867,7 +632,6 @@ function looksLikeName(t: string): boolean {
   return !/^\d+$/.test(t) && !readNumber([t], 0) && !unitOf(t) && !isKnownWord(t) && !GENERIC.has(t) && !NAME_JOIN.includes(t)
     && !BARE_WORDS.has(t) && t.replace(/[^a-zऀ-ॿ]/g, '').length >= 3 && !isNeverMedicine(t);
 }
-const BARE_WORDS = new Set(N(['भैया', 'bhaiya', 'please', 'प्लीज़', 'जी', 'ji', 'दे', 'दो', 'देना', 'dena', 'de', 'do', 'दीजिए', 'and', 'or', 'या', 'ya', 'bhi', 'भी', 'बस', 'bas', 'जल्दी', 'jaldi']));
 function withUnknown(i: Intent, unknown: string[]): Intent {
   if (i.type === 'bill.add') return { ...i, unknown };
   if (i.type === 'many') {

@@ -1,4 +1,4 @@
-// A short memory of the conversation (spec: understanding v2): the last medicine and customer that something was done
+// A short memory of the conversation: the last medicine and customer that something was done
 // or asked about, so "इसे ऑर्डर बुक में डाल दो" and "Order book में add करो" right after "Zincovit कितना है?" mean
 // Zincovit. Cleared when the panel closes.
 import type { Intent } from '../domain/intents';

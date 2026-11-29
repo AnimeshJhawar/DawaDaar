@@ -1,4 +1,4 @@
-// The person using the app: asked once on first open (founder, 29 Nov), kept on this device, used in greetings and the
+// The person using the app: asked once on first open, kept on this device, used in greetings and the
 // header. Display only: there is no login or permission system in this prototype.
 const KEY = 'dawadar-owner';
 export type Owner = { name: string; initials: string };

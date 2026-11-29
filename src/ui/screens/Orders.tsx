@@ -3,6 +3,7 @@ import type { Medicine, OrderLine } from '../../domain/types';
 import { t } from '../../i18n/strings';
 import { markSent, removeOrder, setOrderQty, useAppState } from '../../store/store';
 import { openForm, tap } from '../ui';
+import { SpotItem } from '../Spot';
 import { startOfDay } from '../format';
 
 const DAY = 86_400_000;
@@ -45,7 +46,7 @@ export default function Orders() {
               {lines.map((o) => {
                 const m = med(o.medicineId);
                 return (
-                  <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <SpotItem key={o.id} kind="order" id={o.medicineId} lang={lang} className="flex flex-wrap items-center justify-between gap-2 rounded-xl py-2">
                     <span className="min-w-0 basis-full font-semibold sm:basis-auto">{hi ? m.nameHi : m.name}</span>
                     <span className="flex shrink-0 items-center gap-1">
                       <button aria-label={t('less', lang)} title={t('less', lang)} onClick={() => o.qty > 1 && setOrderQty(o.id, o.qty - 1)} className="grid h-11 w-11 place-items-center rounded-xl border border-line"><Minus size={16} /></button>
@@ -53,7 +54,7 @@ export default function Orders() {
                       <button aria-label={t('more_', lang)} title={t('more_', lang)} onClick={() => setOrderQty(o.id, o.qty + 1)} className="grid h-11 w-11 place-items-center rounded-xl border border-line"><Plus size={16} /></button>
                       <button aria-label={t('remove', lang)} title={t('remove', lang)} onClick={() => removeOrder(o.id)} className="grid h-11 w-11 place-items-center rounded-xl border border-line text-danger"><Trash2 size={16} /></button>
                     </span>
-                  </li>
+                  </SpotItem>
                 );
               })}
             </ul>

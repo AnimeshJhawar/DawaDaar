@@ -88,7 +88,7 @@ describe('turn-taking voice session', () => {
     expect(h.session.status()).toBe('closed');
   });
 
-  // Changed 29 Nov on purpose: a conversation stays open after every reply, so the next command needs no tap.
+  // A conversation stays open after every reply, so the next command needs no tap.
   it('listens again after a reply that needs nothing more, and closes quietly if nothing is said', async () => {
     const h = harness([heard('रिपोर्ट दिखाओ'), silence]);
     h.session.open();
@@ -172,7 +172,7 @@ describe('turn-taking voice session', () => {
     expect(h.listens()).toBe(0);
   });
 
-  // Raised from 12 on 29 Nov: a whole counter visit by voice takes more turns now that the mic stays open.
+  // A whole counter visit by voice takes more turns now that the mic stays open.
   it('closes after 20 turns', async () => {
     store.addToBill(store.getState().meds[0].id, 10, 'strip');
     const h = harness(Array.from({ length: 30 }, () => heard('कुल कितना हुआ')));
@@ -234,7 +234,7 @@ describe('stop phrases', () => {
   it.each(['बस स्टॉप वाली दवा दो पत्ते', 'दो पत्ते डोलो', 'नहीं'])('"%s" does not stop', (t) => {
     expect(sess.isStop(t)).toBe(false);
   });
-  it.each(['कुछ नहीं', 'बस'])('"%s" gets "ठीक है।" out loud, then the panel closes (founder, 29 Nov: it felt abrupt)', async (t) => {
+  it.each(['कुछ नहीं', 'बस'])('"%s" gets "ठीक है।" out loud, then the panel closes', async (t) => {
     const h = harness([heard(t)]);
     h.session.open();
     await settle();
@@ -244,7 +244,7 @@ describe('stop phrases', () => {
   });
 });
 
-describe('push-to-talk and hands-free (Space bar, 29 Nov)', () => {
+describe('push-to-talk and hands-free', () => {
   it('open({ greet: false }) listens at once, without the greeting', async () => {
     const h = harness([]);
     h.session.open({ greet: false });
@@ -286,7 +286,7 @@ describe('letting go of Space without saying anything', () => {
   });
 });
 
-describe('the conversation ends when the panel closes by itself (final review, item 3)', () => {
+describe('the conversation ends when the panel closes by itself', () => {
   it('a finished turn that auto-closes also ends the conversation (memory and questions)', async () => {
     const h = harness([heard('डोलो कितना बचा है'), silence]);
     h.session.open();
@@ -294,5 +294,35 @@ describe('the conversation ends when the panel closes by itself (final review, i
     expect(h.session.status()).toBe('closed');
     // The memory of Dolo is gone, so "इसको" points at nothing now.
     expect(conv.handle('इसको order book में डाल दो').text).toMatch(/किस दवा|किस बारे/);
+  });
+});
+
+describe('talking over DawaDaar', () => {
+  it('a voice while it speaks stops the speech and it listens', async () => {
+    let onVoice: () => void = () => {};
+    let endSpeech: () => void = () => {};
+    const log: string[] = [];
+    const deps: SessionDeps = {
+      speak: (text) => { log.push(`speak:${text}`); return new Promise<void>((r) => { endSpeech = r; }); },
+      stopSpeaking: () => { log.push('stopSpeaking'); endSpeech(); },
+      listen: () => { log.push('listen'); return { done: new Promise<ListenResult>(() => {}), stop: () => {} }; },
+      canListen: () => true,
+      run: (text) => conv.handle(text),
+      expectsMore: () => false,
+      greeting: () => 'नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?',
+      lang: () => 'hi',
+      onStatus: () => {}, onTurn: () => {}, onInterim: () => {}, onNotice: () => {},
+      cancel: () => {},
+      wait: async () => {},
+      watchVoice: (cb) => { onVoice = cb; log.push('watch'); return () => log.push('unwatch'); },
+    };
+    const s = sess.createSession(deps);
+    s.open();
+    await settle();
+    expect(log).toEqual(['watch', 'speak:नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?']);
+    onVoice();
+    await settle();
+    expect(log.slice(2)).toEqual(['stopSpeaking', 'unwatch', 'listen']);
+    expect(s.status()).toBe('listening');
   });
 });

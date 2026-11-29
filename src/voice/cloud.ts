@@ -1,5 +1,5 @@
-// Voice through brain (29 Nov): Sarvam listens and speaks; Chrome's recognizer and voice are the fallbacks. Keys stay
-// in brain. Chrome's Hindi recognizer wrote English words in Devanagari and its voice got stuck on the founder's Mac.
+// Voice through brain: Sarvam listens and speaks; Chrome's recognizer and voice are the fallbacks. Keys stay
+// in brain. Chrome's Hindi recognizer writes English words in Devanagari, and its voice can stall on some systems.
 import type { Lang } from '../domain/types';
 import { PAUSE_MS } from './spoken';
 import { canListen, forSpeech, listenOnce, NO_SPEECH_MS, QUIET_MS, speakAsync, stopSpeaking, type ListenResult } from './speech';
@@ -22,7 +22,9 @@ type Step = 'wait' | 'end' | 'none';
  * Decides from loudness samples when a turn is over: about 1.4 s after the last words, not at a breath mid-sentence.
  * The first 300 ms set the room's noise level, so a fan or traffic is not taken for speech.
  */
-export function endpointer({ quietMs = QUIET_MS, noSpeechMs = NO_SPEECH_MS, maxMs = 20_000 } = {}) {
+/** quietMs may be a function: a complete short turn ("हाँ", "नकद") ends sooner than one that may go on. */
+export function endpointer({ quietMs = QUIET_MS as number | (() => number), noSpeechMs = NO_SPEECH_MS, maxMs = 20_000 } = {}) {
+  const quiet = () => (typeof quietMs === 'function' ? quietMs() : quietMs);
   let t0: number | null = null;
   let floor = 0;
   const calib: number[] = [];
@@ -33,7 +35,7 @@ export function endpointer({ quietMs = QUIET_MS, noSpeechMs = NO_SPEECH_MS, maxM
       if (t0 === null) t0 = t;
       if (t - t0 >= maxMs) return started ? 'end' : 'none';
       // The first 300 ms set the room's noise level from their quietest sample (capped), so words said right after the
-      // beep are not taken for noise (review, 29 Nov); a clearly loud sample there already counts as speech.
+      // beep are not taken for noise; a clearly loud sample there already counts as speech.
       if (calib.length < 6) {
         calib.push(level);
         floor = Math.min(0.03, ...calib);
@@ -42,14 +44,14 @@ export function endpointer({ quietMs = QUIET_MS, noSpeechMs = NO_SPEECH_MS, maxM
       }
       const loud = level > Math.max(0.02, floor * 2.5);
       if (loud) { started = true; lastLoud = t; } else floor = floor * 0.95 + level * 0.05;
-      if (started && t - lastLoud >= quietMs) return 'end';
+      if (started && t - lastLoud >= quiet()) return 'end';
       if (!started && t - t0 >= noSpeechMs) return 'none';
       return 'wait';
     },
   };
 }
 
-/** Sarvam's key terms: the shop's medicine names, at most 50 (never customers' names, review 29 Nov). */
+/** Sarvam's key terms: the shop's medicine names, at most 50. */
 export function shopTerms(meds: { name: string }[]): string[] {
   return meds.slice(0, 50).map((m) => m.name.slice(0, 40));
 }
@@ -69,26 +71,29 @@ export async function transcribeAudio(audio: Blob, lang: Lang, terms: string[], 
 
 /** A reply cut into sentences, each at most 500 characters (brain takes 600); a longer sentence is split at spaces. */
 export function chunks(text: string): string[] {
+  const sentences = text.split(/(?<=[।?!.])\s+/).filter(Boolean);
+  if (!sentences.length) return [];
+  // A short first piece starts the voice quickly; a long first sentence is cut at its first comma.
+  let first = sentences[0];
+  let rest = sentences.slice(1).join(' ');
+  const at = first.length > 70 ? first.indexOf(', ', 15) : -1;
+  if (at > 0) { rest = `${first.slice(at + 2)} ${rest}`.trim(); first = first.slice(0, at + 1); }
+  // The rest goes as one piece, so the voice phrases it naturally instead of stopping after every sentence. A piece
+  // longer than the relay takes is split at spaces, never cut short.
+  return [first, rest].filter(Boolean).flatMap(fit);
+}
+
+/** A piece longer than the relay takes (500 characters), split at spaces. */
+function fit(text: string): string[] {
   const out: string[] = [];
-  // One piece per sentence, so each is followed by a short pause (founder, 29 Nov: it should breathe like a person).
-  const add = (piece: string) => { out.push(piece); };
-  for (const s of text.split(/(?<=[।?!.])\s+/).filter(Boolean)) {
-    if (s.length <= 500) { add(s); continue; }
-    // A sentence longer than brain takes is split at spaces, never cut short.
-    let piece = '';
-    for (const w of s.split(' ')) {
-      if (piece && piece.length + 1 + w.length > 500) { add(piece); piece = w; } else piece = piece ? `${piece} ${w}` : w;
-    }
-    if (piece) add(piece);
+  let piece = '';
+  for (const w of text.split(' ').filter(Boolean)) {
+    if (piece && piece.length + 1 + w.length > 500) { out.push(piece); piece = w; } else piece = piece ? `${piece} ${w}` : w;
   }
-  // The first sound comes sooner (founder, 29 Nov): a long first sentence is spoken in two halves, at its first comma.
-  const first = out[0];
-  const at = first && first.length > 70 ? first.indexOf(', ', 15) : -1;
-  if (at > 0) out.splice(0, 1, first.slice(0, at + 1), first.slice(at + 2));
+  if (piece) out.push(piece);
   return out;
 }
 
-/** Asks brain to speak a line; null when it cannot (the browser voice speaks then). */
 /** Lines said often ("जी, बोलिए।", "ठीक है।"), fetched once and kept on the device, so they play at once. */
 const warm = new Map<string, Promise<Blob | null>>();
 export async function warmSpeech(lines: string[], lang: Lang): Promise<void> {
@@ -111,7 +116,7 @@ export async function fetchSpeech(text: string, lang: Lang, fetchImpl: typeof fe
 
 let player: HTMLAudioElement | null = null;
 let speaking = 0;
-/** The piece playing now: stopping ends it at once (pausing fires neither "ended" nor "error", review 29 Nov). */
+/** The piece playing now: stopping ends it at once. */
 let playing: { end(): void } | null = null;
 /** Stops brain's voice (and the browser's) at once. */
 export function stopCloudSpeaking() {
@@ -172,9 +177,62 @@ export async function cloudSpeak(text: string, lang: Lang, onPart: (i: number | 
   } finally { if (mine === speaking) onPart(null); }
 }
 
+/**
+ * Notices a person talking over DawaDaar's own voice. The first warmMs learn how loud its own voice
+ * comes back through the mic; after that, a voice clearly louder than that (ratio, and at least min) for holdMs counts.
+ * A cough or a tap is shorter than holdMs and does not.
+ */
+export function voiceOver({ warmMs = 400, holdMs = 300, ratio = 2.5, min = 0.08 } = {}) {
+  let t0: number | null = null;
+  let echo = 0;
+  let since: number | null = null;
+  return {
+    /** Nothing is playing (waiting for the audio, or the pause between sentences): learn the echo again when it plays. */
+    reset() { t0 = null; echo = 0; since = null; },
+    push(t: number, level: number): boolean {
+      if (t0 === null) t0 = t;
+      if (t - t0 < warmMs) { echo = Math.max(echo, level); return false; }
+      const loud = level > Math.max(min, echo * ratio);
+      if (!loud) { since = null; echo = Math.max(echo * 0.98, Math.min(level, echo * 1.2)); return false; }
+      since ??= t;
+      return t - since >= holdMs;
+    },
+  };
+}
+
+/** Listens while DawaDaar speaks and calls onVoice once if someone talks over it; returns a stop function. */
+export function watchVoice(onVoice: () => void): () => void {
+  let stopped = false;
+  const release: (() => void)[] = [];
+  void (async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      release.push(() => stream.getTracks().forEach((t) => t.stop()));
+      if (stopped) return;
+      const ctx = new AudioContext();
+      release.push(() => { void ctx.close(); });
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      const buf = new Float32Array(analyser.fftSize);
+      const d = voiceOver();
+      const tick = setInterval(() => {
+        // Only while a sentence is actually playing: before the audio arrives the mic hears silence, not the echo.
+        if (!playing) { d.reset(); return; }
+        analyser.getFloatTimeDomainData(buf);
+        let sum = 0;
+        for (const v of buf) sum += v * v;
+        if (d.push(performance.now(), Math.sqrt(sum / buf.length)) && !stopped) { stopped = true; clearInterval(tick); onVoice(); }
+      }, 50);
+      release.push(() => clearInterval(tick));
+    } catch { /* no mic access while speaking: tapping or Space still interrupts */ }
+  })();
+  return () => { stopped = true; for (const r of release) { try { r(); } catch { /* already released */ } } };
+}
+
 export const canRecord = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
 
-/** What a turn reports: brain's text, else the browser's words; a network failure is said as one (review 29 Nov). */
+/** What a turn reports: brain's text, else the browser's words; a network failure is said as one. */
 export function turnResult(spoke: boolean, heard: ListenResult, transcript: string | null, online: boolean): ListenResult {
   if (transcript && transcript.trim()) return { text: transcript.trim(), error: null };
   if (heard.text) return { text: heard.text, error: null };
@@ -187,12 +245,20 @@ export function turnResult(spoke: boolean, heard: ListenResult, transcript: stri
  * and meanwhile runs the browser's recognizer for live words and as the fallback text. stop() ends the turn and uses
  * what was said; cancel() (the panel closing) throws it away and sends nothing.
  */
-export function cloudListen(lang: Lang, onInterim: (t: string) => void, terms: string[]): { done: Promise<ListenResult>; stop(): void; cancel(): void } {
+/** How long a complete short turn waits for quiet before it ends (the rest wait QUIET_MS). */
+export const QUICK_MS = 700;
+
+/**
+ * quick: whether the words heard so far are a complete short turn ("हाँ", "नकद", "दूसरा", a screen, a question): then
+ * the turn ends after QUICK_MS of quiet instead of QUIET_MS. The live words come from the browser's recognizer.
+ */
+export function cloudListen(lang: Lang, onInterim: (t: string) => void, terms: string[], quick: (t: string) => boolean = () => false): { done: Promise<ListenResult>; stop(): void; cancel(): void } {
   let state: 'live' | 'stop' | 'cancel' = 'live';
   /** Read through a function: stop() and cancel() change it while the turn is awaiting. */
   const now = () => state;
   let wake: () => void = () => {};
-  const say = (t: string) => { if (now() !== 'cancel') onInterim(t); };
+  let complete = false;
+  const say = (t: string) => { if (now() !== 'cancel') { complete = quick(t); onInterim(t); } };
   const done = (async (): Promise<ListenResult> => {
     let stream: MediaStream;
     try {
@@ -218,7 +284,7 @@ export function cloudListen(lang: Lang, onInterim: (t: string) => void, terms: s
       analyser.fftSize = 1024;
       ctx.createMediaStreamSource(stream).connect(analyser);
       const buf = new Float32Array(analyser.fftSize);
-      const ep = endpointer();
+      const ep = endpointer({ quietMs: () => (complete ? QUICK_MS : QUIET_MS) });
       rec.start(250);
       const how = await new Promise<'end' | 'none' | 'stop'>((resolve) => {
         const tick = setInterval(() => {

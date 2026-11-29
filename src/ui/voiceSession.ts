@@ -1,10 +1,10 @@
 import { getState } from '../store/store';
-import { cancelPending, endConversation, getPending, handleAsync, setVoiceSession } from '../voice/conversation';
+import { cancelPending, endConversation, getPending, handleAsync, quickTurn, setVoiceSession } from '../voice/conversation';
 import { route } from '../voice/brain';
 import { catalogueFor } from './catalogue';
 import { createSession, voiceActive } from '../voice/session';
 import { beep, canListen, listenOnce, onVoiceStuck, speakAsync } from '../voice/speech';
-import { canRecord, cloudListen, cloudSpeak, loadEngines, shopTerms, stopCloudSpeaking, voiceEngines, warmSpeech } from '../voice/cloud';
+import { canRecord, cloudListen, cloudSpeak, loadEngines, shopTerms, stopCloudSpeaking, voiceEngines, warmSpeech, watchVoice } from '../voice/cloud';
 import { getOwner } from '../data/profile';
 import { greetingText } from '../voice/greeting';
 import { addTurn, connectAssistant, resetTurns, say, setInterim, setNotice, setSpokenPart, setStatus, showReply } from './ui';
@@ -20,12 +20,12 @@ function greeting(): string {
   greeted = true;
   const s = getState();
   const waiting = s.requests.reduce((n, r) => n + r.items.filter((i) => i.status === 'pending').length, 0);
-  // By name (founder, 29 Nov): "नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?"
+  // By name: "नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?"
   return greetingText(getOwner()?.name ?? null, lang(), waiting);
 }
 
 // Sarvam through brain when it is on (listens to Hindi-English mix, speaks without Chrome's voice); else the browser.
-// Lines said often are made ready once, so they play at once (founder, 29 Nov: quicker voice-to-voice). If a line here
+// Lines said often are made ready once, so they play at once. If a line here
 // drifts from its source it is simply fetched when said, as any other line.
 const OFTEN = {
   hi: ['जी, बोलिए।', 'ठीक है।', 'दवा, बिल, स्टॉक, ऑर्डर या उधार, किस बारे में?', 'कुछ सुनाई नहीं दिया, फिर से बोलिए।'],
@@ -40,7 +40,7 @@ export const assistant = createSession({
   listen: (onInterim) => {
     beep();
     const s = getState();
-    return useCloudEars() ? cloudListen(lang(), onInterim, shopTerms(s.meds)) : listenOnce(lang(), onInterim);
+    return useCloudEars() ? cloudListen(lang(), onInterim, shopTerms(s.meds), quickTurn) : listenOnce(lang(), onInterim);
   },
   canListen: () => canListen() || useCloudEars(),
   run: async (text) => { const r = await handleAsync(text, route, catalogueFor); if (!r.stale) showReply(r); return r; },
@@ -52,6 +52,8 @@ export const assistant = createSession({
   onInterim: setInterim,
   onNotice: setNotice,
   cancel: endConversation,
+  // Talking over DawaDaar interrupts it, where the browser can record.
+  watchVoice: canRecord() ? watchVoice : undefined,
   wait: (ms) => new Promise((r) => setTimeout(r, ms)),
 });
 
@@ -74,7 +76,7 @@ export function tryLine(text: string) {
   say(text);
 }
 
-// The space bar (founder, 29 Nov): hold to talk, double-press for hands-free, Escape to close. A new session starts
+// The space bar: hold to talk, double-press for hands-free, Escape to close. A new session starts
 // with a clean panel, as a tap on Talk does.
 const space = createSpaceTalk({
   status: () => assistant.status(),

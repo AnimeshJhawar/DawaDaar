@@ -1,4 +1,4 @@
-// Fixes from the blind red-team round 3 (29 Nov): the lines a shopkeeper says that were misread in a harmful way.
+// Fixes from the blind: the lines a shopkeeper says that were misread in a harmful way.
 import { describe, expect, it } from 'vitest';
 import { demoState } from '../src/data/seed';
 import { interpret } from '../src/domain/intents';

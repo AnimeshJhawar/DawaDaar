@@ -94,7 +94,7 @@ describe('a stocked brand at a strength that does not exist', () => {
   });
 });
 
-describe('code review, 29 Nov', () => {
+describe('catalogue edge cases', () => {
   it('a real variant the shop does not stock is not called non-existent ("montair fx" with Montair 10 stocked)', async () => {
     store.addMedicine({ name: 'Montair 10', nameHi: 'मोंटेयर 10', salt: 'montelukast 10mg', unit: 'strip', packSize: 15, mrp: 250, reorderLevel: 5, defaultSupplierId: null });
     const r = await conv.handleAsync('montair fx hai kya', undefined, find);

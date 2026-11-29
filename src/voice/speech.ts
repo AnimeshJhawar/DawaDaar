@@ -46,7 +46,7 @@ export function listen(lang: Lang, onInterim: (text: string) => void): { stop():
   return { stop: () => { try { rec.stop(); } catch { /* already stopped */ } return result; } };
 }
 
-/** Quiet after the last words that ends a turn, and how long to wait for any words at all (29 Nov: one-shot recognition cut off at the first pause). */
+/** Quiet after the last words that ends a turn, and how long to wait for any words at all. */
 export const QUIET_MS = 1400;
 export const NO_SPEECH_MS = 7000;
 
@@ -94,7 +94,7 @@ function voiceFor(lang: Lang): SpeechSynthesisVoice | null {
   const mine = voices.filter((v) => v.lang.toLowerCase().startsWith(lang === 'hi' ? 'hi' : 'en'));
   if (!mine.length) return null;
   const indian = (v: SpeechSynthesisVoice) => v.lang.toLowerCase().endsWith('-in');
-  // A female voice everywhere (founder, 29 Nov). Names, since the Web Speech API does not say a voice's gender.
+  // A female voice everywhere. Names, since the Web Speech API does not say a voice's gender.
   const female = (v: SpeechSynthesisVoice) => FEMALE_VOICE.test(v.name ?? '');
   const male = (v: SpeechSynthesisVoice) => !female(v) && MALE_VOICE.test(v.name ?? '');
   if (lang === 'hi') {

@@ -1,4 +1,4 @@
-// One list of what the app can do (spec: understanding v2). Each action is declared once: what it means, which
+// One list of what the app can do. Each action is declared once: what it means, which
 // details it needs, whether its handler already asks before saving, and a few phrases people say for it. The rules
 // stay the fast lane; these phrases catch close variants the rules call unclear, and the same list is what the AI
 // chooses from. A new action is one more entry here, not another word list in the parser.

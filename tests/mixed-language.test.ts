@@ -1,4 +1,4 @@
-// Mixed Hindi-English lines as Chrome's recognizer and Sarvam write them (29 Nov diagnosis): Hindi mode writes English
+// Mixed Hindi-English lines as Chrome's recognizer and Sarvam write them: Hindi mode writes English
 // words in Devanagari ("टू स्ट्रिप्स", "ऐड करो"), Sarvam's codemix writes them in English ("Dolo के two strips").
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';

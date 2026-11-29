@@ -1,4 +1,4 @@
-// The app side of Sarvam voice (29 Nov): when a turn ends, what goes to brain, and the fallbacks.
+// The app side of Sarvam voice: when a turn ends, what goes to brain, and the fallbacks.
 import { describe, expect, it } from 'vitest';
 import { chunks, endpointer, shopTerms, transcribeAudio, fetchSpeech } from '../src/voice/cloud';
 
@@ -32,7 +32,7 @@ describe('end of speech, from loudness samples every 50 ms', () => {
 });
 
 describe('what is sent to brain', () => {
-  // Changed after the review (29 Nov): customer names are not sent to Sarvam.
+  // Changed after the review: customer names are not sent to Sarvam.
   it('the shop\'s medicine names, at most 50, for Sarvam\'s key terms', () => {
     const meds = Array.from({ length: 60 }, (_, i) => ({ name: `Med ${i}` }));
     const t = shopTerms(meds);

@@ -1,4 +1,4 @@
-// Findings from the fresh review of the voice v2 branch (29 Nov). Each test failed before its fix.
+// Findings from the fresh review of the voice v2 branch. Each test failed before its fix.
 import { existsSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { demoState } from '../src/data/seed';

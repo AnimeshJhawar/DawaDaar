@@ -36,7 +36,7 @@ export function messages({ text, lang, medicines, customers }) {
   ];
 }
 
-// Route mode (understanding v2): the model picks one of the app's actions and returns the details as said. No medicine
+// Route mode: the model picks one of the app's actions and returns the details as said. No medicine
 // or customer list is sent; the app checks every name against its own data. The prompt stays the same size however
 // big the shop gets.
 export const ROUTE_SYSTEM = `You route one line said at an Indian pharmacy counter (Hindi, English or mixed) to one of the app's actions.

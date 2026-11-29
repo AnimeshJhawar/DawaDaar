@@ -1,4 +1,4 @@
-// A whole customer visit by voice (29 Nov): some medicines in stock, some out, one the shop never had, then the bill
+// A whole customer visit by voice: some medicines in stock, some out, one the shop never had, then the bill
 // sent to the customer. Plus "what can you do" and odd single words.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
@@ -64,7 +64,7 @@ describe('"what can you do"', () => {
     store.setLang('en');
     const r = await say('what can you do');
     expect(r.text).toMatch(/bill/i);
-    expect(r.text).toMatch(/credit/i); // English says Credit for उधार (founder, 29 Nov)
+    expect(r.text).toMatch(/credit/i); // English says Credit for उधार
   });
 });
 
@@ -79,7 +79,7 @@ describe('odd single words', () => {
   });
 });
 
-describe('paying while a question waits (found on the Railway run, 29 Nov)', () => {
+describe('paying while a question waits', () => {
   it('"शर्मा जी के खाते में" during "ऑर्डर में डालूं?" settles the bill on udhaar and drops the question', async () => {
     await say('दो पत्ते डोलो');
     let r = await say('एक पत्ता क्रोसिन 650');
@@ -108,7 +108,7 @@ describe('paying while a question waits (found on the Railway run, 29 Nov)', () 
   });
 });
 
-describe('bills made by voice are marked (Home v3: "9 by voice")', () => {
+describe('bills made by voice are marked ("9 by voice")', () => {
   it('saved while a voice session is open: byVoice', async () => {
     conv.setVoiceSession(true);
     await say('दो पत्ते डोलो');

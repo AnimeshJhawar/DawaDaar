@@ -1,4 +1,4 @@
-// The founder's English-mode session on the live site (29 Nov) and what it showed: a pending question swallowed every
+// An English-mode session on the live site and what it showed: a pending question swallowed every
 // new command, a command was saved as a customer's name, navigation phrases and bare medicine names were missed.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
@@ -104,9 +104,9 @@ describe('Hinglish in English mode', () => {
   });
 });
 
-// Changed 29 Nov on purpose: the voice says what the opened screen is ("This is Udhaar..."), a guide, not "Opened".
+// The voice says what the opened screen is ("This is Udhaar..."), a guide, not "Opened".
 describe('navigation says which screen it opened and what is on it', () => {
-  it('"take me to udhaar" says "This is Credit." (English says Credit, 29 Nov)', async () => {
+  it('"take me to udhaar" says "This is Credit."', async () => {
     expect((await say('take me to udhaar')).text).toMatch(/^This is Credit\./);
   });
   it('in Hindi, "स्टॉक दिखाओ" says "यह स्टॉक है।"', async () => {

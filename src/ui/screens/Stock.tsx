@@ -9,6 +9,7 @@ import MedicineForm from '../forms/MedicineForm';
 import StockInForm from '../forms/StockInForm';
 import { money, monthText } from '../format';
 import { openForm, tap, useUI } from '../ui';
+import { SpotItem } from '../Spot';
 
 type Filter = 'all' | 'low' | 'out' | 'expiring';
 type Sort = 'name' | 'stock' | 'expiry';
@@ -16,13 +17,13 @@ type Status = 'out' | 'low' | 'expiring' | 'ok';
 
 const STATUS_KEY: Record<Status, Key> = { out: 'invOut', low: 'invLow', expiring: 'invExpiring', ok: 'invOk' };
 const STATUS_CLASS: Record<Status, string> = {
-  // Orange is only ever voice (Home v3): low stock and expiry use amber.
+  // Orange is only ever voice: low stock and expiry use amber.
   out: 'bg-danger text-white', low: 'bg-amber/15 text-amber', expiring: 'border border-amber text-ink', ok: 'bg-green/15 text-green',
 };
 
 const ACT = 'inline-flex h-9 items-center gap-1 rounded-lg border border-line px-2 text-xs font-semibold';
 
-/** What the bar and the chips mean (founder, 29 Nov: the "30 पत्ते" chips and green bars were not clear). */
+/** What the bar and the chips mean. */
 function Legend({ lang }: { lang: 'hi' | 'en' }) {
   const L = (hi: string, en: string) => (lang === 'hi' ? hi : en);
   const dot = (tone: string, label: string) => <span className="inline-flex items-center gap-1.5"><span className={`h-2 w-4 rounded-full ${tone}`} />{label}</span>;
@@ -51,7 +52,7 @@ export default function Stock() {
   }));
   const counts = { all: sum.all, low: sum.low.length, out: sum.out.length, expiring: sum.expiring };
   const totalValue = sum.value;
-  // Whole strips on the shelf, across every strip medicine (founder, 29 Nov: the count, not a bar).
+  // Whole strips on the shelf, across every strip medicine.
   const totalStrips = s.meds.filter((m) => m.unit === 'strip').reduce((n, m) => n + Math.floor((sum.each.get(m.id)?.qty ?? 0) / m.packSize), 0);
 
   const query = q.trim().toLowerCase();
@@ -154,7 +155,7 @@ export default function Stock() {
                 const x = info.get(m.id)!;
                 const isOpen = open === m.id;
                 return [
-                  <tr key={m.id} className="border-b border-line/60 last:border-0">
+                  <SpotItem key={m.id} as="tr" badge={false} kind="medicine" id={m.id} lang={lang} className="border-b border-line/60 last:border-0">
                     <td className="py-2.5 pl-4">
                       <button onClick={() => setOpen(isOpen ? null : m.id)} aria-expanded={isOpen} className="flex items-center gap-2 text-left">
                         {isOpen ? <ChevronUp size={16} className="shrink-0 text-muted" /> : <ChevronDown size={16} className="shrink-0 text-muted" />}
@@ -162,7 +163,7 @@ export default function Stock() {
                       </button>
                     </td>
                     <td className="py-2.5">
-                      {/* The count itself, not a bar (founder, 29 Nov). */}
+                      {/* The count itself, not a bar. */}
                       <span className={`block font-bold ${x.qty === 0 ? 'text-danger' : x.status === 'low' ? 'text-amber' : ''}`}>{x.qty === 0 ? t('outOfStock', lang) : qtyLabel(m, x.qty)}</span>
                       <span className="block text-xs text-muted">{t('invReorderAt', lang)}: {qtyLabel(m, x.reorderAt)}</span>
                     </td>
@@ -173,7 +174,7 @@ export default function Stock() {
                     <td className={`py-2.5 text-sm ${soonIds.has(m.id) ? 'font-semibold text-amber' : 'text-muted'}`}>{x.batches[0] ? monthText(x.batches[0].expiry) : '-'}</td>
                     <td className="py-2.5 text-sm">{money(m.mrp)}</td>
                     <td className="py-2.5 pr-4"><Actions m={m} /></td>
-                  </tr>,
+                  </SpotItem>,
                   isOpen && <tr key={`${m.id}-b`} className="border-b border-line/60 bg-bg/60"><td colSpan={6} className="px-10 py-3"><Batches m={m} /></td></tr>,
                 ];
               })}
@@ -188,7 +189,7 @@ export default function Stock() {
           const x = info.get(m.id)!;
           const isOpen = open === m.id;
           return (
-            <li key={m.id} className="rounded-xl border border-line bg-card">
+            <SpotItem key={m.id} kind="medicine" id={m.id} lang={lang} className="rounded-xl border border-line bg-card">
               <button onClick={() => setOpen(isOpen ? null : m.id)} aria-expanded={isOpen} className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left">
                 <span className="min-w-0">
                   <span className="block font-semibold">{name(m)}</span>
@@ -214,7 +215,7 @@ export default function Stock() {
                   </div>
                 </div>
               )}
-            </li>
+            </SpotItem>
           );
         })}
       </ul>

@@ -6,7 +6,7 @@ of herself in the masculine, or if a short English label is in Title Case.
 
 | Thing | Hindi | English | Never |
 |---|---|---|---|
-| Money a customer owes the shop | उधार | Credit (founder, 29 Nov; what Khatabook and OkCredit use) | Udhaar in English, Loan, Borrow |
+| Money a customer owes the shop | उधार | Credit (decided 29 Nov; what Khatabook and OkCredit use) | Udhaar in English, Loan, Borrow |
 | Money a customer pays back | जमा | Paid | Repayment |
 | The list of medicines to buy from a distributor | ऑर्डर बुक / ऑर्डर | Order book / Orders | Purchase order |
 | Stock that arrived | माल आया | Stock in | Purchase, Inward |

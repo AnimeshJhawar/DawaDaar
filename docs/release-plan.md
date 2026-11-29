@@ -5,8 +5,8 @@
 Anyone who opens the link gets their own demo shop, "Balaji Medical Store": 40 medicines, a week of bills, suppliers and udhaar customers. Everything they do is real. Bills take stock, the ledger changes, orders are created, and every action shows in the activity list with undo. All of it is saved in their own browser (IndexedDB), so it survives a reload, and "Reset demo shop" on the More screen starts over.
 
 There is no server and no API key. That was deliberate for the demo:
-- Two judges testing at the same time never see each other's changes.
-- Nothing can go down during judging.
+- Two people testing at the same time never see each other's changes.
+- Nothing can go down during a demo.
 - Voice uses the browser's own speech service, so the running cost is zero.
 
 ## Deploying on Railway (static app, today)
@@ -41,7 +41,7 @@ There is no server and no API key. That was deliberate for the demo:
 **5. Getting the shop's data in**
 - Import the medicine list and opening stock from a CSV or the distributor's catalogue, so the owner does not type 500 medicines.
 - Barcode scanning for stock in.
-- Photograph the distributor's invoice to fill in stock in (medicine, batch, expiry, MRP), read back and confirmed by voice. Not in the hackathon build: it needs a vision model and adds a dependency; voice stays the core.
+- Photograph the distributor's invoice to fill in stock in (medicine, batch, expiry, MRP), read back and confirmed by voice. Not in this build: it needs a vision model and adds a dependency; voice stays the core.
 
 **6. Counter hardware and payments**
 - Bluetooth thermal printer receipts.

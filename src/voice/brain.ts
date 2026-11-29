@@ -33,7 +33,7 @@ function check(body: unknown): Understood {
   return UNSURE;
 }
 
-// ---------- route mode (understanding v2) ----------
+// ---------- route mode ----------
 /** The AI's pick of one of the app's actions, with details as said. It never acts: the app checks every name itself. */
 export type Routed =
   | { kind: 'action'; action: string; details: Record<string, string | number>; sure: boolean }

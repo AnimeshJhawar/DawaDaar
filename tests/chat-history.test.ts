@@ -1,4 +1,4 @@
-// Chat history (founder, 29 Nov): opening the assistant again keeps the earlier conversation above a divider, and a
+// Chat history: opening the assistant again keeps the earlier conversation above a divider, and a
 // reload keeps it too. And the sentence being spoken is known to the chat, to highlight it.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';

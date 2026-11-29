@@ -1,4 +1,4 @@
-// The founder, 29 Nov: the spoken summary sounded like a report read aloud. Replies are said like a person: no brackets
+// The the spoken summary sounded like a report read aloud. Replies are said like a person: no brackets
 // or "12/2026", lists joined with "और", sentence by sentence with a pause, and never a number different from the screen.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';

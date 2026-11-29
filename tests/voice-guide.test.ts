@@ -1,4 +1,4 @@
-// The founder's asks on 29 Nov: refuse bulk destruction by voice, open the right screen and say what it is
+// Refuse bulk destruction by voice, open the right screen and say what it is
 // ("this is the stock", "this is the reports") instead of a long chat answer, and a female voice everywhere.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';

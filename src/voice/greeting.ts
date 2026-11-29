@@ -1,6 +1,6 @@
 import type { Lang } from '../domain/types';
 
-/** The first thing DawaDaar says, by name (founder, 29 Nov), with customers waiting for an answer if any. */
+/** The first thing DawaDaar says, by name, with customers waiting for an answer if any. */
 export function greetingText(name: string | null, lang: Lang, waiting: number): string {
   if (lang === 'en') {
     const wait = waiting ? ` ${waiting} customer ${waiting === 1 ? 'request is' : 'requests are'} waiting.` : '';

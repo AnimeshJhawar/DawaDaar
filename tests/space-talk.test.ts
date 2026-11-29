@@ -1,4 +1,4 @@
-// Space on a PC (founder, 29 Nov): hold to talk, double-press for hands-free; never while typing in a field.
+// Space on a PC: hold to talk, double-press for hands-free; never while typing in a field.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSpaceTalk } from '../src/ui/spaceTalk';
 

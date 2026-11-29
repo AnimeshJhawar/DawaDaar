@@ -1,5 +1,5 @@
 // Hindi, English, Hinglish and counter slang, in both Hindi and English mode: the words are just text, whatever the
-// screen language. Each line has the intent it must give (29 Nov).
+// screen language. Each line has the intent it must give.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';

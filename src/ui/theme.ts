@@ -9,7 +9,7 @@ export const resolveTheme = (pref: ThemePref, systemDark: boolean): Theme => (pr
 export function loadThemePref(): ThemePref {
   try {
     const v = localStorage.getItem(KEY);
-    // Light is the default (founder, 29 Nov); dark only when chosen.
+    // Light is the default; dark only when chosen.
     return v === 'dark' ? 'dark' : 'light';
   } catch { return 'light'; }
 }

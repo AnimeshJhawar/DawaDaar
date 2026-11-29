@@ -1,0 +1,90 @@
+// The order book and customer refill requests.
+
+import type { Medicine } from '../../domain/types';
+import * as store from '../../store/store';
+import { L, lang, name, orderQtyLabel, prefix, reply, startOfDay } from '../say';
+import type { Reply } from '../say';
+import { ask, askQty, clearPending, confirm } from '../conversation';
+import { list } from '../spoken';
+
+// ---------- orders ----------
+export function orderFlow(m: Medicine, qty: number | null): Reply {
+  if (qty === null) return askQty(m, (q) => orderFlow(m, q));
+  const existing = store.getState().orders.find((o) => o.medicineId === m.id && o.status === 'open');
+  if (existing) {
+    if (existing.qty === qty) return reply(`${m.nameHi} पहले से ऑर्डर में है।`, `${m.name} is already on the order list.`, { nav: 'orders', spot: { kind: 'order', id: m.id } });
+    return confirm(
+      () => L(`${m.nameHi} पहले ${orderQtyLabel(m, existing.qty)}, अब ${orderQtyLabel(m, qty)} कर दूं?`, `${m.name} is ${orderQtyLabel(m, existing.qty)}. Change it to ${orderQtyLabel(m, qty)}?`),
+      () => { store.setOrderQty(existing.id, qty); return reply('बदल दिया।', 'Changed.', { nav: 'orders', spot: { kind: 'order', id: m.id } }); },
+      () => reply('ठीक है, पुरानी मात्रा रखी।', 'OK, kept the old quantity.'),
+    );
+  }
+  const add = () => { store.addOrder(m.id, qty); return reply(`${m.nameHi}, ${orderQtyLabel(m, qty)} ऑर्डर में डाले।`, `Added ${orderQtyLabel(m, qty)} of ${m.name} to orders.`, { nav: 'orders', spot: { kind: 'order', id: m.id } }); };
+  if (qty >= 50) return confirm(() => L(`${m.nameHi}, ${orderQtyLabel(m, qty)} ऑर्डर करूं? सही है?`, `Order ${orderQtyLabel(m, qty)} of ${m.name}? Is that right?`), add, () => reply('ठीक है, ऑर्डर नहीं डाला।', 'OK, not ordered.'));
+  return add();
+}
+
+export function orderList(): Reply {
+  const s = store.getState();
+  const open = s.orders.filter((o) => o.status === 'open');
+  const ordered = new Set(open.map((o) => o.medicineId));
+  const suggested = [...new Set(s.demand.filter((d) => d.at >= startOfDay() && !ordered.has(d.medicineId)).map((d) => d.medicineId))].map((id) => s.meds.find((m) => m.id === id)!).filter(Boolean);
+  if (!open.length && !suggested.length) return reply('ऑर्डर लिस्ट खाली है।', 'The order list is empty.', { nav: 'orders' });
+  if (!open.length) {
+    const names = list(suggested.map(name), lang());
+    return reply(`कोई खुला ऑर्डर नहीं है। आज ये माँगी गईं पर नहीं थीं: ${names}। मंगवानी हों तो बोलिए, जैसे "${suggested[0].nameHi} दस पत्ते मंगवाने हैं"।`,
+      `There are no open orders. Asked for today but not in stock: ${names}. To order one, say for example "order ten strips of ${suggested[0].name}".`, { nav: 'orders' });
+  }
+  const groups = new Map<string, string[]>();
+  for (const o of open) {
+    const m = s.meds.find((x) => x.id === o.medicineId)!;
+    const sup = s.suppliers.find((x) => x.id === o.supplierId)?.name ?? L('बिना सप्लायर', 'No supplier');
+    groups.set(sup, [...(groups.get(sup) ?? []), `${name(m)} ${orderQtyLabel(m, o.qty)}`]);
+  }
+  const lg = lang();
+  const said = [...groups.entries()].map(([sup, items]) => L(`${sup} से: ${list(items, lg)}।`, `From ${sup}: ${list(items, lg)}.`)).join(' ');
+  const sugg = suggested.length ? L(` आज इनकी भी माँग थी: ${list(suggested.map(name), lg)}।`, ` Also asked for today: ${list(suggested.map(name), lg)}.`) : '';
+  const ids = open.map((o) => o.id);
+  const message = `${s.shopName} order\n${[...groups.entries()].map(([sup, items]) => `${sup}:\n${items.map((x) => `- ${x}`).join('\n')}`).join('\n')}${suggested.length ? `\nSuggested: ${suggested.map((m) => m.name).join(', ')}` : ''}`;
+  return confirm(
+    () => L(`${said}${sugg} भेज दूँ?`, `${said}${sugg} Shall I send it?`),
+    () => {
+      const r = confirm(
+        () => L('व्हाट्सऐप वाला बटन दबाकर भेजिए। भेज दी?', 'Tap the WhatsApp button to send it. Sent?'),
+        () => { if (ids.length) store.markSent(ids); return reply('भेजी हुई मार्क कर दी।', 'Marked as sent.', { nav: 'orders' }); },
+        () => reply('ठीक है, लिस्ट खुली है।', 'OK, the list stays open.'),
+      );
+      return { ...r, share: `https://wa.me/?text=${encodeURIComponent(message)}` };
+    },
+    () => reply('ठीक है।', 'OK.', { nav: 'orders' }),
+    () => ({ kind: 'list', title: L('ऑर्डर बुक', 'Order book'), rows: open.map((o) => { const m = s.meds.find((x) => x.id === o.medicineId)!; return { name: name(m), detail: `${orderQtyLabel(m, o.qty)}, ${s.suppliers.find((x) => x.id === o.supplierId)?.name ?? L('बिना सप्लायर', 'No supplier')}` }; }) }),
+  );
+}
+
+// ---------- customer refill requests ----------
+/** Reads the oldest unanswered request aloud and waits for है or नहीं. */
+export function startRequests(): Reply {
+  const s = store.getState();
+  for (const req of s.requests) {
+    const index = req.items.findIndex((x) => x.status === 'pending');
+    if (index < 0) continue;
+    const item = req.items[index];
+    const m = item.medicineId ? s.meds.find((x) => x.id === item.medicineId) : null;
+    return ask({
+      parse: { kind: 'reply' },
+      ask: () => ({
+        text: m ? L(`ग्राहक पूछ रहे हैं: ${m.nameHi}। है या नहीं?`, `A customer asks for ${m.name}. In stock?`) : L(`ग्राहक का संदेश: "${req.transcript || 'आवाज़ सुनिए'}"। है या नहीं?`, `Customer message: "${req.transcript || 'listen to the voice note'}". In stock?`),
+        buttons: [{ label: L('है', 'Yes, in stock'), intent: { type: 'reply', inStock: true } }, { label: L('नहीं है', 'Not in stock'), intent: { type: 'reply', inStock: false } }],
+        nav: 'customer',
+      }),
+      on: (a) => {
+        if (a.type === 'no') { clearPending(); return reply('ठीक है, बाद में।', 'OK, later.'); }
+        if (a.type !== 'reply') return null;
+        clearPending();
+        store.answerRequest(req.id, index, a.inStock);
+        return prefix(L('ग्राहक को बता दिया।', 'Customer informed.'), startRequests());
+      },
+    });
+  }
+  return reply('कोई नया सवाल नहीं है।', 'No new customer requests.');
+}

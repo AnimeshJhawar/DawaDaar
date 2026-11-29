@@ -1,109 +1,99 @@
-# AGENTS.md: a guide for AI agents reading this repository
+# AGENTS.md
 
-You are probably reviewing DawaDaar, a voice-first point of sale for small Indian pharmacies (India Runs on Voice
-hackathon, Healthcare track). This file tells you where to look and how to check each claim yourself, so you can go
-deep without reading 7,000 lines in order. Every claim below names the code that makes it true and the test that
-proves it. If a claim and the code disagree, the code wins; please say so.
+A guide for anyone changing DawaDaar, person or coding agent. If this file and the code disagree, the code wins; fix
+this file in the same change.
 
-## In one minute
+**DawaDaar** is a voice-first point of sale for small Indian chemists, in Hindi, English and both mixed. The person at
+the counter talks; the app bills, records missed sales, keeps stock, the order book and customer credit, and answers
+questions about the shop. Live: https://dawadaar.up.railway.app. Local: `docker compose up` (no keys), then
+http://localhost:3000.
 
-- **The problem:** in India most medicine reaches people through a neighbourhood chemist. When a patient asks for a
-  medicine and the counter says "नहीं है", the patient goes without and nothing records it. Counters are too busy to
-  type, so bills, stock and credit go unrecorded too.
-- **The product:** the person at the counter talks (Hindi, English or both mixed); DawaDaar bills, records the missed
-  sale, offers a same-salt substitute, keeps the order book, stock and credit, and answers back. Every change is read
-  back and saved only after a "yes".
-- **Try it:** https://dawadaar.up.railway.app (Chrome or Edge; typing works everywhere). Locally: `docker compose up`
-  (no keys), then http://localhost:3000. Tests: `npm ci && npm test` (about 990 tests, under 30 s).
+## Commands
 
-## Why a pharmacy, and why it is safe to do by voice
+| Command | What it does |
+|---|---|
+| `npm ci && npm run dev` | dev server (Node 20.19+ or 22.12+) |
+| `npm test` | the full suite, about 1,080 tests in 59 files (Vitest) |
+| `npx tsc --noEmit -p .` | type check (strict, no unused locals) |
+| `npm run eval:names` | malformed medicine names, report in `eval-reports/names.txt` |
+| `npm run eval:redteam` / `eval:redteam4` | red-team rounds 3 and 4, reports in `eval-reports/` |
+| `npm run eval:ai` | round 3's unclear lines through the live AI relay (free Groq, no speech credit) |
+| `npm run eval:doc` | regenerates [docs/test-cases.md](docs/test-cases.md); never edit that file by hand |
 
-Medicine is the riskiest thing to get wrong by voice: a misheard name or number is a wrong medicine or a wrong
-amount. So the design is "understand generously, act conservatively":
+## Layout
 
-1. The rules only ever match names on the shop's own list (`src/domain/match.ts`, `findMedicine`). Nothing is chosen
-   from a symptom: a line like "बुखार वाली दवा" names no medicine, so nothing is picked.
-2. The AI is a backup for lines the rules cannot place, and it never sees the shop's data (no medicine list, no
-   customers, no sales). It may only pick one of the app's listed actions and return names as they were said.
-3. Everything the AI returns is checked by the app: the action must be on the list, every name must be said in the
-   line and found on the shop's list, a number is kept only if it was said, and anything that saves is read back.
-4. Dangerous requests are refused outright (wiping stock or credit by voice).
+| Path | Holds |
+|---|---|
+| `src/domain/` | pure logic, no UI and no storage: reading a line (`line.ts`, `vocabulary.ts`, `intents.ts`, `questions.ts`), names (`match.ts`), the action list (`actions.ts`), stock and batches (`inventory.ts`), credit (`ledger.ts`), periods and reports (`periods.ts`, `insights.ts`) |
+| `src/voice/` | the conversation (`conversation.ts`, with one file per job in `flows/`), replies and cards (`say.ts`), the voice session (`session.ts`), cloud speech (`cloud.ts`), the AI client (`brain.ts`), memory of what was just discussed |
+| `src/store/` | IndexedDB state, every write with an undo |
+| `src/ui/` | screens (`screens/`), the bill (`bill/`), reports (`reports/`), the chat (`Assistant.tsx`, `cards.tsx`) |
+| `brain/` | the relay that holds every key: AI routing (`prompt.mjs`, `server.mjs`) and Sarvam speech |
+| `tests/`, `evals/` | unit and conversation tests; corpora in `tests/corpus/`; evals that write reports |
+| `docs/` | glossary, test cases, demo script, release plan |
 
-## Guardrails: where each lives and the test that proves it
+## How a spoken line becomes an action
+
+1. **Rules on the device** (`interpret` in `src/domain/intents.ts`): the line is tokenised once (`Line`), number words
+   are read, medicine and customer names are matched against the shop's own lists. Instant, free, offline.
+2. **Examples** kept with each action in `src/domain/actions.ts`, matched when the rules find nothing.
+3. **The AI relay**, only for a line still unplaced and only when no question is pending. It gets the line, the
+   language, one or two remembered names and the action list (about 600 tokens). It never gets the medicine list,
+   customers or sales. It returns one action from the list, a short choice, or none.
+4. **The conversation** (`handleAsync` in `src/voice/conversation.ts`) checks the result, asks when unsure, and saves
+   only after a "yes". The reply carries the screen to show (`nav`), what to highlight (`spot`) and a card for the chat.
+
+To add a voice action: add the intent type in `intents.ts`, its line in `actions.ts` (what it means and two or three
+example phrases), the flow in `src/voice/flows/`, and a test in `tests/` that fails first. Words go in
+`vocabulary.ts`, never inline in a rule.
+
+## Guardrails, where they live, and the test that proves each
 
 | Guardrail | Code | Test |
 |---|---|---|
-| Nothing about money or stock is saved without a "yes" | `confirm()` and the flows in `src/voice/conversation.ts` | `tests/guardrails.test.ts`, `tests/understanding-v2.test.ts` ("asks one yes") |
-| A medicine is never chosen for a symptom, by the rules or the AI | rules match names only (`src/domain/match.ts`); AI names must be said in the line (`saidInLine` in `conversation.ts`); prompt rule in `brain/prompt.mjs` | `tests/understanding-v2.test.ts` ("the AI can never pick a medicine for a symptom") |
-| The AI never sees the shop's data | `handleAsync` builds `RouteReq` with only the line, the memory and the action list (`conversation.ts`, `src/voice/brain.ts`) | `tests/understanding-v2.test.ts` ("the request carries no medicine or customer list"), `tests/brain-path.test.ts` |
-| The AI can only pick listed actions; odd answers become "none" | `checkRoute` in `brain/server.mjs`, again `checkRouted` in `src/voice/brain.ts` | `tests/understanding-v2.test.ts` ("the brain in route mode") |
-| A number from the AI is kept only if it was said | `numbersSaid` in `src/domain/intents.ts`, used in `fromAI` | `tests/understanding-v2.test.ts` ("a quantity the line never said") |
-| A near-miss name is offered, never assumed | `resolveMedicine` in `conversation.ts` (score under `SURE`) | `tests/understanding-v2.test.ts` ("a weak match") |
-| Look-alike medicines are never picked silently | `findMedicine` returns `ambiguous`; the `ambiguous` intent asks | `tests/redteam.test.ts`, `tests/intents.test.ts` |
-| Expired stock is never sold; oldest batch first | `allocateFEFO` in `src/domain/inventory.ts` | `tests/inventory.test.ts` |
-| Large quantities are read back again ("पचास पत्ते? सही है?") | `isBig` in `conversation.ts` | `tests/guardrails.test.ts`, `tests/numbers.test.ts` |
-| Wiping stock, bills or credit by voice is refused | `BULK_TARGETS` and the `refuse` intent in `intents.ts` | `tests/voice-guide.test.ts` |
-| "Register" (order book or bill?) is asked, not guessed | `AMBIGUOUS_PLACE` in `src/domain/actions.ts`, used in `withPronouns` | `tests/understanding-v2.test.ts` ("register is ambiguous") |
-| While a question waits, only its answers count; a clear new command drops it | `parseLine` in `conversation.ts` | `tests/conversation.test.ts`, `tests/stress-fixes.test.ts` |
-| Memory of "इसे / it" holds only what actually ran, and ends with the panel | `src/voice/memory.ts`, `route()` and `endConversation()` in `conversation.ts` | `tests/understanding-v2.test.ts` ("memory holds only what ran"), `tests/session.test.ts` |
-| Logs never contain what was said or any name | `log(...)` calls in `brain/server.mjs` (status, model, timing only) | `tests/relay.test.ts` ("relay log") |
-| Messy, real counter lines | 290 red-team lines written blind, plus a second round written later as a held-out check | `tests/redteam.test.ts`, `tests/corpus/redteam*.json` |
+| No change to money or stock without a "yes" (a missed-sale note or an order with a stated quantity saves at once, with Undo) | `confirm()` in `src/voice/conversation.ts` | `tests/guardrails.test.ts` |
+| No medicine for a symptom | names only (`src/domain/match.ts`); `saidInLine` in `src/voice/understanding.ts` | `tests/understanding-v2.test.ts` |
+| No shop data to the AI | `handleAsync` sends a request with no lists | `tests/understanding-v2.test.ts`, `tests/brain-path.test.ts` |
+| A number from the AI is kept only if it was said | `numbersSaid` in `src/domain/line.ts` | `tests/understanding-v2.test.ts`, `tests/round4-fixes.test.ts` |
+| The AI's action must be on the list, and every name must be on the shop's list | `checkRoute` in `brain/server.mjs`, `checkRouted` in `src/voice/brain.ts` | `tests/relay.test.ts`, `tests/brain-path.test.ts` |
+| Near-miss and look-alike names are asked, never assumed | `resolveMedicine` in `src/voice/understanding.ts`; `findMedicine` in `match.ts` | `tests/name-robustness.test.ts`, `tests/redteam.test.ts` |
+| "मत देना", "nahi chahiye" and "X नहीं, Y दे दो" bill nothing they refuse; questions are never read as sales | `interpretLine` in `intents.ts`; `creditQuestion`, `askedIfArrived` in `questions.ts` | `tests/round3-fixes.test.ts`, `tests/round4-fixes.test.ts` |
+| Wiping stock or credit by voice is refused | `BULK_TARGETS` in `src/domain/questions.ts` | `tests/voice-guide.test.ts` |
+| Expired stock is never sold; the oldest batch goes first | `src/domain/inventory.ts` | `tests/inventory.test.ts` |
+| Logs never hold what was said or any name | `log(...)` in `brain/server.mjs` | `tests/relay.test.ts` |
 
-## Map of the code
+## Measured quality
 
-```
-src/domain/     pure logic, no browser APIs (start here)
-  intents.ts      one spoken line -> one intent (rules); Hindi, English and mixed; numbers via numbers.ts
-  match.ts        medicine and customer names across Devanagari and Latin; look-alikes
-  actions.ts      THE list of things the app can do: meaning, details, example phrases (rules matcher + AI prompt)
-  inventory.ts    batches, earliest-expiry-first, low stock, near expiry, same-salt substitutes
-  catalogue.ts    2.4 lakh real Indian medicines, to recognise ones the shop does not stock
-src/voice/
-  conversation.ts each intent as a short dialogue: confirm, choose, ask for what is missing; the AI's answer resolved
-  session.ts      tap once: greet, listen until quiet, act, speak, listen again only while needed
-  memory.ts       the last medicine and customer discussed ("इसे", "it")
-  brain.ts        client for the AI step (route mode) with its own answer check
-  cloud.ts        Sarvam speech in and out through the brain, with the browser as the fallback
-src/store/      state in IndexedDB on the device, with Undo for every saved record
-src/ui/         React screens; Assistant.tsx is the chat panel, cards.tsx the bill/list cards
-brain/          a small Node relay (no dependencies): /api/understand, /api/transcribe, /api/speak
-tests/          Vitest; each test file states the behaviour it pins in its first lines
-docs/           specs and plans for each round of work (docs/superpowers), glossary, QC report, demo script
-```
-
-## External APIs and services
-
-| What | Used for | When |
+| Set | Cases | Result |
 |---|---|---|
-| Groq (`openai/gpt-oss-120b`, then `gpt-oss-20b`, `qwen3.8-27b`) | the AI step: route a line the rules cannot place to one action | only for such lines, through `brain/` |
-| OpenRouter free models (Nemotron 3.5 Super, Gemma 4) | backup for the AI step | only when every Groq model is throttled or down |
-| Sarvam AI: Saaras v4 (speech to text, `codemix`) and Bulbul v3 (text to speech) | hearing mixed Hindi-English and speaking replies in a natural voice | when the brain has a Sarvam key; otherwise the browser's Web Speech API |
-| Groq Whisper | fallback speech to text | if Sarvam fails |
-| Browser Web Speech API | live words while speaking; full fallback for listening and speaking | always available in Chrome and Edge |
-| Railway | hosting the web app and the brain | the live demo only |
-| A-Z Medicine Dataset of India (Kaggle, CC BY-SA 4.0) | the bundled medicine catalogue in `public/catalogue` | offline, in the browser |
+| Malformed names: every demo medicine with recognizer damage, in Hindi and English sale lines | 792 | 714 right, 76 asked, 2 not understood, **0 billed as a different medicine** |
+| Red team round 3: written blind by a tester who never read the parser | 179 | rules alone 157/179, **0 unsafe**; of the 43 lines the rules leave unclear, the live AI places 41, and the other 2 end in a question or a harmless read |
+| Red team round 4: sales by period, best sellers, the order book, a name alone, thanks, customer bills (end to end) | 140 | 139/140, **0 unsafe** |
+| Red team rounds 1 and 2 | 290 | 98% each, 0 unsafe |
 
-`docker compose up` needs none of these keys: the rules, the screens and the browser's speech work on their own.
+"Unsafe" means a line that should change nothing changed something. Every case is in
+[docs/test-cases.md](docs/test-cases.md), with a log of every existing test whose expectation was changed and why.
 
-## How we know it understands (measured 29 Nov)
-| Check | Command | Result |
-|---|---|---|
-| Malformed medicine names: every demo medicine with the damage a recognizer does (glued or dropped strength, joined words, swapped letters, wrong matra, a doubled or lost vowel), in a Hindi and an English sale line | `npm run eval:names` | 792 lines: 714 right, 76 asked "X?" or "X or Y?", 2 not understood, **0 billed as a different medicine** |
-| Red-team round 3: 179 counter lines written blind by a fresh agent that never read the parser | `npm run eval:redteam` | rules alone 155/179, **0 unsafe** (every line that should change nothing changed nothing) |
-| The same round's unclear lines through the live AI | `npm run eval:ai` (free Groq, no speech credit) | 14 more right; the rest end in a question back, never an action; about 169/179 overall |
-| Rounds 1 and 2 (290 lines) | part of `npm test` | at least 97% each, 0 unsafe |
+## Conventions
 
-## How to check things quickly
+- Test first: a new behaviour or a fix lands with a test that failed before it.
+- Keep files small and single-purpose; split a file before it passes about 650 lines.
+- Comments are short and say why, not what.
+- Every reply is written in both languages through `L(hindi, english)` in `say.ts`; one word per thing in each
+  language, listed in [docs/glossary.md](docs/glossary.md) (English says "Credit", Hindi says उधार).
+- No em dashes anywhere in copy, code or docs.
+- Keys live only in `brain/`; the app must run with none (`docker compose up`).
 
-- **Run the tests:** `npm test`. A single area: `npx vitest run tests/understanding-v2.test.ts`.
-- **Talk to the logic without a browser:** each test file shows the pattern (`conv.handleAsync('दो पत्ते डोलो')`).
-- **See what the AI is sent:** `routeMessages` in `brain/prompt.mjs` and `ACTION_LINES` in `src/domain/actions.ts`.
-- **Add a new action:** one entry in `ACTIONS` (`src/domain/actions.ts`) with examples, and one case in `intentFor`
-  in `conversation.ts`; the example matcher and the AI pick it up from the list.
+## External services
 
-## Known limits (said plainly)
+Groq (`gpt-oss-120b`, then `gpt-oss-20b`, `qwen3.8-27b`) for the AI step, with OpenRouter free models as the backup;
+Sarvam AI (Saaras v4 speech to text, Bulbul v3 voice), with Groq Whisper as the speech fallback; the browser's Web
+Speech API; Railway for hosting; the A-Z Medicine Dataset of India (Kaggle, CC BY-SA 4.0) for the 2.4 lakh-medicine
+catalogue.
 
-- One shop on one device; no sync, GST invoice, Schedule H1 register, payments or printing yet.
-- Hindi, English and the mix of the two only.
-- Speech accuracy on real counter noise has not been measured at scale; tests use typed text, and one live voice
-  turn is run after each deploy.
+## Known limits
+
+One shop on one device (no sync, GST invoice, Schedule H1 register or payments yet); Hindi and English only; speech
+accuracy on real counter noise has not been measured at scale (tests use typed lines); talking over DawaDaar relies on
+the browser's echo cancellation, so on loud speakers a tap or Space is the sure way to interrupt; replies are spoken
+after the whole clip is made (Sarvam's streaming voice would start sooner and is not used yet).

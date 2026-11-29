@@ -89,7 +89,7 @@ describe('speakAsync when a new reply interrupts the last one', () => {
     await vi.advanceTimersByTimeAsync(10);
     // The new reply is two sentences; each must still finish on its own end.
     spoken[1].onend?.();
-    // Since 29 Nov a short pause follows each sentence.
+    // A short pause follows each spoken piece.
     await vi.advanceTimersByTimeAsync(PAUSE_MS + 10);
     expect(spoken).toHaveLength(3);
     spoken[2].onend?.();
@@ -121,7 +121,7 @@ describe('a long reply is spoken sentence by sentence', () => {
     await vi.advanceTimersByTimeAsync(50);
     expect(spoken.map((u) => u.text)).toEqual(['आज रुपये 3,184 की सेल, 11 बिल।']);
     spoken[0].onend?.();
-    // Since 29 Nov a short pause follows each sentence.
+    // A short pause follows each spoken piece.
     await vi.advanceTimersByTimeAsync(PAUSE_MS + 50);
     expect(spoken).toHaveLength(2);
     spoken[1].onend?.();
@@ -178,7 +178,7 @@ describe('when speaking throws (a browser that rejects the voice or the utteranc
   });
 });
 
-describe('what the voice reads (29 Nov: "Dolo 650 inches")', () => {
+describe('what the voice reads', () => {
   it('quotation marks are not spoken: 650" is not "650 inches"', async () => {
     vi.useFakeTimers();
     const { spoken, cleanup } = fakeSynth(true);
@@ -203,7 +203,7 @@ describe('what the voice reads (29 Nov: "Dolo 650 inches")', () => {
   });
 });
 
-describe('a stuck browser voice is not waited on twice (29 Nov: 3 s of silence before every listen)', () => {
+describe('a stuck browser voice is not waited on twice', () => {
   it('after one stuck reply, the next resolves at once without trying the voice', async () => {
     vi.useFakeTimers();
     const { spoken, cleanup } = fakeSynth(false);
@@ -230,7 +230,7 @@ function fakeRecognizer() {
   return { made, say, cleanup: () => { delete g.window; } };
 }
 
-describe('listening waits for the speaker to finish (29 Nov: the mic cut off at the first pause)', () => {
+describe('listening waits for the speaker to finish', () => {
   it('keeps listening through a short pause and ends about 1.4 s after the last words', async () => {
     vi.useFakeTimers();
     const { made, say, cleanup } = fakeRecognizer();

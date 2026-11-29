@@ -1,4 +1,4 @@
-// First open (founder, 29 Nov): one question, the person's name, so the app and the voice greet them by it.
+// First open: one question, the person's name, so the app and the voice greet them by it.
 import { useState } from 'react';
 import { setOwner } from '../data/profile';
 import { setLang, useAppState } from '../store/store';

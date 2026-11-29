@@ -18,7 +18,7 @@ describe('theme', () => {
     saveThemePref('dark');
     expect(loadThemePref()).toBe('dark');
   });
-  it('falls back to light (founder, 29 Nov: light is the default) when storage is empty, blocked or holds junk', () => {
+  it('falls back to light when storage is empty, blocked or holds junk', () => {
     fakeStorage({ getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } });
     expect(loadThemePref()).toBe('light');
     expect(() => saveThemePref('light')).not.toThrow();

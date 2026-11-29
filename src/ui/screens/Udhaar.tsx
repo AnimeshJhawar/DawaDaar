@@ -6,6 +6,7 @@ import { addCustomer, addLedger, useAppState } from '../../store/store';
 import { money } from '../format';
 import { inputCls } from '../forms/Field';
 import { PersonIcon, phoneText } from '../Person';
+import { SpotItem } from '../Spot';
 
 export default function Udhaar() {
   const s = useAppState((x) => x);
@@ -43,7 +44,7 @@ export default function Udhaar() {
           // With a number, the reminder opens that customer's own WhatsApp chat.
           const remind = `https://wa.me/${c.phone ? `91${c.phone}` : ''}?text=${encodeURIComponent(`Namaste ${c.name}, ${s.shopName} par aapka ${money(bal)} baaki hai. Dhanyavaad.`)}`;
           return (
-            <li key={c.id} className="rounded-xl border border-line bg-card">
+            <SpotItem key={c.id} kind="customer" id={c.id} lang={lang} className="rounded-xl border border-line bg-card">
               <button onClick={() => { setOpen(isOpen ? null : c.id); setAmount(''); }} aria-expanded={isOpen} className="flex w-full items-center gap-3 px-3 py-3 text-left">
                 <PersonIcon />
                 <span className="min-w-0 flex-1">
@@ -71,7 +72,7 @@ export default function Udhaar() {
                   </ul>
                 </div>
               )}
-            </li>
+            </SpotItem>
           );
         })}
       </ul>

@@ -31,7 +31,7 @@ function busyDay() {
   store.addLedger(sharma.id, 450, null);
 }
 
-describe('a person\'s account is not the day summary (review I3)', () => {
+describe('a person\'s account is not the day summary', () => {
   const ctx = { pending: null, meds: MEDS, customers: [{ id: 'c1', name: 'शर्मा जी' }], suppliers: [] };
   it.each([['शर्मा जी का हिसाब बताओ', 'शर्मा जी'], ['sharma ka hisab sunao', 'sharma']])('"%s" asks for that person', (line, who) => {
     expect(interpret(line, ctx)).toEqual({ type: 'ask.udhaar', customerName: who });
@@ -56,7 +56,7 @@ describe('spoken day summary', () => {
     expect(r.text).toContain('Crocin');
     expect(r.text).toMatch(/expir/i);
     expect(r.text).toContain('₹450');
-    // Reworded 29 Nov (conversational summary).
+    // The summary is conversational.
     expect(r.text).toMatch(/send the order list to the supplier\?$/);
     expect(r.buttons.map((b) => b.intent.type)).toEqual(['yes', 'no']);
   });
