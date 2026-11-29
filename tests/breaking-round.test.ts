@@ -639,3 +639,12 @@ describe('round 3: regressions from the sweep', () => {
     expect(store.getState().billFor ?? null).toBeNull();
   });
 });
+
+describe('round 4: backing out of a bill opened in a name', () => {
+  it.each(['रद्द', 'नहीं रहने दो', 'cancel', 'छोड़ो'])('"%s" after "रमेश वर्मा का बिल बनाओ" drops the name', async (line) => {
+    await say('रमेश वर्मा का बिल बनाओ');
+    await say(line);
+    await say('डोलो 2 पत्ते');
+    expect(store.getState().billFor ?? null).toBeNull();
+  });
+});

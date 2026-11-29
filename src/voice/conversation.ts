@@ -215,6 +215,7 @@ function plainNaming(text: string): boolean {
   const line = new Line(text);
   return !/\?/.test(text) && line.size <= 7 && !line.has(NEGATION) && !line.has(RELATIONS) && !canon(text).split(' ').some((w) => NOT_NAMING.has(w));
 }
+const N_LEAVE = ['छोड़ो', 'छोडो', 'रहने दो', 'chhodo', 'rehne do', 'leave it'].map(canon);
 const FOR_BILL = new Set(['बिल', 'bill', 'for', 'लिए', 'liye', 'lie', 'नाम', 'naam'].map(canon));
 const SAVE_ASK = /बिल सेव कर दूं\?|Save the bill\?/;
 // "और एक पत्ता पैन भी": more for the same customer.
@@ -336,6 +337,16 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
     ));
   }
   // "this is for sharma ji", "ये बिल शर्मा जी का है": the open bill is in that customer's name, and nothing is added.
+  // "रद्द", "नहीं रहने दो" right after "रमेश वर्मा का बिल बनाओ": that bill is not made, and the name goes.
+  if (namedFirst && !pending && !s.openBill.length) {
+    const line = new Line(text);
+    if (line.size <= 4 && (line.has(W.cancel) || line.has(W.no) || line.has(N_LEAVE))) {
+      const who = s.billFor;
+      namedFirst = false;
+      store.setBillFor(null);
+      return quick(reply(who ? `ठीक है, ${who} का बिल नहीं बनाया।` : 'ठीक है, बिल नहीं बनाया।', `OK, ${who ? `${who}'s ` : 'the '}bill was not made.`));
+    }
+  }
   // "this is not for sharma ji", "ये बिल शर्मा जी का नहीं है": nothing is added; a bill in that name loses it.
   if (s.openBill.length && (!pending || pending.parse.kind === 'pick') && new Line(text).has(NEGATION) && canon(text).split(' ').some((w) => FOR_BILL.has(w)) && !numbersSaid(text).length) {
     const raw = new Line(text);
