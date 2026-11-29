@@ -1,0 +1,158 @@
+// The words the rules listen for, in Hindi, English and Hinglish, and the map that reads Hindi spellings of English words.
+
+import { neverMedicine, normalize } from './match';
+
+// Chrome's Hindi recognizer writes English words in Devanagari ("टू स्ट्रिप्स", "ऐड करो", "आज की सेल्स"): read them as the
+// English words the rules know. Only words that are not
+// everyday Hindi: "लो" (take), "इस" (this) and "इन" (these) stay Hindi.
+export const DEVANAGARI_ENGLISH = new Map<string, string>(([
+  ['वन', 'one'], ['टू', 'two'], ['टु', 'two'], ['थ्री', 'three'], ['फोर', 'four'], ['फ़ोर', 'four'], ['फाइव', 'five'], ['फ़ाइव', 'five'], ['सिक्स', 'six'],
+  ['एट', 'eight'], ['नाइन', 'nine'], ['टेन', 'ten'], ['इलेवन', 'eleven'], ['ट्वेल्व', 'twelve'], ['फिफ्टीन', 'fifteen'], ['ट्वेंटी', 'twenty'],
+  ['ट्वेन्टी', 'twenty'], ['थर्टी', 'thirty'], ['फोर्टी', 'forty'], ['फ़ोर्टी', 'forty'], ['फिफ्टी', 'fifty'], ['फ़िफ़्टी', 'fifty'], ['फिफ़्टी', 'fifty'],
+  ['सिक्सटी', 'sixty'], ['सेवेंटी', 'seventy'], ['एटी', 'eighty'], ['नाइंटी', 'ninety'], ['हंड्रेड', 'hundred'], ['हन्ड्रेड', 'hundred'],
+  ['थाउजेंड', 'thousand'], ['थाउज़ेंड', 'thousand'], ['ऐड', 'add'], ['एड', 'add'], ['रिमूव', 'remove'], ['डिलीट', 'delete'], ['न्यू', 'new'],
+  ['सेल्स', 'sales'], ['समरी', 'summary'], ['पेमेंट', 'payment'], ['कस्टमर', 'customer'], ['मेडिसिन', 'medicine'], ['मेडिसीन', 'medicine'],
+  ['मेडिसिन्स', 'medicines'], ['मेडिसिंस', 'medicines'], ['रिटर्न', 'return'], ['रुपीस', 'rupees'], ['रुपीज', 'rupees'], ['रुपीज़', 'rupees'],
+  ['बैलेंस', 'balance'], ['ऑल', 'all'], ['शो', 'show'], ['ओपन', 'open'], ['सेंड', 'send'], ['चेक', 'check'], ['फुल', 'full'], ['व्हाट', 'what'],
+  ['वॉट', 'what'], ['इन्वेंटरी', 'inventory'], ['अवेलेबल', 'available'], ['स्टोर', 'store'], ['मेडिकल', 'medical'], ['लाइंग', 'lying'],
+  ['हाउ', 'how'], ['मच', 'much'], ['सप्लायर', 'supplier'], ['डीलर', 'dealer'],
+] as [string, string][]).map(([h, e]) => [normalize(h), e]));
+// "सेवन" is left out on purpose: it is Hindi for "intake" ("डोलो का सेवन कैसे करें"), not seven.
+export const LOW_STOCK_HI = normalize('लो स्टॉक').split(' ');
+export function english(text: string): string {
+  const t = text.split(' ');
+  const out: string[] = [];
+  for (let i = 0; i < t.length; i++) {
+    // Whole words only: "डोलो स्टॉक" must stay Dolo's stock.
+    if (t[i] === LOW_STOCK_HI[0] && t[i + 1] === LOW_STOCK_HI[1]) { out.push('low', 'stock'); i++; continue; }
+    out.push(DEVANAGARI_ENGLISH.get(t[i]) ?? t[i]);
+  }
+  return out.join(' ');
+}
+/** A line as the rules read it: normalised, with Hindi spellings of English words mapped to English. */
+export const canon = (text: string) => english(normalize(text));
+// Every phrase list goes through the same mapping as the line, so "नया सप्लायर" still matches "नया supplier".
+export const N = (list: string[]) => list.map((w) => english(normalize(w)));
+// Everyday verbs and fillers that must never fuzzy-match a medicine ("डाल" is not डोलो).
+neverMedicine(['पान', 'ना', 'ने', 'नी', 'अपन', 'apan', 'आपो', 'aapo', 'दीजिए', 'dijiye', 'डाल', 'डालो', 'दे', 'देना', 'दीजिए', 'दिया', 'दिए', 'कर', 'करो', 'करना', 'निकाल', 'निकालो', 'भेजो', 'रख', 'रखो', 'लिख', 'लिखो', 'लो', 'ले', 'है', 'हैं', 'था', 'जी', 'भैया', 'दीदी', 'वाली', 'वाला', 'खाते', 'में', 'पे', 'pe', 'dal', 'daal', 'karo', 'kar', 'diya', 'de', 'do', 'lo', 'hai',
+  // Latin "mein" and "total" joined read like "menthol" (Vicks's salt): everyday words never match a medicine.
+  'mein', 'me', 'total', 'टोटल', 'kitna', 'कितना', 'kitni', 'कितनी']);
+export const W = {
+  yes: N(['haan', 'han', 'haa', 'ha', 'हाँ', 'हां', 'हा', 'sahi', 'सही', 'theek', 'ठीक', 'yes', 'ok', 'okay', 'ओके', 'bilkul', 'बिल्कुल', 'kar do', 'कर दो', 'yeah', 'sure', 'correct', 'right', 'done', 'हो गया', 'ho gaya', 'bhej di', 'भेज दी', 'bhej diya', 'भेज दिया', 'sent']),
+  no: N(['nahi', 'nahin', 'nai', 'नहीं', 'नही', 'galat', 'गलत', 'no', 'mat', 'मत', 'rehne do', 'रहने दो', 'not', 'wrong', 'ना']),
+  cancel: N(['रद्द', 'radd', 'cancel', 'कैंसल', 'कैंसिल', 'cancil', 'छोड़ो', 'chhodo', 'रहने दो', 'rehne do']),
+  send: N(['bhej', 'भेज', 'send']),
+  filler: N(['है', 'hai', 'जी', 'ji', 'please', 'भैया', 'bhaiya', 'bhai', 'भाई', 'तो', 'to', 'yaar', 'यार', 'sir', 'madam', 'is', 'it', 'that', 'वाला', 'वाली', 'wala', 'wali']),
+  unitStrip: N(['strip', 'strips', 'पत्ता', 'पत्ते', 'पत्ती', 'patta', 'patte', 'स्ट्रिप', 'स्ट्रिप्स', 'पत्तों']),
+  unitTablet: N(['गोली', 'गोलियां', 'गोलियाँ', 'goli', 'goliyan', 'tablet', 'tablets', 'tab', 'tabs', 'टेबलेट', 'टैबलेट', 'कैप्सूल', 'capsule', 'capsules', 'kapsul']),
+  unitPiece: N(['bottle', 'bottles', 'बोतल', 'botal', 'shishi', 'शीशी', 'piece', 'pieces', 'पीस', 'tube', 'tubes', 'ट्यूब', 'डिब्बा', 'dibba', 'box', 'पैकेट', 'packet', 'packets', 'sachet', 'पाउच', 'pouch']),
+  numFiller: N(['of', 'का', 'की', 'के', 'wali', 'वाली', 'wala', 'वाला']),
+  navTrigger: N(['दिखाओ', 'dikhao', 'दिखा दो', 'dikha do', 'खोलो', 'kholo', 'खोल दो', 'khol do', 'show', 'open', 'चलो', 'chalo', 'ले चलो', 'le chalo', 'ले जाओ', 'le jao', 'go', 'take me', 'जाओ', 'jao', 'पेज', 'page', 'screen', 'स्क्रीन']),
+  cashW: N(['नकद', 'naqad', 'nakad', 'कैश', 'cash', 'kesh']),
+  upiW: N(['upi', 'यूपीआई', 'यू पी आई', 'online', 'ऑनलाइन', 'gpay', 'google pay', 'google pe', 'गूगल पे', 'phonepe', 'phone pe', 'फोनपे', 'फोन पे', 'paytm', 'पेटीएम']),
+  account: N(['खाते', 'खाता', 'khate', 'khata', 'account', 'उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'udhaari', 'credit']),
+  owe: N(['उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'udhaari', 'owe', 'owes', 'credit', 'लिखो', 'likho', 'लिख लो', 'likh lo', 'बकाया', 'चढ़ा', 'चढा', 'chadha', 'chadhao', 'baki likh', 'बाकी लिख']),
+  paid: N(['दिए', 'दिये', 'diye', 'जमा', 'jama', 'paid', 'pays', 'pay', 'चुकाए', 'लौटाए', 'lautaye', 'gave', 'दे गए', 'दे गये', 'de gaye', 'दे दिए', 'दिया', 'returned', 'return कर दिए', 'return kar diye', 'return कर दिया', 'return kiye', 'return किए']),
+  howMuch: N(['कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'kitni', 'how much', 'how many', 'बाकी', 'baki', 'baaki', 'balance']),
+  total: N(['कुल', 'kul', 'total', 'टोटल', 'कितना हुआ', 'kitna hua']),
+  bill: N(['बिल', 'bill']),
+  // गल्ला is the cash box: "आज का गल्ला कितना हुआ" is today's sales.
+  sales: N(['सेल', 'sale', 'sales', 'बिक्री', 'bikri', 'कमाई', 'kamai', 'बिका', 'bika', 'गल्ला', 'galla', 'gallа']),
+  expiry: N(['एक्सपायर', 'एक्सपायरी', 'expire', 'expiring', 'expiry', 'exp']),
+  question: N(['क्या', 'kya', 'what', 'which', 'कौन', 'kaun', 'होने', 'hone', 'soon', 'वाला', 'wala', 'वाली', 'wali']),
+  list: N(['लिस्ट', 'list', 'सूची', 'suchi']),
+  remove: N(['हटाओ', 'hatao', 'हटा', 'hata', 'remove', 'delete', 'निकालो', 'nikalo', 'बिल में से', 'bill mein se', 'bill me se', 'बिल से', 'bill se']),
+  subst: N(['कोई और', 'koi aur', 'substitute', 'alternative', 'दूसरी', 'doosri', 'dusri', 'बदले में', 'badle me', 'generic']),
+  // "ka stock", "check stock of", "kitni goli hai", "expiry kab hai": a question about one medicine.
+  stockQ: N(['stock', 'स्टॉक', 'check', 'चेक', 'kitni', 'expiry kab', 'एक्सपायरी कब', 'kab expire', 'कब एक्सपायर', 'कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'बचा', 'bacha', 'बचे', 'बची', 'how much', 'how many', 'left', 'है क्या', 'hai kya', 'milega', 'मिलेगा', 'in stock', 'available', 'is there', 'do you have', 'have you got', 'hai ki nahi', 'है कि नहीं', 'mil jayega', 'मिल जाएगा']),
+  arrived: N(['आए', 'आये', 'aaye', 'aaya', 'आया', 'आई', 'aayi', 'received', 'came', 'arrived', 'मिले', 'mile', 'माल', 'स्टॉक में डालो', 'स्टॉक में डाल', 'स्टॉक में जोड़', 'stock me dalo', 'stock mein dalo', 'add to stock', 'maal', 'स्टॉक आ गया', 'स्टॉक आ गए', 'स्टॉक आया', 'stock aa gaya', 'stock aa gaye', 'stock aaya', 'stock arrived']),
+  // Not an arrival: a phone call, or something that will come later.
+  notArrived: N(['कम पड़', 'कम पड', 'kam pad', 'जाएगा', 'जाएगी', 'जाएंगे', 'jayega', 'jayegi', 'मांगने', 'माँगने', 'mangne', 'मिला नहीं', 'mila nahi', 'फोन', 'phone', 'call', 'कॉल', 'आएगी', 'आएगा', 'आएंगे', 'aayega', 'aayegi', 'कल', 'kal', 'tomorrow', 'will']),
+  batch: N(['बैच', 'batch']),
+  mrp: N(['mrp', 'एमआरपी', 'एम आर पी']),
+  from: N(['से', 'se', 'from']),
+  out: N(['ज़ीरो हो', 'जीरो हो', 'zero ho', 'स्टॉक ज़ीरो', 'स्टॉक जीरो', 'stock zero', 'खत्म', 'khatam', 'khatm', 'खतम', 'finished', 'ran out', 'out of stock', 'we are out', 'out of', 'finish', 'is over', 'are over', 'over ho gaya', 'over ho gayi', 'khatam ho gaya', 'एक भी नहीं', 'ek bhi nahi', 'नहीं बचा', 'nahi bacha', 'नहीं बची', 'none left']),
+  // "खत्म तो नहीं हुई ना?" asks; it does not report.
+  askTag: N(['तो नहीं', 'to nahi', 'ना', 'na', 'क्या', 'kya', 'is it']),
+  missed: N(['मांगने', 'माँगने', 'mangne', 'मिला नहीं', 'mila nahi', 'नहीं है', 'nahi hai', 'नहीं था', 'nahi tha', 'not available', 'unavailable', 'नहीं मिला', 'nahi mila', 'मांगा', 'maanga', 'manga', 'asked', 'नहीं', 'nahi', 'nahin', 'मिस', 'miss', 'missed', 'पूछ', 'पूछा', 'poochh', 'puchh', 'asking', 'माँग रहा', 'मांग रहा', 'don t have', 'dont have', 'do not have', 'not have']),
+  orderW: N(['order', 'ऑर्डर', 'आर्डर', 'reorder', 'भेजो', 'bhejo', 'भिजवा', 'bhijwa']),
+  orderPrefix: N(['मंगवा', 'मंगा', 'mangwa', 'mangva', 'mangaa', 'लाना', 'lana']),
+  sell: N(['बेचना', 'बेचो', 'sell', 'बिल']),
+  first: N(['pehla', 'pehli', 'pehle', 'पहला', 'पहली', 'पहले', 'first', '1']),
+  second: N(['dusra', 'doosra', 'dusri', 'दूसरा', 'दूसरी', 'second', '2']),
+  third: N(['teesra', 'tisra', 'teesri', 'तीसरा', 'तीसरी', 'तीसरे', 'third', '3']),
+  fourth: N(['chautha', 'chauthi', 'चौथा', 'चौथी', 'चौथे', 'fourth', '4']),
+  last: N(['आखिरी', 'आख़िरी', 'अंतिम', 'aakhri', 'akhri', 'last']),
+  nameEnd: N(['का', 'की', 'के', 'ने', 'पर', 'ka', 'ki', 'ke', 'ne', 'par']),
+  enNameEnd: N(['owes', 'owe', 'paid', 'pays', 'gave', 'has']),
+  // The spoken day summary. Bare "हिसाब" is left alone: "शर्मा जी का हिसाब" is a person's account.
+  orderListQ: N(['क्या क्या मंगाना', 'क्या क्या मंगवाना', 'kya kya mangana', 'kya kya mangwana', 'what to order', 'what all to order', 'what have i ordered', 'what did i order']),
+  brief: N(['दिन भर का', 'पूरा हिसाब', 'pura hisab', 'poora hisab', 'हिसाब किताब', 'hisab kitab', 'आज का हिसाब', 'हिसाब सुनाओ', 'हिसाब बताओ', 'दिन कैसा रहा', 'आज कैसा रहा', 'aaj ka hisab', 'aaj ka hisaab', 'hisab sunao', 'hisaab sunao', "today's summary", 'todays summary', 'day summary', 'daily summary', 'how was today', 'summary sunao', 'summary batao', 'summary bolo',
+    'aaj ka summary', 'aaj ki summary', 'din ka summary', 'समरी सुनाओ', 'समरी बताओ', 'आज का समरी', 'आज की समरी', 'दिन का समरी']),
+  hisab: N(['हिसाब', 'hisab', 'hisaab']),
+  dayWords: N(['आज', 'aaj', 'today', 'दिन', 'din', 'भर', 'bhar', 'पूरा', 'पूरे', 'pura', 'poora', 'भाई', 'bhai', 'भैया', 'bhaiya', 'यार', 'yaar', 'whole', 'the', 'day']),
+  // Small talk: answered politely, never treated as a failed command.
+  who: N(['who are you', 'what can you do', 'कौन हो', 'kaun ho', 'कौन हैं', 'kaun hain', 'क्या कर सकते', 'kya kar sakte']),
+  thanks: N(['thank you', 'thanks', 'thank', 'धन्यवाद', 'dhanyavaad', 'dhanyawad', 'शुक्रिया', 'shukriya', 'थैंक यू', 'थैंक्स']),
+  greet: N(['hi', 'hello', 'hey', 'हेलो', 'हैलो', 'हाय', 'namaste', 'नमस्ते', 'नमस्कार', 'namaskar', 'good morning', 'good evening', 'how are you',
+    'कैसे हो', 'kaise ho', 'कैसे हैं', 'kaise hain', 'क्या हाल है', 'kya haal hai', 'हाल चाल', 'haal chaal']),
+};
+// A line that names a medicine but is not a sale: advice questions, rules, chit-chat, the future.
+export const NOT_SALE = N(['मत', 'mat', 'सकते', 'सकता', 'sakte', 'sakta', 'बिक रही', 'बिकती', 'बिक रहा', 'bik rahi', 'आएगी', 'आएगा', 'आएंगे', 'कल', 'kal', 'tomorrow', 'खुराक', 'dose', 'dosage', 'साथ ले', 'with', 'can i', 'should', 'चाहिए क्या', 'बहुत']);
+export const MONTHS: Record<string, number> = {};
+[['जनवरी', 'jan', 'january'], ['फरवरी', 'feb', 'february'], ['मार्च', 'mar', 'march'], ['अप्रैल', 'apr', 'april'], ['मई', 'may'], ['जून', 'jun', 'june'],
+  ['जुलाई', 'jul', 'july'], ['अगस्त', 'aug', 'august'], ['सितंबर', 'सितम्बर', 'sep', 'sept', 'september'], ['अक्टूबर', 'अक्तूबर', 'oct', 'october'],
+  ['नवंबर', 'नवम्बर', 'nov', 'november'], ['दिसंबर', 'दिसम्बर', 'dec', 'december']].forEach((names, i) => names.forEach((n) => { MONTHS[normalize(n)] = i + 1; }));
+export const ENGLISH_I = new Set([normalize('आई')]);
+export const DALO = normalize('डालो');
+export const ASKED = N(['was asking', 'were asking', 'asked for', 'asking for', 'wanted', 'customer wanted', 'mang raha', 'maang raha', 'mang rahi', 'मांग रहा', 'माँग रहा', 'मांग रही', 'माँग रही', 'मांगा', 'माँगा', 'पूछ रहा', 'पूछ रही', 'puch raha', 'pooch raha']);
+// Words after a leading "डालो" that make it the medicine (a unit, out, missed, how much, have).
+export const DALO_CONTEXT = new Set(N(['पत्ते', 'पत्ता', 'पत्ती', 'गोली', 'strip', 'strips', 'patte', 'patta', 'goli', 'खत्म', 'khatam', 'नहीं', 'nahi', 'कितना', 'कितने', 'कितनी', 'kitna', 'kitne', 'बचा', 'बचे', 'bacha', 'है', 'hai', 'चाहिए', 'chahiye', 'दो', 'दे', 'stock', 'स्टॉक', 'ऑर्डर', 'order']));
+export const VERB_BEFORE_DO = new Set(['डाल', 'दे', 'कर', 'लिख', 'भेज', 'निकाल', 'रख', 'बता', 'दिखा', 'मंगा', 'मंगवा', 'जोड़', 'जोड', 'चढ़ा', 'चढा', 'dal', 'daal', 'de', 'kar', 'likh', 'bhej', 'nikal', 'rakh', 'bata', 'jod'].map(normalize));
+export const GENERIC_SUPPLIER = new Set(['pharma', 'pharmaceuticals', 'traders', 'trader', 'medicos', 'medico', 'medical', 'medicals', 'distributors', 'distributor', 'agencies', 'agency', 'enterprises', 'shree', 'shri', 'sri']);
+// Letter names as they come out of Hindi speech recognition: "टीएन 4410" is batch TN4410.
+export const LETTERS: [string, string][] = ([['डब्ल्यू', 'W'], ['डबल्यू', 'W'], ['क्यू', 'Q'], ['एक्स', 'X'], ['वाई', 'Y'], ['ज़ेड', 'Z'], ['जेड', 'Z'], ['एच', 'H'], ['एफ', 'F'], ['एल', 'L'], ['एम', 'M'],
+  ['एन', 'N'], ['एस', 'S'], ['आर', 'R'], ['आई', 'I'], ['टी', 'T'], ['बी', 'B'], ['सी', 'C'], ['डी', 'D'], ['जी', 'G'], ['जे', 'J'], ['के', 'K'], ['ओ', 'O'], ['पी', 'P'], ['यू', 'U'], ['वी', 'V'], ['ई', 'E'], ['ए', 'A']] as [string, string][])
+  .map(([h, l]): [string, string] => [normalize(h), l]).sort((a, b) => b[0].length - a[0].length);
+export const OPTION_WORDS = N(['वाला', 'वाली', 'वाले', 'wala', 'wali', 'option', 'ऑप्शन', 'नंबर', 'number', 'one', 'the', 'वो', 'जो', 'चुनो', 'चुनें', 'choose', 'select', 'लो', 'करो']);
+/** Ways of asking whether the shop has a medicine, or asking for one. */
+export const HAVE = N(['है क्या', 'hai kya', 'हैं क्या', 'मिलेगा', 'मिलेगी', 'milega', 'milegi', 'चाहिए', 'chahiye', 'available', 'do you have', 'have you got', 'दे दो', 'de do', 'दीजिए', 'देना', 'give', 'want', 'need', 'रखते हो', 'rakhte ho']);
+export const TELL = N(['बोल देना', 'बोल दो', 'बोलना', 'कह देना', 'कह दो', 'कहना', 'बता देना', 'बता दो', 'मंगवा', 'मंगा लो', 'bol dena', 'bol do', 'bolna', 'keh dena', 'kehna', 'tell', 'ask them']);
+export const NEW_CUSTOMER = N(['नया ग्राहक', 'नए ग्राहक', 'नई ग्राहक', 'naya grahak', 'new customer', 'add customer', 'add a customer', 'ग्राहक जोड़ो', 'ग्राहक जोड़ दो', 'grahak jodo', 'naya customer', 'customer add', 'नया कस्टमर', 'कस्टमर जोड़ो', 'कस्टमर ऐड', 'grahak add', 'new costumer']);
+export const NEW_SUPPLIER = N(['नया सप्लायर', 'नए सप्लायर', 'naya supplier', 'new supplier', 'add supplier', 'supplier add', 'नया डीलर', 'naya dealer', 'new dealer', 'add a supplier', 'सप्लायर जोड़ो', 'सप्लायर जोड़ दो', 'supplier jodo', 'नया डिस्ट्रीब्यूटर', 'new distributor']);
+export const NEW_MEDICINE = N(['नई दवा', 'नयी दवा', 'nayi dawa', 'nai dawa', 'new medicine', 'add medicine', 'add a medicine', 'दवा जोड़ो', 'दवा जोड़ दो', 'dawa jodo', 'नई दवाई']);
+export const RECORD_WORDS = new Set(N(['नया', 'नए', 'नई', 'नयी', 'naya', 'nayi', 'nai', 'new', 'add', 'a', 'ग्राहक', 'grahak', 'customer', 'सप्लायर', 'supplier', 'डिस्ट्रीब्यूटर', 'distributor',
+  'karo', 'kar', 'kardo', 'jodo', 'jod', 'dena', 'de', 'ka', 'ki', 'ke', 'karna', 'karni', 'pls', 'plz', 'bhai', 'bhaiya', 'कस्टमर', 'ऐड', 'एड', 'kastamar', 'dealer', 'डीलर',
+  'दवा', 'दवाई', 'dawa', 'medicine', 'जोड़ो', 'जोड़', 'जोड', 'jodo', 'जोड़नी', 'जोड़ना', 'जोड़ने', 'jodni', 'jodna', 'बनानी', 'बनाना', 'करनी', 'करना', 'चाहिए', 'chahiye', 'हैं', 'दो', 'दीजिए', 'करो', 'बनाओ', 'banao', 'का', 'की', 'के', 'नाम', 'naam', 'name', 'है', 'hai', 'named', 'called', 'please', 'प्लीज़', 'लिस्ट', 'में', 'list', 'to', 'the']));
+export const HONORIFIC_WORDS = N(['जी', 'ji', 'दीदी', 'didi', 'भैया', 'bhaiya', 'साहब', 'sahab']);
+// "कितना माल पड़ा है", "dolo kitna bacha": stock lying on the shelf is asked about, not arriving.
+export const LYING = N(['पड़ा', 'पडा', 'पड़ी', 'पडी', 'पड़े', 'पडे', 'pada', 'padi', 'pade', 'बचा', 'बचे', 'बची', 'bacha', 'bache', 'lying']);
+export const STOCK_WORDS = N(['stock', 'स्टॉक', 'माल', 'maal', 'inventory', 'medicine', 'medicines', 'दवा', 'दवाएं', 'दवाइयां', 'दवाइयाँ', 'दवाई', 'dawa', 'dawai', 'dawaiyan', 'सामान', 'saman', 'samaan']);
+export const SHOP_WORDS = N(['दुकान', 'dukaan', 'dukan', 'shop', 'store', 'medical']);
+export const ALL_WORDS = N(['क्या क्या', 'kya kya', 'सारा', 'सारी', 'सारे', 'saara', 'sara', 'sari', 'पूरा', 'पूरी', 'poora', 'pura', 'puri', 'full', 'all', 'total stock', 'stock value', 'टोटल स्टॉक', 'सब', 'sab',
+  'what all', 'which all', 'what medicines', 'which medicines', 'कितना माल', 'kitna maal', 'कितना स्टॉक', 'kitna stock', 'check', 'do we have', 'have we got', 'कौन कौन', 'kaun kaun']);
+// Said with or without a stock word ("kya kya khatam hone wala hai"); "कम है" alone could be a price or a bill.
+export const LOW_STRONG = N(['low stock', 'कम स्टॉक', 'स्टॉक कम', 'stock kam', 'खत्म होने', 'khatam hone', 'running low', 'running out']);
+export const LOW_WEAK = N(['कम है', 'कम हैं', 'kam hai', 'kam hain', 'कम बचा', 'kam bacha', 'कम बची', 'low']);
+export const MEDICINE_WORDS = N(['stock', 'स्टॉक', 'माल', 'maal', 'inventory', 'medicine', 'medicines', 'दवा', 'दवाएं', 'दवाइयां', 'दवाइयाँ', 'दवाई', 'dawa', 'dawai', 'dawaiyan']);
+// Wiping many records at once is never done by voice: one misheard line must not empty a shop.
+export const WIPE = N(['clear', 'delete', 'wipe', 'reset', 'erase', 'khali kar', 'खाली कर', 'empty', 'मिटा', 'मिटाओ', 'मिटा दो', 'mita', 'mitao', 'zero kar', 'ज़ीरो कर', 'जीरो कर', 'saaf kar', 'साफ कर']);
+export const TAKE_AWAY = N(['remove', 'hata', 'hatao', 'हटा', 'हटाओ', 'khatam kar', 'खत्म कर', 'nikal do', 'निकाल दो', 'maaf kar', 'माफ कर', 'माफ़ कर', 'band kar', 'बंद कर']);
+export const EVERY = N(['all', 'sab', 'सब', 'saara', 'sara', 'saari', 'sari', 'सारा', 'सारी', 'सारे', 'sare', 'poora', 'pura', 'पूरा', 'पूरी', 'everything', 'sab kuch', 'सब कुछ', 'entire', 'whole', 'every']);
+export const UDHAAR = N(['उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'udhaari', 'बकाया', 'bakaya']);
+export const CREDIT_W = N(['उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'udhaari', 'बकाया', 'bakaya', 'credit', 'dues', 'outstanding', 'owe', 'owes', 'owed']);
+export const CREDIT_ASK = N(['कितना', 'कितनी', 'कितने', 'kitna', 'kitni', 'kitne', 'how much', 'किसका', 'kiska', 'किसके', 'kiske', 'who owes', 'total', 'टोटल', 'कुल', 'kul', 'outstanding', 'pending', 'बाकी', 'baki', 'baaki']);
+export const ALL_SHOP = N(['सब', 'sab', 'सबका', 'sabka', 'सबकी', 'sabki', 'कुल', 'kul', 'total', 'टोटल', 'all', 'in all', 'customers', 'ग्राहकों', 'grahakon', 'सबसे', 'sabse', 'बाहर', 'bahar', 'market', 'दुकान', 'dukan', 'dukaan', 'pending', 'outstanding']);
+export const NOT_A_NAME = new Set(N(['कितना', 'कितनी', 'कितने', 'kitna', 'kitni', 'kitne', 'है', 'हैं', 'hai', 'बाकी', 'baki', 'baaki', 'कुल', 'kul', 'total', 'टोटल', 'सब', 'sab', 'सबका', 'sabka', 'सबकी', 'सारा', 'saara', 'all', 'is', 'due', 'how', 'much', 'pending', 'left', 'का', 'की', 'के', 'ka', 'ki', 'ke', 'उधार', 'उधारी', 'udhaar', 'udhar', 'udhari']));
+export const SALE_W = N(['सेल', 'sale', 'sales', 'बिक्री', 'bikri', 'कमाई', 'kamai', 'धंधा', 'धन्धा', 'dhandha', 'dhanda', 'collection', 'कलेक्शन', 'गल्ला', 'galla', 'बिका', 'bika', 'बिकी', 'biki', 'बिके', 'bike', 'बिकता', 'bikta', 'बिकती', 'bikti', 'sold', 'sell', 'sells', 'selling', 'business', 'बिज़नेस']);
+export const TOP_W = N(['सबसे ज्यादा', 'सबसे ज़्यादा', 'sabse zyada', 'sabse jyada', 'sabse jada', 'top', 'the most', 'best seller', 'best selling', 'most sold', 'zyada bikne', 'ज्यादा बिकने', 'ज़्यादा बिकने']);
+export const YESTERDAY = N(['कल', 'kal', 'yesterday']);
+export const FUTURE = N(['आना', 'aana', 'आएगा', 'aayega', 'आएगी', 'tomorrow', 'सुबह', 'subah', 'करेंगे', 'karenge', 'मिलेगा', 'milega', 'देना', 'dena']);
+export const WEEK = N(['7 दिन', 'सात दिन', '7 din', 'saat din', 'हफ्ते', 'हफ्ता', 'हफ़्ते', 'hafte', 'hafta', 'week', 'weekly']);
+export const MONTH = N(['महीने', 'महीना', 'mahine', 'mahina', 'month', 'monthly', '30 दिन', 'तीस दिन', '30 din']);
+export const ORDERED = N(['मंगवाई', 'मंगवाया', 'मंगवाए', 'मंगाई', 'मंगाया', 'mangwai', 'mangwaya', 'mangwaye', 'mangai', 'mangaya', 'ordered', 'pending order', 'order pending', 'on order']);
+export const CAN_DO = N(['what can you do', 'what all can you do', 'how can you help', 'what do you do', 'क्या क्या कर सकते', 'क्या क्या कर सकती', 'kya kya kar sakte', 'kya kya kar sakti', 'तुम क्या करते', 'आप क्या करते', 'tum kya karte', 'aap kya karte', 'features', 'feature', 'फीचर', 'फीचर्स', 'capabilities', 'kya kya hota', 'क्या क्या होता']);
+export const GENERIC = new Set(N(['दवा', 'दवाई', 'dawa', 'dawai', 'medicine', 'medicines', 'पत्ता', 'पत्ते', 'patta', 'patte', 'गोली', 'goli', 'tablet', 'strip', 'कुछ', 'kuch', 'एक', 'ek', 'वो', 'wo', 'वाली', 'वाला']));
+export const WHATSAPP = N(['whatsapp', 'व्हाट्सएप', 'वॉट्सऐप', 'व्हाट्सऐप', 'watsapp', 'whats app']);
+export const NAME_JOIN = N(['और', 'aur', 'and', 'एक', 'ek', 'one', 'भी', 'bhi']);
+export const BARE_WORDS = new Set(N(['भैया', 'bhaiya', 'please', 'प्लीज़', 'जी', 'ji', 'दे', 'दो', 'देना', 'dena', 'de', 'do', 'दीजिए', 'and', 'or', 'या', 'ya', 'bhi', 'भी', 'बस', 'bas', 'जल्दी', 'jaldi']));
