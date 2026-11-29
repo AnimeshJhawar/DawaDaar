@@ -52,3 +52,13 @@ describe('"Saved" with Undo after a change', () => {
     expect(ui.getUI().saved).toBeNull();
   });
 });
+
+describe('the owner can collapse the panel to a bar and expand it again', () => {
+  it('collapse() makes it compact, expand() brings the conversation back', () => {
+    expect(ui.getUI().compact).toBe(false);
+    ui.collapse();
+    expect(ui.getUI().compact).toBe(true);
+    ui.expand();
+    expect(ui.getUI().compact).toBe(false);
+  });
+});

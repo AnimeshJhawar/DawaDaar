@@ -70,6 +70,8 @@ export const resetTurns = () => { turnMark = lastActivity()?.id ?? null; newChat
 export const clearChat = () => { newChatAt = Date.now(); saveChat([]); set({ turns: [] }); };
 export const setSpokenPart = (spokenPart: number | null) => set({ spokenPart });
 export const expand = () => set({ compact: false });
+/** The owner folds the conversation into the slim bar; it keeps listening and talking. */
+export const collapse = () => set({ compact: true });
 export const addTurn = (turn: Turn) => {
   if (turn.who === 'me') turnMark = lastActivity()?.id ?? null;
   // The app's line keeps the card of the reply it came from (the voice says only the line).
