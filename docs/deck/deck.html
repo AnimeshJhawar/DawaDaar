@@ -351,6 +351,24 @@
   .chain .ourtag { vertical-align: 2px; }
   .chainnote { font-size: 17px; line-height: 1.45; color: var(--muted); margin-top: 18px; }
   .chainnote b { color: var(--ink); }
+  /* the name: logo above, English and Hindi on one left edge */
+  .wordmark { flex-direction: column; align-items: flex-start; gap: 16px; }
+  .wordmark img { width: 80px; height: 80px; border-radius: 20px; }
+  .wordmark .en { font-size: 100px; }
+  .hiline { margin-top: 4px; gap: 18px; align-items: baseline; }
+  .hiline .hi { font-size: 52px; }
+  .hiline .rule { display: none; }
+  .hiline .gloss { font-size: 22px; font-weight: 600; }
+  .bcard td.for { text-align: left !important; }
+  .title-slide { padding-top: 104px; padding-bottom: 70px; }
+  .slide.close { padding-top: 70px; padding-bottom: 80px; }
+  /* the name in both languages, side by side and the same size */
+  .bilogo { width: 76px; height: 76px; border-radius: 18px; border: 1px solid var(--line); background: var(--card); display: block; margin-bottom: 18px; }
+  .bi { display: grid; grid-template-columns: auto 3px auto; gap: 30px; align-items: start; justify-content: start; }
+  .bi .vr { align-self: stretch; background: var(--saffron); border-radius: 2px; }
+  .bi .nm { font-size: 76px; font-weight: 700; line-height: 1.05; letter-spacing: -0.01em; }
+  .bi .gl { font-size: 19px; font-weight: 600; color: var(--muted); margin-top: 6px; }
+  .bi .hd { font-size: 27px; font-weight: 700; line-height: 1.25; margin-top: 20px; max-width: 330px; }
   /* the mic drawn as one centred icon, at any size */
   .mic .dot { display: grid; place-items: center; flex: none; }
   .mic .dot::before, .mic .dot::after { content: none !important; }
@@ -369,11 +387,12 @@
   <div class="event">SCALER x WISPR FLOW: INDIA RUNS ON VOICE, HEALTHCARE ACCESS</div>
   <div class="t-grid">
     <div>
-      <div class="wordmark">
-        <img src="shots/mark-light.png" alt="DawaDaar logo">
-        <div><div class="en"><span class="dg">Dawa</span><span class="ds">Daar</span></div><div class="hiline"><span class="hi"><span class="dg">दवा</span><span class="ds">दार</span></span><span class="rule"></span><span class="gloss">keeper of medicines</span></div></div>
+      <img class="bilogo" src="shots/mark-light.png" alt="DawaDaar logo">
+      <div class="bi">
+        <div class="col"><div class="nm"><span class="dg">Dawa</span><span class="ds">Daar</span></div><p class="gl">keeper of medicines</p><p class="hd">A voice-first counter for India's small chemist.</p></div>
+        <div class="vr"></div>
+        <div class="col" lang="hi"><div class="nm"><span class="dg">दवा</span><span class="ds">दार</span></div><p class="gl">दवाओं का रखवाला</p><p class="hd">छोटे केमिस्ट का काउंटर, जो बोलकर चलता है।</p></div>
       </div>
-      <p class="tag" style="font-size:42px; margin-top:34px; line-height:1.18">A voice-first counter for India's small chemist.</p>
       <div class="langs" style="margin-top:22px"><span style="background:var(--green);color:#fff;border-color:var(--green)">No setup, no typing</span><span>Hindi, English, Hinglish</span><span>2.4 lakh medicines built in</span></div>
       <div class="teamrow">
         <div><div class="lab">Team</div><div class="val">J.O.A.T</div></div>
@@ -425,7 +444,7 @@
       <p class="step-lab">3. The root cause: stock kept by memory</p>
       <div class="big">80%</div>
       <p class="what"><span class="ourtag">Our research</span> of the 40+ owners we interviewed run stock on <b>books</b>, across 2,000 to 6,000 medicines. [9, 4]</p>
-      <div class="sub"><b>46.4%</b> lose ₹5,000 to ₹20,000 a month to stock and expiry losses. [1]</div>
+      <div class="sub"><span class="ourtag">Our research</span> <b>93%</b> of rural pharmacies we visited reorder only after a medicine runs out. [9]<br><b>46.4%</b> lose ₹5,000 to ₹20,000 a month to stock and expiry losses. [1]</div>
     </div>
   </div>
   <p class="chainnote">Essential medicines are available only <b>58%</b> of the time in private pharmacies, against WHO's 80% benchmark [2, 3]. Fix the record and the stockout can be seen before it happens.</p>
@@ -721,7 +740,7 @@
     <li style="font-size:13px; margin-bottom:7px">IAMAI and Kantar, Internet in India 2024 (Jan 2025): 98% use Indic languages online, 57% urban prefer them, 140M voice users; rural 55% (Business Standard).<span class="u" style="font-size:11px">iamai.in/sites/default/files/research/Kantar_%20IAMAI%20report_2024_.pdf</span></li>
     <li style="font-size:13px; margin-bottom:7px">Pharmabiz, Nov 2026: Marg ERP connects over 175,000 retail chemist shops.<span class="u" style="font-size:11px">pharmabiz.com/NewsDetails.aspx?aid=191778&amp;sid=1</span></li>
     <li style="font-size:13px; margin-bottom:7px">The Federal, Sep 2026, AIOCD: 12.5 lakh chemists, 9.8 lakh of them retailers.<span class="u" style="font-size:11px">thefederal.com/category/business/cctv-chemist-shops-rajiv-singhal-aiocd-256909</span></li>
-    <li style="font-size:13px; margin-bottom:7px">Team J.O.A.T, Round 1 interviews with 40+ pharmacy owners in Bengaluru, Bhopal, Gurgaon and Sehore, and A. Jhawar, MediTally research report (Indian Network for Impact): 80% manage on books; 5 to 6 missed requests a week, unrecorded.<span class="u" style="font-size:11px">docs.google.com/document/d/1DIbu2gsxtWd40EFaZcxnNR24zcvx9j-rEXa9x6tMpPo</span></li>
+    <li style="font-size:13px; margin-bottom:7px">Team J.O.A.T, Round 1 interviews with 40+ pharmacy owners in Bengaluru, Bhopal, Gurgaon and Sehore, and A. Jhawar, MediTally research report (Indian Network for Impact), fieldwork in rural Madhya Pradesh: 80% manage on books; 93% reorder only after running out; 5 to 6 missed requests a week, unrecorded.<span class="u" style="font-size:11px">docs.google.com/document/d/1DIbu2gsxtWd40EFaZcxnNR24zcvx9j-rEXa9x6tMpPo</span></li>
     <li style="font-size:13px; margin-bottom:7px">Competition Commission of India, market study of the pharmaceutical sector, 2021: about 9 lakh private retail chemists.<span class="u" style="font-size:11px">cci.gov.in (market study on the pharmaceutical sector in India)</span></li>
     <li style="font-size:13px; margin-bottom:7px">Pharmarack, Changing Dynamics of Indian Pharma Supply Chain, 2024: standalone 54%, chains 11.6%, online 2.5%, 60,000+ distributors.<span class="u" style="font-size:11px">ipa-india.org/wp-content/uploads/2024/09/ChangingDynamics-of-Indian-PharmaSupplychain-1.pdf</span></li>
     <li style="font-size:13px; margin-bottom:7px">Sarvam AI API pricing: speech to text ₹0.49/min; Bulbul v3 ₹3 per 1,000 characters (excl. GST).<span class="u" style="font-size:11px">sarvam.ai/api-pricing</span></li>
@@ -736,9 +755,11 @@
 <section class="slide close" style="justify-content:center">
   <div style="display:grid; grid-template-columns:1fr 244px; gap:70px; align-items:center; margin-top:-24px">
     <div>
-      <div class="wordmark">
-        <img src="shots/mark-light.png" alt="DawaDaar logo">
-        <div><div class="en"><span class="dg">Dawa</span><span class="ds">Daar</span></div><div class="hiline"><span class="hi"><span class="dg">दवा</span><span class="ds">दार</span></span><span class="rule"></span><span class="gloss">keeper of medicines</span></div></div>
+      <img class="bilogo" src="shots/mark-light.png" alt="DawaDaar logo">
+      <div class="bi">
+        <div class="col"><div class="nm"><span class="dg">Dawa</span><span class="ds">Daar</span></div><p class="gl">keeper of medicines</p></div>
+        <div class="vr"></div>
+        <div class="col" lang="hi"><div class="nm"><span class="dg">दवा</span><span class="ds">दार</span></div><p class="gl">दवाओं का रखवाला</p></div>
       </div>
       <p style="font-size:44px; font-weight:700; line-height:1.15; margin-top:30px"><span class="green">बोलिए।</span> DawaDaar writes it down.</p>
       <div class="links" style="margin-top:26px; font-size:22px; row-gap:10px">
@@ -747,7 +768,6 @@
         <span class="k">Team</span><span class="v">J.O.A.T</span>
         <span class="k">Participants</span><span class="v">Ritwija Deep and Animesh Jhawar</span>
       </div>
-      <div class="mic" style="position:static; margin-top:30px; font-size:32px; padding:12px 30px 12px 14px"><span class="dot" style="width:50px;height:50px"><svg viewBox="0 0 24 24" width="56%" height="56%" fill="none" style="stroke:var(--saffron)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5 10.5v.5a7 7 0 0 0 14 0v-.5"/><path d="M12 18v3.5"/></svg></span>बोलिए</div>
     </div>
     <div style="border:10px solid var(--ink); border-radius:38px; overflow:hidden; box-shadow:0 18px 40px rgba(29,27,22,0.22); background:var(--card)"><img src="shots/phone-home.png" alt="DawaDaar on a phone" style="display:block; width:100%; height:auto"></div>
   </div>
