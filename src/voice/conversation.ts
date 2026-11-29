@@ -268,10 +268,15 @@ export function tapPress(intent: Intent): Reply {
 function route(i: Intent): Reply {
   if (i.type !== 'unclear') fails = 0;
   switch (i.type) {
-    case 'bill.add':
+    case 'bill.add': {
       // A new bill (the last one saved or cancelled) starts with no customer unless this line names one.
       if (!store.getState().openBill.length) billFor = i.customerName ?? null; else if (i.customerName) billFor = i.customerName;
-      return addItems(i.items, 0);
+      const r = addItems(i.items, 0);
+      if (!i.unknown?.length) return r;
+      const names = i.unknown.join(', ');
+      return { ...r, text: `${r.text} ${L(`"${names}" दुकान की लिस्ट में नहीं है, पूछने के लिए "${names} है क्या" बोलिए।`, `"${names}" is not on the shop's list; say "${names} hai kya" to check it.`)}` };
+    }
+    case 'bill.send': return sendLastBill();
     case 'bill.remove': store.removeFromBill(i.medicine.id); return prefix(L(`${name(i.medicine)} हटा दी।`, `Removed ${name(i.medicine)}.`), billSummary());
     case 'bill.total': return billSummary();
     case 'bill.cancel':
@@ -347,6 +352,11 @@ function route(i: Intent): Reply {
       return askText(() => L('कौन सी दवा? नाम बोलिए।', 'Which medicine? Say its name.'), () => newMedicineForm(heard));
     case 'chat':
       if (i.kind === 'thanks') return reply('आपका स्वागत है!', "You're welcome!");
+      if (i.kind === 'can') return reply(
+        `मैं बोलकर दुकान चलाता हूँ: बिल बनाना और व्हाट्सएप पर भेजना, जो दवा नहीं है उसे मिस नोट करना, माल आया तो स्टॉक में चढ़ाना, ऑर्डर लिस्ट बनाना, उधार लिखना, नए ग्राहक और दवा जोड़ना, और आज का हिसाब सुनाना। पैसा और माल सिर्फ़ आपकी हाँ पर बदलता है। बोलिए, जैसे ${example('hi')} या "आज का हिसाब"।`,
+        `I run the shop by voice: bills and sending them on WhatsApp, noting medicines you did not have, stock in, the order list, udhaar, adding customers and medicines, and reading out today's summary. Money and stock change only on your "yes". Try ${example('en')} or "today's summary".`,
+        { again: true });
+      if (i.kind === 'which') return reply(`कौन सी दवा? नाम बोलिए, जैसे ${example('hi')}।`, `Which medicine? Say its name, like ${example('en')}.`, { again: true });
       if (i.kind === 'who') return reply(`मैं दवादार हूँ, आपकी दुकान का सहायक। बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालता हूँ। जैसे ${example('hi')}।`, `I'm Dawadar, your shop assistant. I handle bills, stock, orders and udhaar by voice. Try ${example('en')}.`, { again: true });
       return reply(`नमस्ते! मैं ठीक हूँ। बोलिए क्या करना है, जैसे ${example('hi')} या "स्टॉक दिखाओ"।`, `Hello! I'm good. Tell me what to do, like ${example('en')} or "show stock".`, { again: true });
     case 'unclear': {
@@ -624,6 +634,23 @@ function fixShort(): string | null {
   return L(`${names} का स्टॉक कम है, बिल उतना कर दिया।`, `Not enough ${names} in stock, so the bill was reduced.`);
 }
 
+/** The bill as a WhatsApp message (the owner picks the customer's chat and sends it). */
+function billLink(bill: { at: number; lines: { medicineId: string; qty: number; amount: number }[]; total: number; payment: Payment }): string {
+  const s = store.getState();
+  const lines = bill.lines.map((l) => { const m = s.meds.find((x) => x.id === l.medicineId); return m ? `${m.name} x ${qtyLabel(m, l.qty)}: ${money(l.amount)}` : ''; }).filter(Boolean);
+  const text = `${s.shopName}\n${new Date(bill.at).toLocaleString('en-IN')}\n${lines.join('\n')}\nTotal: ${money(bill.total)} (${bill.payment})`;
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
+/** "बिल भेज दो": the last saved bill, to send on WhatsApp. An open bill is finished first. */
+function sendLastBill(): Reply {
+  const s = store.getState();
+  if (s.openBill.length) return prefix(L('पहले बिल पूरा करें: नकद, UPI या उधार?', 'Finish the bill first: cash, UPI or udhaar?'), billSummary());
+  const last = [...s.bills].sort((a, b) => b.at - a.at)[0];
+  if (!last) return reply('अभी कोई बिल नहीं बना है।', 'No bill has been made yet.');
+  return reply(`पिछला बिल, ${money(last.total)}। व्हाट्सएप बटन दबाइए और ग्राहक की चैट चुनिए।`, `The last bill, ${money(last.total)}. Tap the WhatsApp button and pick the customer's chat.`, { share: billLink(last), nav: 'bill' });
+}
+
 function confirmSave(payment: Payment, customerId: string | null, who: string | null): Reply {
   const note = fixShort();
   if (note && !store.getState().openBill.length) return reply(`${note} बिल खाली है।`, `${note} The bill is empty.`, { nav: 'bill' });
@@ -637,10 +664,7 @@ function confirmSave(payment: Payment, customerId: string | null, who: string | 
       if (store.priceOpenBill().short > 0 || store.openBillTotal() !== total) return prefix(L('बिल बदल गया है।', 'The bill has changed.'), confirmSave(payment, customerId, who));
       const bill = store.finishBill(payment, customerId);
       if (!bill) return reply('बिल सेव नहीं हो सका, स्टॉक देखिए।', 'The bill could not be saved. Please check the stock.', { nav: 'bill' });
-      const s = store.getState();
-      const lines = bill.lines.map((l) => { const m = s.meds.find((x) => x.id === l.medicineId)!; return `${m.name} x ${qtyLabel(m, l.qty)}: ${money(l.amount)}`; });
-      const text = `${s.shopName}\n${new Date(bill.at).toLocaleString('en-IN')}\n${lines.join('\n')}\nTotal: ${money(bill.total)} (${payment})`;
-      return reply(`बिल सेव हुआ, ${money(bill.total)}।`, `Bill saved, ${money(bill.total)}.`, { share: `https://wa.me/?text=${encodeURIComponent(text)}`, nav: 'bill' });
+      return reply(`बिल सेव हुआ, ${money(bill.total)}।`, `Bill saved, ${money(bill.total)}.`, { share: billLink(bill), nav: 'bill' });
     },
     () => reply('ठीक है, बिल अभी खुला है।', 'OK, the bill is still open.'),
   );

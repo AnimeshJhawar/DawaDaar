@@ -1,5 +1,5 @@
 import type { Product } from './catalogue';
-import { findMedicine, matchName, nameInText, neverMedicine, normalize, SURE, wordScore, type MedMatch } from './match';
+import { findMedicine, isNeverMedicine, matchName, nameInText, neverMedicine, normalize, SURE, wordScore, type MedMatch } from './match';
 import { readNumber } from './numbers';
 import type { Medicine, SaleUnit, Screen } from './types';
 
@@ -25,7 +25,7 @@ export type Payment = 'cash' | 'upi' | 'udhaar';
 export type BillItem = { medicine: Medicine; qty: number; unit: SaleUnit; sure: boolean };
 
 export type Intent =
-  | { type: 'bill.add'; items: BillItem[]; customerName?: string }
+  | { type: 'bill.add'; items: BillItem[]; customerName?: string; unknown?: string[] }
   | { type: 'bill.remove'; medicine: Medicine }
   | { type: 'bill.total' }
   | { type: 'bill.pay'; payment: Payment; customerName: string | null }
@@ -51,7 +51,9 @@ export type Intent =
   | { type: 'qty'; qty: number; unit: SaleUnit }
   | { type: 'reply'; inStock: boolean }
   | { type: 'name'; name: string }
-  | { type: 'chat'; kind: 'greet' | 'thanks' | 'who' }
+  | { type: 'chat'; kind: 'greet' | 'thanks' | 'who' | 'can' | 'which' }
+  /** Send the customer their last bill (WhatsApp). */
+  | { type: 'bill.send' }
   | { type: 'brief' }
   /** notStocked.real: the strengths the brand really comes in (from the medicine catalogue), when known. */
   | { type: 'unclear'; guesses: Medicine[]; notStocked?: { medicine: Medicine; said: string; real?: number[] } }
@@ -552,7 +554,13 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
   }
   // A bare "हाँ" / "नहीं" with no question pending: say there is no question (never a guess, never the AI).
   const BARE = new Set([...W.yes, ...W.no, ...N(['जी', 'ji', 'ठीक', 'है', 'hai'])]);
-  if (line.size <= 2 && line.tokens.every((t) => BARE.has(t)) && (line.has(W.yes) || line.has(W.no))) return { type: line.has(W.no) ? 'no' : 'yes' };
+  if (line.size <= 4 && line.tokens.every((t) => BARE.has(t)) && (line.has(W.yes) || line.has(W.no))) return { type: line.has(W.no) ? 'no' : 'yes' };
+  // "what can you do", "features batao": what it does, with examples.
+  if (line.has(CAN_DO)) return { type: 'chat', kind: 'can' };
+  // "दवा", "पत्ता", "medicine" alone: ask which one.
+  if (line.size <= 2 && line.tokens.every((t) => GENERIC.has(t) || BARE.has(t))) return { type: 'chat', kind: 'which' };
+  // "बिल भेज दो", "send the bill", "व्हाट्सएप पर भेज दो" (not the order list): the customer's last bill.
+  if ((line.has(W.bill) && line.has(W.send)) || (line.has(WHATSAPP) && !line.has(W.orderW) && !line.has(W.list) && !line.has(N(['सप्लायर', 'supplier'])))) return { type: 'bill.send' };
   // "नया ग्राहक जोड़ो राहुल शर्मा", "add new supplier", "नई दवा जोड़ो meftal spas" (not a stock-in: "नई दवा X आई").
   if (!line.has(W.arrived) && !line.has(W.batch)) {
     const made = newRecord(line);
@@ -622,6 +630,11 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
     return { type: 'ambiguous', candidates: match.candidates, then: withMedicine(line, one(match.candidates[0], 1, [...match.used]), supplierSaid) };
   }
   let intent = withMedicine(line, match, supplierSaid);
+  // "दो पत्ते डोलो और एक meftal": a name after a quantity or "और" that is not the shop's is said back, never dropped.
+  if (intent.type === 'bill.add' || intent.type === 'many') {
+    const unknown = line.tokens.filter((t, i) => !match.used.has(i) && namedLater(line, i) && looksLikeName(t));
+    if (unknown.length) intent = withUnknown(intent, unknown);
+  }
   // "शर्मा जी को दो पत्ते टेल्मा": the bill is Sharma ji's, so "उधार" later needs no name.
   if (customerSaid && intent.type === 'bill.add') {
     const name = ctx.customers.find((x) => x.id === honorificName(line, ctx.customers))?.name;
@@ -694,4 +707,28 @@ function honorificName(line: Line, customers: { id: string; name: string }[]): s
 /** "आई थी क्या?", "aaya kya": asking whether something came, not saying it arrived. */
 function askedIfArrived(line: Line): boolean {
   return line.has(N(['क्या', 'kya', 'kyaa'])) && !firstNumber(line);
+}
+
+const CAN_DO = N(['what can you do', 'what all can you do', 'how can you help', 'what do you do', 'क्या क्या कर सकते', 'क्या क्या कर सकती', 'kya kya kar sakte', 'kya kya kar sakti', 'तुम क्या करते', 'आप क्या करते', 'tum kya karte', 'aap kya karte', 'features', 'feature', 'फीचर', 'फीचर्स', 'capabilities', 'kya kya hota', 'क्या क्या होता']);
+const GENERIC = new Set(N(['दवा', 'दवाई', 'dawa', 'dawai', 'medicine', 'medicines', 'पत्ता', 'पत्ते', 'patta', 'patte', 'गोली', 'goli', 'tablet', 'strip', 'कुछ', 'kuch', 'एक', 'ek', 'वो', 'wo', 'वाली', 'वाला']));
+const WHATSAPP = N(['whatsapp', 'व्हाट्सएप', 'वॉट्सऐप', 'व्हाट्सऐप', 'watsapp', 'whats app']);
+const NAME_JOIN = N(['और', 'aur', 'and', 'एक', 'ek', 'one', 'भी', 'bhi']);
+/** A word right after a quantity, a unit, "और" or "एक": where a medicine's name would be said. */
+function namedLater(line: Line, i: number): boolean {
+  const prev = line.tokens[i - 1];
+  return !!prev && (/^\d+$/.test(prev) || !!readNumber([prev], 0) || !!unitOf(prev) || NAME_JOIN.includes(prev));
+}
+/** Could be a medicine's name: not a number, unit, known word or common word, at least three letters. */
+function looksLikeName(t: string): boolean {
+  return !/^\d+$/.test(t) && !readNumber([t], 0) && !unitOf(t) && !isKnownWord(t) && !GENERIC.has(t) && !NAME_JOIN.includes(t)
+    && !BARE_WORDS.has(t) && t.replace(/[^a-zऀ-ॿ]/g, '').length >= 3 && !isNeverMedicine(t);
+}
+const BARE_WORDS = new Set(N(['भैया', 'bhaiya', 'please', 'प्लीज़', 'जी', 'ji', 'दे', 'दो', 'देना', 'dena', 'de', 'do', 'दीजिए', 'and', 'or', 'या', 'ya', 'bhi', 'भी', 'बस', 'bas', 'जल्दी', 'jaldi']));
+function withUnknown(i: Intent, unknown: string[]): Intent {
+  if (i.type === 'bill.add') return { ...i, unknown };
+  if (i.type === 'many') {
+    const at = i.intents.findIndex((x) => x.type === 'bill.add');
+    if (at >= 0) return { ...i, intents: i.intents.map((x, k) => (k === at ? withUnknown(x, unknown) : x)) };
+  }
+  return i;
 }
