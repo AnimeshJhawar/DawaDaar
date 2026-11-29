@@ -6,7 +6,7 @@ import { billsIn, periodRange, salesSummary, type Period } from '../../domain/pe
 import { balance } from '../../domain/ledger';
 import type { Medicine } from '../../domain/types';
 import { orderList } from './orders';
-import { L, lang, money, monthText, name, qtyLabel, reply, startOfDay } from '../say';
+import { L, lang, money, monthText, name, orderQtyLabel, qtyLabel, reply, startOfDay } from '../say';
 import type { Card, Reply } from '../say';
 import { confirm } from '../conversation';
 import { list, monthWords } from '../spoken';
@@ -48,8 +48,9 @@ export function stockAnswer(m: Medicine): Reply {
   const soonest = s.batches.filter((b) => b.medicineId === m.id && b.qty > 0).map((b) => b.expiry).sort()[0];
   const exp = soonest ? L(`, सबसे पास एक्सपायरी ${monthText(soonest)}`, `, earliest expiry ${monthText(soonest)}`) : '';
   const st = stockSummary(s.meds, s.batches).each.get(m.id)?.status;
+  const onOrder = s.orders.find((o) => o.medicineId === m.id && o.status === 'open');
   const card: Card = { kind: 'stock', name: name(m), qty: qtyLabel(m, q), expiry: soonest ? monthText(soonest) : null, status: q <= 0 ? 'out' : st === 'low' ? 'low' : 'ok' };
-  return q > 0 ? reply(`${m.nameHi}: ${qtyLabel(m, q)}${exp}।`, `${m.name}: ${qtyLabel(m, q)}${exp}.`, { card, nav: 'stock', spot: { kind: 'medicine', id: m.id } }) : reply(`${m.nameHi} स्टॉक में नहीं है।`, `${m.name} is out of stock.`, { card, nav: 'stock', spot: { kind: 'medicine', id: m.id } });
+  return q > 0 ? reply(`${m.nameHi}: ${qtyLabel(m, q)}${exp}।`, `${m.name}: ${qtyLabel(m, q)}${exp}.`, { card, nav: 'stock', spot: { kind: 'medicine', id: m.id } }) : reply(`${m.nameHi} स्टॉक में नहीं है।${onOrder ? ` ${orderQtyLabel(m, onOrder.qty)} ऑर्डर में हैं।` : ''}`, `${m.name} is out of stock.${onOrder ? ` ${orderQtyLabel(m, onOrder.qty)} are on order.` : ''}`, { card, nav: 'stock', spot: { kind: 'medicine', id: m.id } });
 }
 
 /** "DawaDaar speaks first": the day in one breath, from the shop's own records, ending with the order list. */

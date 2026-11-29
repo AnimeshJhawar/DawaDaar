@@ -69,7 +69,7 @@ export type Intent =
   /** notStocked.real: the strengths the brand really comes in (from the medicine catalogue), when known. */
   | { type: 'unclear'; guesses: Medicine[]; notStocked?: { medicine: Medicine; said: string; real?: number[] } }
   /** A real medicine from the catalogue that the shop does not stock (chosen from buttons). */
-  | { type: 'catalogue.add'; product: Product; heard: string; miss?: boolean }
+  | { type: 'catalogue.add'; product: Product; heard: string; miss?: boolean; stockin?: Extract<Intent, { type: 'stockin' }> }
   /** ordinal: chosen by position ("दूसरा वाला"), not by saying the option's own words. */
   | { type: 'pick'; index: number; ordinal: boolean }
   | { type: 'customer.add' | 'supplier.add'; name: string | null }

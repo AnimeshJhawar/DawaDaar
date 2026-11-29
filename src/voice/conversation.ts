@@ -10,7 +10,7 @@ import * as store from '../store/store';
 import type { RouteReq, Routed, Understood } from './brain';
 import { forget, recall, remember } from './memory';
 import { list, monthWords } from './spoken';
-import { addMedicineByVoice, addPerson, Find, newMedicineForm, offerAdd, offerAddOnly, onListAs, realNotStocked, swap, within } from './flows/catalogue';
+import { addMedicineByVoice, addPerson, Find, newMedicineForm, offerAdd, offerAddOnly, offerAddStock, onListAs, realNotStocked, stockFromCatalogue, swap, within } from './flows/catalogue';
 import { addItems, billSummary, meaningAnswer, pay, sendLastBill, setBillFor, withCustomer } from './flows/billing';
 import { stockInFlow, stockout } from './flows/stock';
 import { orderFlow, orderList } from './flows/orders';
@@ -201,6 +201,16 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
     const id = matchExample(text);
     const r = id ? byExample(id) : null;
     if (r) { turn++; return pickable(r); }
+  }
+  // Stock of a medicine not on the list: found in the catalogue and added in the same conversation (day-one setup).
+  if (intent.type === 'stockin' && !intent.medicine && intent.spokenName && !pending && find) {
+    const mine = ++turn;
+    const hit = await find(intent.spokenName.replace(/\s+(in|aaye|aaya)$/i, ''), true).catch(() => null);
+    if (turn !== mine) return { text: '', buttons: [], stale: true };
+    const own = hit?.picked ? onListAs(hit.picked) : null;
+    if (own) return press({ ...intent, medicine: own });
+    if (hit) return pickable(stockFromCatalogue(hit, intent));
+    return press(intent);
   }
   if (intent.type !== 'unclear' || pending || !s.meds.length) return press(intent);
   const mine = ++turn;
@@ -556,7 +566,7 @@ function routeOnce(i: Intent): Reply {
     }
     case 'many': queue = [...i.intents.slice(1), ...queue]; return route(i.intents[0]);
     case 'brief': return brief();
-    case 'catalogue.add': return i.miss === false ? offerAddOnly(i.product, i.heard) : offerAdd(i.product, i.heard);
+    case 'catalogue.add': return i.stockin ? offerAddStock(i.product, i.heard, i.stockin) : i.miss === false ? offerAddOnly(i.product, i.heard) : offerAdd(i.product, i.heard);
     case 'customer.add': return i.name ? addPerson('customer', i.name) : askText(() => L('ग्राहक का नाम बोलिए।', "What's the customer's name?"), () => addPerson('customer', heard));
     case 'supplier.add': return i.name ? addPerson('supplier', i.name) : askText(() => L('सप्लायर का नाम बोलिए।', "What's the supplier's name?"), () => addPerson('supplier', heard));
     case 'medicine.add':

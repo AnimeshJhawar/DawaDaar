@@ -5,6 +5,7 @@ import { findMedicine, matchName, normalize, SURE, wordScore } from '../../domai
 import type { Medicine } from '../../domain/types';
 import * as store from '../../store/store';
 import { orderFlow } from './orders';
+import { stockInFlow } from './stock';
 import { L, name, reply } from '../say';
 import type { Reply } from '../say';
 import { confirm, currentTurn, nextTurn, pickable, press, resetFails } from '../conversation';
@@ -29,6 +30,27 @@ export function offerAdd(p: Product, heard: string): Reply {
 }
 
 export type Find = (text: string, named?: boolean) => Promise<CatalogueHit | null>;
+
+type StockIn = Extract<Intent, { type: 'stockin' }>;
+/** Stock of a medicine not on the list: the real product from the catalogue, then the usual stock-in questions. */
+export function stockFromCatalogue(hit: CatalogueHit, si: StockIn): Reply {
+  resetFails();
+  if (hit.picked) return offerAddStock(hit.picked, hit.said, si);
+  const options = distinct(hit.products).slice(0, 4);
+  const brand = options[0].label.split(/[\s-]/)[0];
+  return reply(`${brand} की कौन सी आई?`, `Which ${brand} came in?`, {
+    buttons: options.map((p) => ({ label: p.label, intent: { type: 'catalogue.add', product: p, heard: hit.said, miss: false, stockin: si } as Intent })),
+  });
+}
+
+export function offerAddStock(p: Product, heard: string, si: StockIn): Reply {
+  const pack = p.unit === 'strip' ? L(`, ${p.packSize} का पत्ता`, `, ${p.packSize} per strip`) : '';
+  return confirm(
+    () => L(`${p.label} (${p.salt}${pack}, ₹${p.mrp}) दुकान की लिस्ट में नहीं है। लिस्ट में जोड़कर स्टॉक में लूँ?`, `${p.label} (${p.salt}${pack}, ₹${p.mrp}) is not on the shop's list. Add it and take the stock?`),
+    () => stockInFlow({ ...si, medicine: addFromCatalogue(p, heard), mrp: si.mrp ?? p.mrp }),
+    () => reply('ठीक है, नहीं जोड़ी।', 'OK, not added.'),
+  );
+}
 
 /** Latin names in title case ("rahul sharma" is Rahul Sharma); Devanagari as said. */
 const titled = (n: string) => n.replace(/[।.,!?]/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b[a-z]/g, (c) => c.toUpperCase());
