@@ -7,6 +7,7 @@ import { priceOpenBill, setBillQty, useAppState } from '../../store/store';
 import { qtyLabel } from '../../voice/conversation';
 import { money, startOfDay } from '../format';
 import { tap, useUI } from '../ui';
+import { PersonIcon } from '../Person';
 
 const step = (m: Medicine) => (m.unit === 'strip' ? m.packSize : 1);
 
@@ -86,10 +87,16 @@ export default function Bill() {
         {today.length === 0 && <p className="text-muted">{t('nothingYet', lang)}</p>}
         <ul className="space-y-2">
           {today.slice(0, 15).map((b) => (
-            <li key={b.id} className="flex items-center justify-between gap-2 rounded-xl border border-line bg-card px-3 py-2">
-              <span className="min-w-0">
-                <span className="block font-semibold">{money(b.total)} · {b.payment === 'cash' ? t('cash', lang) : b.payment === 'upi' ? 'UPI' : t('udhaar', lang)}</span>
-                <span className="block truncate text-xs text-muted">{new Date(b.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })} · {b.lines.map((l) => (lang === 'hi' ? med(l.medicineId).nameHi : med(l.medicineId).name)).join(', ')}</span>
+            <li key={b.id} className="flex items-center gap-3 rounded-xl border border-line bg-card px-3 py-2">
+              {/* Who the bill was for (founder, 29 Nov), the time, what was in it, the amount and how it was paid. */}
+              <PersonIcon size={36} tone={b.customerId ? 'bg-green/10 text-green' : 'bg-line text-muted'} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{s.customers.find((c) => c.id === b.customerId)?.name ?? (lang === 'hi' ? 'बिना नाम का ग्राहक' : 'Walk-in customer')}</span>
+                <span className="block truncate text-xs text-muted">{new Date(b.at).toLocaleTimeString(lang === 'hi' ? 'hi-IN' : 'en-IN', { hour: 'numeric', minute: '2-digit' })}, {b.lines.map((l) => (lang === 'hi' ? med(l.medicineId).nameHi : med(l.medicineId).name)).join(', ')}</span>
+              </span>
+              <span className="shrink-0 text-right">
+                <span className="block font-bold">{money(b.total)}</span>
+                <span className="block text-xs font-semibold text-muted">{b.payment === 'cash' ? t('cash', lang) : b.payment === 'upi' ? 'UPI' : t('udhaar', lang)}</span>
               </span>
               <a href={shareLink(b, s.shopName, med)} target="_blank" rel="noreferrer" aria-label={t('share', lang)} title={t('share', lang)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-line text-green"><Share2 size={18} /></a>
             </li>

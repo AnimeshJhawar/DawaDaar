@@ -30,21 +30,7 @@ function Legend({ lang }: { lang: 'hi' | 'en' }) {
     <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
       <span className="font-semibold text-ink">{L('रंग:', 'Colours:')}</span>
       {dot('bg-green', t('invOk', lang))}{dot('bg-amber', t('invLow', lang))}{dot('bg-danger', t('invOut', lang))}
-      <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0.5 rounded bg-ink/60" />{L('रेखा: दोबारा मंगाने का स्तर', 'Line: reorder level')}</span>
     </p>
-  );
-}
-
-/** How full the shelf is against the medicine's own reorder level: the mark is where it should be reordered. */
-function Gauge({ qty, reorderAt }: { qty: number; reorderAt: number }) {
-  const full = Math.max(reorderAt * 3, 1);
-  const fill = Math.min(qty / full, 1);
-  const tone = qty === 0 ? 'bg-danger' : qty < reorderAt ? 'bg-amber' : 'bg-green';
-  return (
-    <span className="relative block h-2 w-28 rounded-full bg-line" aria-hidden>
-      <span className={`absolute inset-y-0 left-0 rounded-full ${tone}`} style={{ width: `${Math.max(fill * 100, qty > 0 ? 4 : 0)}%` }} />
-      <span className="absolute -top-1 bottom-[-4px] w-0.5 rounded bg-ink/60" style={{ left: `${(reorderAt / full) * 100}%` }} />
-    </span>
   );
 }
 
@@ -65,6 +51,8 @@ export default function Stock() {
   }));
   const counts = { all: sum.all, low: sum.low.length, out: sum.out.length, expiring: sum.expiring };
   const totalValue = sum.value;
+  // Whole strips on the shelf, across every strip medicine (founder, 29 Nov: the count, not a bar).
+  const totalStrips = s.meds.filter((m) => m.unit === 'strip').reduce((n, m) => n + Math.floor((sum.each.get(m.id)?.qty ?? 0) / m.packSize), 0);
 
   const query = q.trim().toLowerCase();
   const name = (m: Medicine) => (lang === 'hi' ? m.nameHi : m.name);
@@ -113,7 +101,7 @@ export default function Stock() {
       {ui.form?.kind === 'medicine' && <MedicineForm key={JSON.stringify(ui.form.prefill)} prefill={ui.form.prefill} />}
       {ui.form?.kind === 'stockin' && <StockInForm key={JSON.stringify(ui.form.prefill)} prefill={ui.form.prefill} />}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-6">
         {FILTERS.map(([f, k]) => (
           <button key={f} onClick={() => setFilter(filter === f && f !== 'all' ? 'all' : f)} aria-pressed={filter === f}
             className={`rounded-2xl border p-3 text-left ${filter === f ? 'border-green bg-green/10' : 'border-line bg-card'}`}>
@@ -121,7 +109,11 @@ export default function Stock() {
             <span className="block text-sm text-muted">{t(k, lang)}</span>
           </button>
         ))}
-        <div className="col-span-2 rounded-2xl border border-line bg-card p-3 sm:col-span-1">
+        <div className="rounded-2xl border border-line bg-card p-3">
+          <span className="block text-2xl font-bold leading-tight">{new Intl.NumberFormat('en-IN').format(totalStrips)}</span>
+          <span className="block text-sm text-muted">{lang === 'hi' ? 'कुल पत्ते' : 'Total strips'}</span>
+        </div>
+        <div className="rounded-2xl border border-line bg-card p-3">
           <span className="block text-2xl font-bold leading-tight">{money(Math.round(totalValue))}</span>
           <span className="block text-sm text-muted">{t('invValue', lang)}</span>
         </div>
@@ -170,8 +162,9 @@ export default function Stock() {
                       </button>
                     </td>
                     <td className="py-2.5">
-                      <span className="block text-sm font-semibold">{x.qty === 0 ? t('outOfStock', lang) : qtyLabel(m, x.qty)}</span>
-                      <span title={`${t('invReorderAt', lang)}: ${qtyLabel(m, x.reorderAt)}`}><Gauge qty={x.qty} reorderAt={x.reorderAt} /></span>
+                      {/* The count itself, not a bar (founder, 29 Nov). */}
+                      <span className={`block font-bold ${x.qty === 0 ? 'text-danger' : x.status === 'low' ? 'text-amber' : ''}`}>{x.qty === 0 ? t('outOfStock', lang) : qtyLabel(m, x.qty)}</span>
+                      <span className="block text-xs text-muted">{t('invReorderAt', lang)}: {qtyLabel(m, x.reorderAt)}</span>
                     </td>
                     <td className="py-2.5">
                       <span className={`rounded-lg px-2 py-1 text-xs font-bold ${STATUS_CLASS[x.status]}`}>{t(STATUS_KEY[x.status], lang)}</span>
@@ -200,7 +193,7 @@ export default function Stock() {
                 <span className="min-w-0">
                   <span className="block font-semibold">{name(m)}</span>
                   <span className="block truncate text-sm text-muted">{m.salt}</span>
-                  <span className="mt-1.5 flex items-center gap-2"><Gauge qty={x.qty} reorderAt={x.reorderAt} /><span className={`whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-bold ${STATUS_CLASS[x.status]}`}>{t(STATUS_KEY[x.status], lang)}</span></span>
+                  <span className="mt-1.5 flex items-center gap-2"><span className={`whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-bold ${STATUS_CLASS[x.status]}`}>{t(STATUS_KEY[x.status], lang)}</span></span>
                 </span>
                 <span className="flex shrink-0 items-center gap-2 text-right">
                   <span>

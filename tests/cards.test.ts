@@ -59,7 +59,7 @@ describe('list, stock and udhaar cards', () => {
   it('an udhaar question carries the balance', async () => {
     const r = await say('शर्मा जी का कितना बाकी है');
     expect(r.card?.kind).toBe('udhaar');
-    if (r.card?.kind === 'udhaar') expect(r.text).toContain(String(r.card.balance));
+    if (r.card?.kind === 'udhaar') expect(r.text).toContain(new Intl.NumberFormat('en-IN').format(r.card.balance));
   });
   it('the order list and expiry answers carry lists', async () => {
     expect((await say('क्या एक्सपायर होने वाला है')).card?.kind).toBe('list');

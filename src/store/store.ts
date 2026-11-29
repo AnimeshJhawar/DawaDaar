@@ -236,9 +236,10 @@ export function markSent(orderIds: string[]) {
 }
 
 // ---------- people and money ----------
-export function addCustomer(name: string): Customer {
+export function addCustomer(name: string, phone: string | null = null): Customer {
   return update((s) => {
-    const c: Customer = { id: id(), name: name.trim(), phone: null };
+    const digits = phone?.replace(/\D/g, '').slice(-10) ?? '';
+    const c: Customer = { id: id(), name: name.trim(), phone: digits.length === 10 ? digits : null };
     s.customers.push(c);
     log(s, `नया ग्राहक: ${c.name}`, `New customer: ${c.name}`, { kind: 'remove', coll: 'customers', id: c.id });
     return c;
