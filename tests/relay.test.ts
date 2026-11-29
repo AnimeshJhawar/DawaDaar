@@ -267,6 +267,13 @@ describe('speech to text: Sarvam first, Groq Whisper when it fails (29 Nov)', ()
     expect(form.get('file')).toBeInstanceOf(Blob);
     expect(String(r.body)).not.toContain('sv');
   });
+  it("sends Chrome's recording as plain audio/webm (Sarvam rejects 'audio/webm;codecs=opus', found in the live run)", async () => {
+    const m = replying(sarvamOk('x'));
+    const h = createHandler({ fetchImpl: m.fetchImpl, env: { SARVAM_API_KEY: 'sv' } });
+    await h({ method: 'POST', path: '/api/transcribe', ip: '1', body: '', raw: audio, query: '', type: 'audio/webm;codecs=opus' });
+    const file = (m.calls[0].init.body as FormData).get('file') as Blob;
+    expect(file.type).toBe('audio/webm');
+  });
   it('falls back to Groq Whisper with a mixed-language hint when Sarvam fails', async () => {
     const m = replying((url) => (url.includes('groq') ? new Response(JSON.stringify({ text: 'Medical Store में क्या क्या stock है' }), { status: 200 }) : undefined));
     const r = await hear(createHandler({ fetchImpl: m.fetchImpl, env: { SARVAM_API_KEY: 'sv', LLM_API_KEY: 'gq' } }));

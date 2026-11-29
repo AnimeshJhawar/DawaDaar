@@ -95,7 +95,9 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     if (voiceLimited(ip)) return json(429, { error: 'too many lines, wait a minute' });
     const terms = (new URLSearchParams(query || '').get('terms') || '').split(',')
       .map((x) => x.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40)).filter(Boolean).slice(0, 50);
-    const blob = new Blob([raw], { type: type || 'audio/webm' });
+    // "audio/webm;codecs=opus" (what Chrome records) is refused by Sarvam; the bare type is accepted.
+    type = String(type || 'audio/webm').split(';')[0].trim();
+    const blob = new Blob([raw], { type });
     const file = /mp4|m4a|aac/.test(type) ? 'audio.mp4' : /wav/.test(type) ? 'audio.wav' : /ogg/.test(type) ? 'audio.ogg' : 'audio.webm';
     if (sarvamKey) {
       const t0 = now();
