@@ -296,3 +296,33 @@ describe('the conversation ends when the panel closes by itself (final review, i
     expect(conv.handle('इसको order book में डाल दो').text).toMatch(/किस दवा|किस बारे/);
   });
 });
+
+describe('talking over DawaDaar (founder, 29 Nov: "I can talk if I want to interrupt")', () => {
+  it('a voice while it speaks stops the speech and it listens', async () => {
+    let onVoice: () => void = () => {};
+    let endSpeech: () => void = () => {};
+    const log: string[] = [];
+    const deps: SessionDeps = {
+      speak: (text) => { log.push(`speak:${text}`); return new Promise<void>((r) => { endSpeech = r; }); },
+      stopSpeaking: () => { log.push('stopSpeaking'); endSpeech(); },
+      listen: () => { log.push('listen'); return { done: new Promise<ListenResult>(() => {}), stop: () => {} }; },
+      canListen: () => true,
+      run: (text) => conv.handle(text),
+      expectsMore: () => false,
+      greeting: () => 'नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?',
+      lang: () => 'hi',
+      onStatus: () => {}, onTurn: () => {}, onInterim: () => {}, onNotice: () => {},
+      cancel: () => {},
+      wait: async () => {},
+      watchVoice: (cb) => { onVoice = cb; log.push('watch'); return () => log.push('unwatch'); },
+    };
+    const s = sess.createSession(deps);
+    s.open();
+    await settle();
+    expect(log).toEqual(['watch', 'speak:नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकती हूँ?']);
+    onVoice();
+    await settle();
+    expect(log.slice(2)).toEqual(['stopSpeaking', 'unwatch', 'listen']);
+    expect(s.status()).toBe('listening');
+  });
+});

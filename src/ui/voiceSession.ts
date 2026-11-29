@@ -1,10 +1,10 @@
 import { getState } from '../store/store';
-import { cancelPending, endConversation, getPending, handleAsync, setVoiceSession } from '../voice/conversation';
+import { cancelPending, endConversation, getPending, handleAsync, quickTurn, setVoiceSession } from '../voice/conversation';
 import { route } from '../voice/brain';
 import { catalogueFor } from './catalogue';
 import { createSession, voiceActive } from '../voice/session';
 import { beep, canListen, listenOnce, onVoiceStuck, speakAsync } from '../voice/speech';
-import { canRecord, cloudListen, cloudSpeak, loadEngines, shopTerms, stopCloudSpeaking, voiceEngines, warmSpeech } from '../voice/cloud';
+import { canRecord, cloudListen, cloudSpeak, loadEngines, shopTerms, stopCloudSpeaking, voiceEngines, warmSpeech, watchVoice } from '../voice/cloud';
 import { getOwner } from '../data/profile';
 import { greetingText } from '../voice/greeting';
 import { addTurn, connectAssistant, resetTurns, say, setInterim, setNotice, setSpokenPart, setStatus, showReply } from './ui';
@@ -40,7 +40,7 @@ export const assistant = createSession({
   listen: (onInterim) => {
     beep();
     const s = getState();
-    return useCloudEars() ? cloudListen(lang(), onInterim, shopTerms(s.meds)) : listenOnce(lang(), onInterim);
+    return useCloudEars() ? cloudListen(lang(), onInterim, shopTerms(s.meds), quickTurn) : listenOnce(lang(), onInterim);
   },
   canListen: () => canListen() || useCloudEars(),
   run: async (text) => { const r = await handleAsync(text, route, catalogueFor); if (!r.stale) showReply(r); return r; },
@@ -52,6 +52,8 @@ export const assistant = createSession({
   onInterim: setInterim,
   onNotice: setNotice,
   cancel: endConversation,
+  // Talking over DawaDaar interrupts it (founder, 29 Nov), where the browser can record.
+  watchVoice: canRecord() ? watchVoice : undefined,
   wait: (ms) => new Promise((r) => setTimeout(r, ms)),
 });
 

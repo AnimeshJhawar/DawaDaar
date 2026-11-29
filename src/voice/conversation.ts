@@ -465,6 +465,15 @@ function byExample(id: string): Reply | null {
   return null;
 }
 
+/** Complete, short turns: an answer, a payment, a screen, a question. Anything that may go on ("दो पत्ते डोलो...") is not. */
+const QUICK = new Set<Intent['type']>(['yes', 'no', 'pick', 'chose', 'qty', 'bill.pay', 'bill.cancel', 'bill.total', 'nav', 'ask.stock', 'ask.stockAll', 'ask.sales', 'ask.expiry', 'ask.udhaar', 'ask.udhaarAll', 'brief', 'order.list', 'chat']);
+/** Whether these words, as heard so far, are a complete short turn, so listening can end sooner (founder, 29 Nov). */
+export function quickTurn(text: string): boolean {
+  if (!text.trim()) return false;
+  const s = store.getState();
+  return QUICK.has(interpret(text, { pending: pending?.parse ?? null, meds: s.meds, customers: s.customers, suppliers: s.suppliers }).type);
+}
+
 /** Intents that only show or tell: an AI reading of one of these runs without "सही है?". */
 const READ_ONLY = new Set<Intent['type']>(['nav', 'ask.stock', 'ask.stockAll', 'ask.sales', 'ask.expiry', 'ask.substitute', 'ask.udhaar', 'ask.udhaarAll', 'brief', 'bill.total', 'chat', 'refuse']);
 

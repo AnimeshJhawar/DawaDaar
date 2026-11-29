@@ -22,7 +22,9 @@ type Step = 'wait' | 'end' | 'none';
  * Decides from loudness samples when a turn is over: about 1.4 s after the last words, not at a breath mid-sentence.
  * The first 300 ms set the room's noise level, so a fan or traffic is not taken for speech.
  */
-export function endpointer({ quietMs = QUIET_MS, noSpeechMs = NO_SPEECH_MS, maxMs = 20_000 } = {}) {
+/** quietMs may be a function: a complete short turn ("हाँ", "नकद") ends sooner than one that may go on (founder, 29 Nov). */
+export function endpointer({ quietMs = QUIET_MS as number | (() => number), noSpeechMs = NO_SPEECH_MS, maxMs = 20_000 } = {}) {
+  const quiet = () => (typeof quietMs === 'function' ? quietMs() : quietMs);
   let t0: number | null = null;
   let floor = 0;
   const calib: number[] = [];
@@ -42,7 +44,7 @@ export function endpointer({ quietMs = QUIET_MS, noSpeechMs = NO_SPEECH_MS, maxM
       }
       const loud = level > Math.max(0.02, floor * 2.5);
       if (loud) { started = true; lastLoud = t; } else floor = floor * 0.95 + level * 0.05;
-      if (started && t - lastLoud >= quietMs) return 'end';
+      if (started && t - lastLoud >= quiet()) return 'end';
       if (!started && t - t0 >= noSpeechMs) return 'none';
       return 'wait';
     },
@@ -172,6 +174,59 @@ export async function cloudSpeak(text: string, lang: Lang, onPart: (i: number | 
   } finally { if (mine === speaking) onPart(null); }
 }
 
+/**
+ * Notices a person talking over DawaDaar's own voice (founder, 29 Nov). The first warmMs learn how loud its own voice
+ * comes back through the mic; after that, a voice clearly louder than that (ratio, and at least min) for holdMs counts.
+ * A cough or a tap is shorter than holdMs and does not.
+ */
+export function voiceOver({ warmMs = 400, holdMs = 300, ratio = 2.5, min = 0.08 } = {}) {
+  let t0: number | null = null;
+  let echo = 0;
+  let since: number | null = null;
+  return {
+    /** Nothing is playing (waiting for the audio, or the pause between sentences): learn the echo again when it plays. */
+    reset() { t0 = null; echo = 0; since = null; },
+    push(t: number, level: number): boolean {
+      if (t0 === null) t0 = t;
+      if (t - t0 < warmMs) { echo = Math.max(echo, level); return false; }
+      const loud = level > Math.max(min, echo * ratio);
+      if (!loud) { since = null; echo = Math.max(echo * 0.98, Math.min(level, echo * 1.2)); return false; }
+      since ??= t;
+      return t - since >= holdMs;
+    },
+  };
+}
+
+/** Listens while DawaDaar speaks and calls onVoice once if someone talks over it; returns a stop function. */
+export function watchVoice(onVoice: () => void): () => void {
+  let stopped = false;
+  const release: (() => void)[] = [];
+  void (async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      release.push(() => stream.getTracks().forEach((t) => t.stop()));
+      if (stopped) return;
+      const ctx = new AudioContext();
+      release.push(() => { void ctx.close(); });
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      const buf = new Float32Array(analyser.fftSize);
+      const d = voiceOver();
+      const tick = setInterval(() => {
+        // Only while a sentence is actually playing: before the audio arrives the mic hears silence, not the echo.
+        if (!playing) { d.reset(); return; }
+        analyser.getFloatTimeDomainData(buf);
+        let sum = 0;
+        for (const v of buf) sum += v * v;
+        if (d.push(performance.now(), Math.sqrt(sum / buf.length)) && !stopped) { stopped = true; clearInterval(tick); onVoice(); }
+      }, 50);
+      release.push(() => clearInterval(tick));
+    } catch { /* no mic access while speaking: tapping or Space still interrupts */ }
+  })();
+  return () => { stopped = true; for (const r of release) { try { r(); } catch { /* already released */ } } };
+}
+
 export const canRecord = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
 
 /** What a turn reports: brain's text, else the browser's words; a network failure is said as one (review 29 Nov). */
@@ -187,12 +242,20 @@ export function turnResult(spoke: boolean, heard: ListenResult, transcript: stri
  * and meanwhile runs the browser's recognizer for live words and as the fallback text. stop() ends the turn and uses
  * what was said; cancel() (the panel closing) throws it away and sends nothing.
  */
-export function cloudListen(lang: Lang, onInterim: (t: string) => void, terms: string[]): { done: Promise<ListenResult>; stop(): void; cancel(): void } {
+/** How long a complete short turn waits for quiet before it ends (the rest wait QUIET_MS). */
+export const QUICK_MS = 700;
+
+/**
+ * quick: whether the words heard so far are a complete short turn ("हाँ", "नकद", "दूसरा", a screen, a question): then
+ * the turn ends after QUICK_MS of quiet instead of QUIET_MS. The live words come from the browser's recognizer.
+ */
+export function cloudListen(lang: Lang, onInterim: (t: string) => void, terms: string[], quick: (t: string) => boolean = () => false): { done: Promise<ListenResult>; stop(): void; cancel(): void } {
   let state: 'live' | 'stop' | 'cancel' = 'live';
   /** Read through a function: stop() and cancel() change it while the turn is awaiting. */
   const now = () => state;
   let wake: () => void = () => {};
-  const say = (t: string) => { if (now() !== 'cancel') onInterim(t); };
+  let complete = false;
+  const say = (t: string) => { if (now() !== 'cancel') { complete = quick(t); onInterim(t); } };
   const done = (async (): Promise<ListenResult> => {
     let stream: MediaStream;
     try {
@@ -218,7 +281,7 @@ export function cloudListen(lang: Lang, onInterim: (t: string) => void, terms: s
       analyser.fftSize = 1024;
       ctx.createMediaStreamSource(stream).connect(analyser);
       const buf = new Float32Array(analyser.fftSize);
-      const ep = endpointer();
+      const ep = endpointer({ quietMs: () => (complete ? QUICK_MS : QUIET_MS) });
       rec.start(250);
       const how = await new Promise<'end' | 'none' | 'stop'>((resolve) => {
         const tick = setInterval(() => {

@@ -24,6 +24,8 @@ export type SessionDeps = {
   onNotice(n: SessionNotice): void;
   /** Drops a half-asked conversation question. */
   cancel(): void;
+  /** While DawaDaar speaks: calls onVoice if someone talks over it; returns a stop function (optional). */
+  watchVoice?(onVoice: () => void): () => void;
   wait(ms: number): Promise<void>;
 };
 
@@ -64,7 +66,9 @@ export function createSession(d: SessionDeps) {
     if (!alive(g)) return;
     set('speaking');
     d.onTurn('app', text);
-    await d.speak(text);
+    // Talking over DawaDaar interrupts it, as a tap does: the speech stops and it listens (founder, 29 Nov).
+    const unwatch = mode === 'voice' && d.watchVoice ? d.watchVoice(() => { if (status === 'speaking' && alive(g)) { listenNext = true; d.stopSpeaking(); } }) : null;
+    try { await d.speak(text); } finally { unwatch?.(); }
   }
 
   async function finish(g: number, r: Reply) {
