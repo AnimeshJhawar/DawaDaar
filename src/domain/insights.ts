@@ -1,3 +1,4 @@
+import { periodRange, type Period, type Range } from './periods';
 import type { Bill, Demand, Medicine } from './types';
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -41,3 +42,24 @@ export function mostMissed(demand: Demand[], meds: Medicine[], n = 5): { medicin
     .sort((a, b) => b.count - a.count)
     .slice(0, n);
 }
+
+/** Sales per hour of the day (0 to 23) for bills already filtered to a day. */
+export function salesByHour(bills: Bill[]): { hour: number; total: number; count: number }[] {
+  const rows = Array.from({ length: 24 }, (_, hour) => ({ hour, total: 0, count: 0 }));
+  for (const b of bills) {
+    const row = rows[new Date(b.at).getHours()];
+    row.total = Math.round((row.total + b.total) * 100) / 100;
+    row.count += 1;
+  }
+  return rows;
+}
+
+const PERIOD_DAYS: Record<Period, number> = { today: 1, yesterday: 1, week: 7, month: 30 };
+
+/** The same stretch of time one period earlier: today so far against yesterday up to the same hour, a week against the week before. */
+export const previousRange = (p: Period, now: Date = new Date()): Range =>
+  periodRange(p, new Date(now.getFullYear(), now.getMonth(), now.getDate() - PERIOD_DAYS[p], now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds()));
+
+/** Whole-number percent change, or null when there is nothing to compare with. */
+export const changePct = (current: number, previous: number): number | null =>
+  previous > 0 ? Math.round(((current - previous) / previous) * 100) : null;

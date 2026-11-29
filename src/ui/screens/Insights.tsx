@@ -1,78 +1,116 @@
-// Reports as a small dashboard (founder, 29 Nov: "not looking like a CRM"): the week in numbers, how people paid,
-// what sold, what patients asked for and did not get, and who the regular customers are.
-import { ClipboardPlus, Mic } from 'lucide-react';
+// Reports as a small dashboard: pick a period, and every card follows it. Sales in numbers and by day (or by hour
+// for a single day), how people paid, what sold, what patients asked for and did not get, and the regular customers.
+// Credit due is always the current balance, since it is owed now whatever the period.
+import { useState } from 'react';
+import { ArrowDown, ArrowUp, ClipboardPlus, Mic } from 'lucide-react';
 import { balance } from '../../domain/ledger';
-import { mostMissed, salesByDay, topSellers } from '../../domain/insights';
+import { changePct, mostMissed, previousRange, salesByDay, salesByHour, topSellers } from '../../domain/insights';
+import { billsIn, periodRange, salesSummary, type Period } from '../../domain/periods';
 import { t } from '../../i18n/strings';
 import { useAppState } from '../../store/store';
 import { money } from '../format';
 import { PersonIcon, phoneText } from '../Person';
+import PeriodTabs from '../reports/PeriodTabs';
+import SalesChart, { type Bar } from '../reports/SalesChart';
 import { tap } from '../ui';
 
-const DAY = 86_400_000;
+type Kpi = { label: string; value: string; sub?: string; change?: number | null };
 
 export default function Insights() {
   const s = useAppState((x) => x);
+  const [period, setPeriod] = useState<Period>('week');
   const lang = s.lang;
   const hi = lang === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);
-  const days = salesByDay(s.bills);
-  const max = Math.max(1, ...days.map((d) => d.total));
-  const weekTotal = days.reduce((n, d) => n + d.total, 0);
-  const since = Date.now() - 7 * DAY;
-  const week = s.bills.filter((b) => b.at >= since);
-  const avg = week.length ? weekTotal / week.length : 0;
-  const byVoice = week.filter((b) => b.byVoice).length;
-  const missedWeek = s.demand.filter((d) => d.at >= since).length;
-  const due = s.customers.reduce((n, c) => n + Math.max(0, balance(c.id, s.ledger)), 0);
-  const top = topSellers(s.bills, s.meds);
+  const NAME: Record<Period, string> = { today: L('आज', 'Today'), yesterday: L('कल', 'Yesterday'), week: L('7 दिन', '7 days'), month: L('30 दिन', '30 days') };
+  const IN: Record<Period, string> = { today: L('आज', 'today'), yesterday: L('कल', 'yesterday'), week: L('7 दिन में', 'in 7 days'), month: L('30 दिन में', 'in 30 days') };
+  const BEFORE: Record<Period, string> = { today: L('कल इस समय तक से', 'vs yesterday by now'), yesterday: L('परसों से', 'vs the day before'), week: L('पिछले 7 दिन से', 'vs the 7 days before'), month: L('पिछले 30 दिन से', 'vs the 30 days before') };
+
+  const now = new Date();
+  const range = periodRange(period, now);
+  const bills = billsIn(s.bills, range);
+  const sum = salesSummary(bills);
+  const change = changePct(sum.total, salesSummary(billsIn(s.bills, previousRange(period, now))).total);
+  const byVoice = bills.filter((b) => b.byVoice).length;
+  const demand = s.demand.filter((d) => d.at >= range.from && d.at <= range.to);
+  const top = topSellers(bills, s.meds);
   const topMax = Math.max(1, ...top.map((x) => x.amount));
-  const missed = mostMissed(s.demand, s.meds);
+  const missed = mostMissed(demand, s.meds);
   const onOrder = new Set(s.orders.filter((o) => o.status !== 'received').map((o) => o.medicineId));
-  const dayLabel = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(hi ? 'hi-IN' : 'en-IN', { weekday: 'short' });
-  const mix = (['cash', 'upi', 'udhaar'] as const).map((p) => ({ p, amount: week.filter((b) => b.payment === p).reduce((n, b) => n + b.total, 0) }));
+  const mix = (['cash', 'upi', 'udhaar'] as const).map((p) => ({ p, amount: bills.filter((b) => b.payment === p).reduce((n, b) => n + b.total, 0) }));
   const mixTotal = Math.max(1, mix.reduce((n, x) => n + x.amount, 0));
   const PAY = { cash: [L('नकद', 'Cash'), 'bg-green'], upi: ['UPI', 'bg-blue'], udhaar: [L('उधार', 'Credit'), 'bg-amber'] } as const;
   const people = s.customers.map((c) => {
-    const bills = week.filter((b) => b.customerId === c.id);
-    return { c, visits: bills.length, spent: bills.reduce((n, b) => n + b.total, 0), due: Math.max(0, balance(c.id, s.ledger)) };
-  }).sort((a, b) => b.spent - a.spent);
+    const own = bills.filter((b) => b.customerId === c.id);
+    return { c, visits: own.length, spent: own.reduce((n, b) => n + b.total, 0), due: Math.max(0, balance(c.id, s.ledger)) };
+  }).sort((a, b) => b.spent - a.spent || b.due - a.due);
+  const due = people.reduce((n, x) => n + x.due, 0);
 
-  const kpis: [string, string, string?][] = [
-    [L('7 दिन की सेल', 'Sales, 7 days'), money(weekTotal)],
-    [L('बिल', 'Bills'), String(week.length), L(`औसत ${money(Math.round(avg))}`, `Average ${money(Math.round(avg))}`)],
-    [L('बोलकर बने', 'Made by voice'), `${week.length ? Math.round((byVoice / week.length) * 100) : 0}%`, L(`${byVoice} बिल`, `${byVoice} bills`)],
-    [L('छूटी बिक्री', 'Missed sales'), String(missedWeek), L('7 दिन में', 'in 7 days')],
-    [L('उधार बाकी', 'Credit due'), money(due), L(`${people.filter((x) => x.due > 0).length} ग्राहक`, `${people.filter((x) => x.due > 0).length} customers`)],
+  // One bar per hour for a single day (shop hours, widened to any hour that had a sale), else one per day.
+  const single = period === 'today' || period === 'yesterday';
+  const dayPart = (h: number) => (h < 4 || h >= 20 ? 'रात' : h < 12 ? 'सुबह' : h < 16 ? 'दोपहर' : 'शाम');
+  const hourName = (h: number) => (hi ? `${dayPart(h)} ${h % 12 || 12}` : `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`);
+  const dateOf = (iso: string) => new Date(`${iso}T00:00:00`);
+  const locale = hi ? 'hi-IN' : 'en-IN';
+  let bars: Bar[];
+  if (single) {
+    const hours = salesByHour(bills);
+    const sold = hours.filter((h) => h.count).map((h) => h.hour);
+    const first = Math.min(9, ...sold), last = Math.max(20, ...sold);
+    bars = hours.slice(first, last + 1).map((h) => ({ key: String(h.hour), label: hourName(h.hour), total: h.total, tick: h.hour % 3 === 0 }));
+  } else {
+    const days = salesByDay(bills, now, period === 'week' ? 7 : 30);
+    bars = days.map((d, i) => ({
+      key: d.date,
+      label: dateOf(d.date).toLocaleDateString(locale, period === 'week' ? { weekday: 'short' } : { day: 'numeric', month: 'short' }),
+      total: d.total,
+      tick: period === 'week' || (days.length - 1 - i) % 5 === 0,
+    }));
+  }
+  const peak = bars.reduce<Bar | null>((m, b) => (b.total > (m?.total ?? 0) ? b : m), null);
+
+  const kpis: Kpi[] = [
+    { label: L(`${NAME[period]} की सेल`, `Sales, ${NAME[period].toLowerCase()}`), value: money(sum.total), change },
+    { label: L('बिल', 'Bills'), value: String(sum.count), sub: L(`औसत ${money(sum.average)}`, `Average ${money(sum.average)}`) },
+    { label: L('बोलकर बने', 'Made by voice'), value: `${sum.count ? Math.round((byVoice / sum.count) * 100) : 0}%`, sub: L(`${byVoice} बिल`, `${byVoice} bills`) },
+    { label: L('छूटी बिक्री', 'Missed sales'), value: String(demand.length), sub: IN[period] },
+    { label: L('उधार बाकी', 'Credit due'), value: money(due), sub: L(`अभी, ${people.filter((x) => x.due > 0).length} ग्राहक`, `Now, ${people.filter((x) => x.due > 0).length} customers`) },
   ];
 
   return (
     <div className="space-y-4">
+      <PeriodTabs value={period} onChange={setPeriod} label={(p) => NAME[p]} />
+
       <section className="grid grid-cols-2 gap-2 md:grid-cols-5">
-        {kpis.map(([label, value, sub]) => (
-          <div key={label} className="rounded-2xl border border-line bg-card p-3">
-            <p className="text-sm text-muted">{label}</p>
-            <p className="text-2xl font-bold leading-tight">{value}</p>
-            {sub && <p className="text-xs text-muted">{sub}</p>}
+        {kpis.map((k, i) => (
+          <div key={k.label} className={`min-w-0 rounded-2xl border border-line bg-card p-3 ${i === 0 ? 'col-span-2 md:col-span-1' : ''}`}>
+            <p className="text-sm text-muted">{k.label}</p>
+            <p className="truncate text-2xl font-bold leading-tight">{k.value}</p>
+            {k.sub && <p className="text-xs text-muted">{k.sub}</p>}
+            {k.change !== undefined && (k.change === null
+              ? <p className="text-xs text-muted">{L('तुलना के लिए पहले की सेल नहीं', 'No earlier sales to compare')}</p>
+              : <p className="flex flex-wrap items-center gap-x-1 text-xs">
+                  <span className={`flex items-center font-semibold ${k.change >= 0 ? 'text-green' : 'text-danger'}`}>
+                    {k.change >= 0 ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden />}{Math.abs(k.change)}%
+                  </span>
+                  <span className="text-muted">{BEFORE[period]}</span>
+                </p>)}
           </div>
         ))}
       </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <section className="rounded-2xl border border-line bg-card p-4 lg:col-span-2">
-          <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="text-lg font-bold">{t('sales7', lang)}</h2>
-            <span className="font-bold">{money(weekTotal)}</span>
+        <section className="min-w-0 rounded-2xl border border-line bg-card p-4 lg:col-span-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-lg font-bold">{single ? L('घंटे के हिसाब से सेल', 'Sales by hour') : L('दिन के हिसाब से सेल', 'Sales by day')}</h2>
+            <span className="font-bold">{money(sum.total)}</span>
           </div>
-          <div className="flex h-44 items-end gap-2" role="img" aria-label={days.map((d) => `${dayLabel(d.date)} ${money(d.total)}`).join(', ')}>
-            {days.map((d) => (
-              <div key={d.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-                <span className="text-[11px] text-muted">{d.total ? money(Math.round(d.total)) : ''}</span>
-                <div className="w-full rounded-t-md bg-green" style={{ height: `${(d.total / max) * 100}%`, minHeight: d.total ? 4 : 0 }} />
-                <span className="text-xs text-muted">{dayLabel(d.date)}</span>
-              </div>
-            ))}
-          </div>
+          <p className="mb-3 text-sm text-muted">
+            {peak
+              ? L(`${single ? 'सबसे ज़्यादा सेल' : 'सबसे अच्छा दिन'}: ${peak.label}, ${money(peak.total)}`, `${single ? 'Busiest hour' : 'Best day'}: ${peak.label}, ${money(peak.total)}`)
+              : t('nothingYet', lang)}
+          </p>
+          <SalesChart bars={bars} values={period === 'week'} />
         </section>
 
         <section className="rounded-2xl border border-line bg-card p-4">
@@ -99,7 +137,7 @@ export default function Insights() {
           <ul className="space-y-2.5">
             {top.map((x) => (
               <li key={x.medicine.id}>
-                <span className="flex justify-between text-sm"><span className="font-semibold">{hi ? x.medicine.nameHi : x.medicine.name}</span><span>{money(x.amount)}</span></span>
+                <span className="flex justify-between gap-2 text-sm"><span className="truncate font-semibold">{hi ? x.medicine.nameHi : x.medicine.name}</span><span className="shrink-0">{money(x.amount)}</span></span>
                 <span className="mt-1 block h-2 rounded-full bg-line"><span className="block h-2 rounded-full bg-green" style={{ width: `${(x.amount / topMax) * 100}%` }} /></span>
               </li>
             ))}
@@ -113,7 +151,7 @@ export default function Insights() {
           <ul className="space-y-2">
             {missed.map((x) => (
               <li key={x.medicine.id} className="flex items-center justify-between gap-2">
-                <span className="min-w-0"><span className="block font-semibold">{hi ? x.medicine.nameHi : x.medicine.name}</span><span className="text-sm text-danger">{L(`${x.count} बार माँगी`, `asked ${x.count} times`)}</span></span>
+                <span className="min-w-0"><span className="block font-semibold">{hi ? x.medicine.nameHi : x.medicine.name}</span><span className="text-sm text-danger">{L(`${x.count} बार माँगी`, x.count === 1 ? 'asked once' : `asked ${x.count} times`)}</span></span>
                 {onOrder.has(x.medicine.id)
                   ? <span className="shrink-0 rounded-lg bg-green/10 px-2 py-1 text-xs font-semibold text-green">{L('ऑर्डर में है', 'On order')}</span>
                   : <button onClick={() => tap({ type: 'order.add', medicine: x.medicine, qty: null })} className="flex shrink-0 items-center gap-1 rounded-lg border border-green px-2 py-1 text-sm font-semibold text-green"><ClipboardPlus size={14} />{L('ऑर्डर करें', 'Order')}</button>}
@@ -130,7 +168,10 @@ export default function Insights() {
                 <PersonIcon size={36} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{x.c.name}</span>
-                  <span className="block text-xs text-muted">{phoneText(x.c.phone) || L('नंबर नहीं है', 'No number')}{x.visits ? L(`, 7 दिन में ${x.visits} बार`, `, ${x.visits} visits in 7 days`) : ''}</span>
+                  <span className="block text-xs text-muted">
+                    {phoneText(x.c.phone) || L('नंबर नहीं है', 'No number')}
+                    {x.visits ? L(`, ${IN[period]} ${x.visits} बार`, `, ${x.visits} ${x.visits === 1 ? 'visit' : 'visits'} ${IN[period]}`) : L(`, ${IN[period]} नहीं आए`, `, no visits ${IN[period]}`)}
+                  </span>
                 </span>
                 <span className="shrink-0 text-right">
                   <span className="block font-semibold">{money(x.spent)}</span>
