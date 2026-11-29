@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Intent } from '../domain/intents';
 import type { Screen } from '../domain/types';
-import { getPending, handleAsync, tapPress, type Reply } from '../voice/conversation';
+import { getPending, handleAsync, tapPress, type Card, type Reply } from '../voice/conversation';
 import { catalogueFor } from './catalogue';
 import { route } from '../voice/brain';
 import type { SessionNotice, SessionStatus } from '../voice/session';
@@ -9,7 +9,7 @@ import { speak } from '../voice/speech';
 import { getState } from '../store/store';
 
 export type Notice = SessionNotice;
-export type Turn = { who: 'me' | 'app'; text: string };
+export type Turn = { who: 'me' | 'app'; text: string; card?: Card };
 export type UIState = {
   screen: Screen;
   reply: Reply | null;
@@ -48,6 +48,8 @@ export const resetTurns = () => { turnMark = lastActivity()?.id ?? null; set({ t
 export const expand = () => set({ compact: false });
 export const addTurn = (turn: Turn) => {
   if (turn.who === 'me') turnMark = lastActivity()?.id ?? null;
+  // The app's line keeps the card of the reply it came from (the voice says only the line).
+  if (turn.who === 'app' && !turn.card && ui.reply?.card && ui.reply.text === turn.text) turn = { ...turn, card: ui.reply.card };
   set({ turns: [...ui.turns.slice(-20), turn], ...(turn.who === 'me' ? { interim: '', compact: false, saved: null } : {}) });
 };
 

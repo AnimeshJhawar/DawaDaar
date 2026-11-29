@@ -12,6 +12,12 @@ import { forget, recall, remember } from './memory';
 import { list, monthWords } from './spoken';
 
 export type Button = { label: string; intent: Intent };
+/** Detail shown under the app's line in the chat (spec Part C). The voice says only the reply's text. */
+export type Card =
+  | { kind: 'bill'; rows: { name: string; qty: string; amount: number }[]; total: number; payment?: Payment }
+  | { kind: 'list'; title: string; rows: { name: string; detail: string }[] }
+  | { kind: 'stock'; name: string; qty: string; expiry: string | null; status: 'ok' | 'low' | 'out' }
+  | { kind: 'udhaar'; name: string; balance: number };
 export type Reply = {
   text: string;
   buttons: Button[];
@@ -25,6 +31,7 @@ export type Reply = {
   again?: boolean;
   /** An AI answer that arrived after the conversation moved on: show and say nothing. */
   stale?: boolean;
+  card?: Card;
 };
 
 type Step = { parse: Pending; ask: () => Reply; on: (i: Intent) => Reply | null };
@@ -65,7 +72,7 @@ const cancelButton = (): Button => ({ label: L('रद्द', 'Cancel'), intent
 const yesNo = (): Button[] => [{ label: L('हाँ', 'Yes'), intent: { type: 'yes' } }, { label: L('नहीं', 'No'), intent: { type: 'no' } }];
 const prefix = (text: string, r: Reply): Reply => ({ ...r, text: `${text} ${r.text}`.trim() });
 function merge(a: Reply, b: Reply): Reply {
-  return { ...a, ...b, text: `${a.text} ${b.text}`.trim(), buttons: b.buttons.length ? b.buttons : a.buttons, nav: b.nav ?? a.nav, share: b.share ?? a.share, openForm: b.openForm ?? a.openForm };
+  return { ...a, ...b, text: `${a.text} ${b.text}`.trim(), buttons: b.buttons.length ? b.buttons : a.buttons, nav: b.nav ?? a.nav, share: b.share ?? a.share, openForm: b.openForm ?? a.openForm, card: b.card ?? a.card };
 }
 
 // ---------- pending questions ----------
@@ -73,10 +80,10 @@ function ask(step: Step): Reply {
   pending = step;
   return step.ask();
 }
-function confirm(question: () => string, onYes: () => Reply, onNo: () => Reply): Reply {
+function confirm(question: () => string, onYes: () => Reply, onNo: () => Reply, card?: () => Card | undefined): Reply {
   return ask({
     parse: { kind: 'yesno' },
-    ask: () => ({ text: question(), buttons: yesNo() }),
+    ask: () => ({ text: question(), buttons: yesNo(), card: card?.() }),
     on: (i) => {
       if (i.type === 'yes') { pending = null; return onYes(); }
       if (i.type === 'no') { pending = null; return onNo(); }
@@ -499,7 +506,8 @@ function route(i: Intent): Reply {
         if (!sum.low.length && !sum.out.length) return reply('यह स्टॉक है। कोई दवा कम नहीं है।', 'This is Stock. Nothing is running low.', { nav: 'stock' });
         const hi = ['यह स्टॉक है।', sum.out.length ? `${few(sum.out)} खत्म ${sum.out.length === 1 ? 'है' : 'हैं'}।` : '', sum.low.length ? `${few(sum.low)} कम ${sum.low.length === 1 ? 'है' : 'हैं'}।` : ''].filter(Boolean).join(' ');
         const en = ['This is Stock.', sum.out.length ? `Out of stock: ${few(sum.out)}.` : '', sum.low.length ? `Running low: ${few(sum.low)}.` : ''].filter(Boolean).join(' ');
-        return reply(hi, en, { nav: 'stock' });
+        const rows = [...sum.out.map((m) => ({ name: name(m), detail: L('खत्म', 'Out') })), ...sum.low.map((m) => ({ name: name(m), detail: L(`कम: ${qtyLabel(m, sum.each.get(m.id)!.qty)}`, `Low: ${qtyLabel(m, sum.each.get(m.id)!.qty)}`) }))];
+        return reply(hi, en, { nav: 'stock', card: { kind: 'list', title: L('कम और खत्म स्टॉक', 'Low and out of stock'), rows } });
       }
       // The screen has the details; the voice says one line.
       return reply(
@@ -510,8 +518,10 @@ function route(i: Intent): Reply {
     case 'ask.expiry': {
       const s = store.getState();
       // The screen shows the full list; the voice says the first three.
-      const soon = nearExpiry(s.batches).slice(0, 3).map((b) => ({ m: name(s.meds.find((x) => x.id === b.medicineId)!), when: monthWords(b.expiry, lang()) }));
-      return soon.length ? reply(`यह स्टॉक है। सबसे पहले एक्सपायर होंगी: ${list(soon.map((x) => `${x.m} ${x.when} में`), 'hi')}।`, `This is Stock. Expiring first: ${list(soon.map((x) => `${x.m} in ${x.when}`), 'en')}.`, { nav: 'stock' })
+      const all = nearExpiry(s.batches).map((b) => ({ m: name(s.meds.find((x) => x.id === b.medicineId)!), when: monthWords(b.expiry, lang()) }));
+      const soon = all.slice(0, 3);
+      const card: Card = { kind: 'list', title: L('60 दिन में एक्सपायर', 'Expiring in 60 days'), rows: all.map((x) => ({ name: x.m, detail: x.when })) };
+      return soon.length ? reply(`यह स्टॉक है। सबसे पहले एक्सपायर होंगी: ${list(soon.map((x) => `${x.m} ${x.when} में`), 'hi')}।`, `This is Stock. Expiring first: ${list(soon.map((x) => `${x.m} in ${x.when}`), 'en')}.`, { nav: 'stock', card })
         : reply('यह स्टॉक है। अगले 60 दिन में कुछ एक्सपायर नहीं हो रहा।', 'This is Stock. Nothing expires in the next 60 days.', { nav: 'stock' });
     }
     case 'ask.substitute': {
@@ -526,7 +536,8 @@ function route(i: Intent): Reply {
       const c = matchName(i.customerName, s.customers);
       if (!c) return reply(`${i.customerName} नाम का ग्राहक नहीं मिला।`, `No customer called ${i.customerName}.`);
       const who = s.customers.find((x) => x.id === c.id)!;
-      return reply(`${who.name} का ${money(balance(c.id, s.ledger))} बाकी है।`, `${who.name} owes ${money(balance(c.id, s.ledger))}.`, { nav: 'udhaar' });
+      const due = balance(c.id, s.ledger);
+      return reply(`${who.name} का ${money(due)} बाकी है।`, `${who.name} owes ${money(due)}.`, { nav: 'udhaar', card: { kind: 'udhaar', name: who.name, balance: due } });
     }
     case 'udhaar.give':
     case 'udhaar.pay': return withCustomer(i.customerName, (cid, who) => {
@@ -820,8 +831,16 @@ function billSummary(): Reply {
       { label: L('उधार', 'Udhaar'), intent: { type: 'bill.pay', payment: 'udhaar', customerName: null } },
     ],
     nav: 'bill',
+    card: billCard(s.openBill.length ? priceRows() : [], total),
   };
 }
+
+/** The open bill as table rows (medicine, quantity, amount). */
+function priceRows(): Extract<Card, { kind: 'bill' }>['rows'] {
+  const s = store.getState();
+  return store.priceOpenBill().lines.map((l) => { const m = s.meds.find((x) => x.id === l.medicineId)!; return { name: name(m), qty: qtyLabel(m, l.qty), amount: l.amount }; });
+}
+const billCard = (rows: Extract<Card, { kind: 'bill' }>['rows'], total: number, payment?: Payment): Card => ({ kind: 'bill', rows, total, ...(payment ? { payment } : {}) });
 
 function withCustomer(spoken: string, then: (customerId: string, who: string) => Reply): Reply {
   const s = store.getState();
@@ -888,9 +907,12 @@ function confirmSave(payment: Payment, customerId: string | null, who: string | 
       if (store.priceOpenBill().short > 0 || store.openBillTotal() !== total) return prefix(L('बिल बदल गया है।', 'The bill has changed.'), confirmSave(payment, customerId, who));
       const bill = store.finishBill(payment, customerId, voiceOpen);
       if (!bill) return reply('बिल सेव नहीं हो सका, स्टॉक देखिए।', 'The bill could not be saved. Please check the stock.', { nav: 'bill' });
-      return reply(`बिल सेव हुआ, ${money(bill.total)}।`, `Bill saved, ${money(bill.total)}.`, { share: billLink(bill), nav: 'bill' });
+      const meds = store.getState().meds;
+      const rows = bill.lines.map((l) => { const m = meds.find((x) => x.id === l.medicineId)!; return { name: name(m), qty: qtyLabel(m, l.qty), amount: l.amount }; });
+      return reply(`बिल सेव हुआ, ${money(bill.total)}।`, `Bill saved, ${money(bill.total)}.`, { share: billLink(bill), nav: 'bill', card: billCard(rows, bill.total, payment) });
     },
     () => reply('ठीक है, बिल अभी खुला है।', 'OK, the bill is still open.'),
+    () => billCard(priceRows(), total, payment),
   );
 }
 
@@ -900,7 +922,9 @@ function stockAnswer(m: Medicine): Reply {
   const q = stockOf(m.id, s.batches);
   const soonest = s.batches.filter((b) => b.medicineId === m.id && b.qty > 0).map((b) => b.expiry).sort()[0];
   const exp = soonest ? L(`, सबसे पास एक्सपायरी ${monthText(soonest)}`, `, earliest expiry ${monthText(soonest)}`) : '';
-  return q > 0 ? reply(`${m.nameHi}: ${qtyLabel(m, q)}${exp}।`, `${m.name}: ${qtyLabel(m, q)}${exp}.`) : reply(`${m.nameHi} स्टॉक में नहीं है।`, `${m.name} is out of stock.`);
+  const st = stockSummary(s.meds, s.batches).each.get(m.id)?.status;
+  const card: Card = { kind: 'stock', name: name(m), qty: qtyLabel(m, q), expiry: soonest ? monthText(soonest) : null, status: q <= 0 ? 'out' : st === 'low' ? 'low' : 'ok' };
+  return q > 0 ? reply(`${m.nameHi}: ${qtyLabel(m, q)}${exp}।`, `${m.name}: ${qtyLabel(m, q)}${exp}.`, { card }) : reply(`${m.nameHi} स्टॉक में नहीं है।`, `${m.name} is out of stock.`, { card });
 }
 
 function stockout(m: Medicine): Reply {
@@ -1078,6 +1102,7 @@ function orderList(): Reply {
       return { ...r, share: `https://wa.me/?text=${encodeURIComponent(message)}` };
     },
     () => reply('ठीक है।', 'OK.', { nav: 'orders' }),
+    () => ({ kind: 'list', title: L('ऑर्डर बुक', 'Order book'), rows: open.map((o) => { const m = s.meds.find((x) => x.id === o.medicineId)!; return { name: name(m), detail: `${orderQtyLabel(m, o.qty)}, ${s.suppliers.find((x) => x.id === o.supplierId)?.name ?? L('बिना सप्लायर', 'No supplier')}` }; }) }),
   );
 }
 

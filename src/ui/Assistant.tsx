@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { t, type Key } from '../i18n/strings';
 import { undo, useAppState } from '../store/store';
 import { undoReasonReply } from './format';
+import { ChatCard } from './cards';
 import { assistant } from './voiceSession';
 import { addTurn, applyReply, expand, say, tap, useUI } from './ui';
 
@@ -76,7 +77,10 @@ export default function Assistant() {
 
       <div ref={scroller} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-2">
         {ui.turns.map((turn, i) => (
-          <p key={i} className={`max-w-[85%] rounded-2xl px-3 py-2 leading-snug ${turn.who === 'app' ? 'bg-green/10 text-lg font-semibold' : 'ml-auto bg-saffron/20 text-right'}`}>{turn.text}</p>
+          <div key={i} className={`max-w-[85%] rounded-2xl px-3 py-2 leading-snug ${turn.who === 'app' ? 'bg-green/10 text-lg font-semibold' : 'ml-auto bg-saffron/20 text-right'}`}>
+            <p>{turn.text}</p>
+            {turn.card && <ChatCard card={turn.card} lang={lang} />}
+          </div>
         ))}
         {ui.interim && <p className="ml-auto max-w-[85%] rounded-2xl px-3 py-2 text-right italic text-muted">{ui.interim}</p>}
       </div>
