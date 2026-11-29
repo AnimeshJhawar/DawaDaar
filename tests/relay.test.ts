@@ -57,7 +57,7 @@ describe('relay', () => {
   });
   it('health says whether the AI is on, without the key', async () => {
     const r = await createHandler({ fetchImpl: modelSays('{}').fetchImpl, env })({ method: 'GET', path: '/health', ip: '1', body: '' });
-    expect(JSON.parse(r.body)).toEqual({ ok: true, ai: true, model: 'test-model', backup: false });
+    expect(JSON.parse(r.body)).toEqual({ ok: true, ai: true, model: 'test-model', backup: false, stt: 'whisper', tts: false });
   });
 });
 
@@ -240,5 +240,107 @@ describe('OpenRouter free models as the backup, several in order (29 Nov)', () =
   it('health lists the backup models in order', async () => {
     const r = await createHandler({ env: orEnv })({ method: 'GET', path: '/health', ip: '', body: '' });
     expect(JSON.parse(r.body)).toMatchObject({ backup: true, backupModels: ['a/one:free', 'b/two:free'] });
+  });
+});
+
+describe('speech to text: Sarvam first, Groq Whisper when it fails (29 Nov)', () => {
+  const audio = Buffer.from('fake-webm-audio');
+  const hear = (h: ReturnType<typeof createHandler>, query = 'lang=hi&terms=Dolo%20650,Crocin', raw: Buffer = audio, ip = '1.1.1.1') =>
+    h({ method: 'POST', path: '/api/transcribe', ip, body: '', raw, query, type: 'audio/webm' });
+  type Call = { url: string; init: RequestInit };
+  const replying = (answers: ((url: string) => Response | undefined)) => {
+    const calls: Call[] = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => { calls.push({ url, init }); return answers(url) ?? new Response('{}', { status: 500 }); }) as unknown as typeof fetch;
+    return { fetchImpl, calls };
+  };
+  const sarvamOk = (t: string) => (url: string) => (url.includes('sarvam') ? new Response(JSON.stringify({ transcript: t, language_code: 'hi-IN' }), { status: 200 }) : undefined);
+  it('sends the audio to Sarvam saaras:v4 in codemix mode with the medicine names, key in the header', async () => {
+    const m = replying(sarvamOk('Dolo के two strips bill में add करो'));
+    const r = await hear(createHandler({ fetchImpl: m.fetchImpl, env: { SARVAM_API_KEY: 'sv' } }));
+    expect(JSON.parse(String(r.body))).toEqual({ text: 'Dolo के two strips bill में add करो', engine: 'sarvam' });
+    expect(m.calls[0].url).toBe('https://api.sarvam.ai/speech-to-text');
+    expect((m.calls[0].init.headers as Record<string, string>)['api-subscription-key']).toBe('sv');
+    const form = m.calls[0].init.body as FormData;
+    expect(form.get('model')).toBe('saaras:v4');
+    expect(form.get('mode')).toBe('codemix');
+    expect(JSON.parse(String(form.get('keyterms')))).toEqual(['Dolo 650', 'Crocin']);
+    expect(form.get('file')).toBeInstanceOf(Blob);
+    expect(String(r.body)).not.toContain('sv');
+  });
+  it('falls back to Groq Whisper with a mixed-language hint when Sarvam fails', async () => {
+    const m = replying((url) => (url.includes('groq') ? new Response(JSON.stringify({ text: 'Medical Store में क्या क्या stock है' }), { status: 200 }) : undefined));
+    const r = await hear(createHandler({ fetchImpl: m.fetchImpl, env: { SARVAM_API_KEY: 'sv', LLM_API_KEY: 'gq' } }));
+    expect(JSON.parse(String(r.body))).toEqual({ text: 'Medical Store में क्या क्या stock है', engine: 'whisper' });
+    const w = m.calls.find((c) => c.url.includes('groq'))!;
+    expect(w.url).toBe('https://api.groq.com/openai/v1/audio/transcriptions');
+    expect((w.init.headers as Record<string, string>).authorization).toBe('Bearer gq');
+    const form = w.init.body as FormData;
+    expect(form.get('model')).toBe('whisper-large-v3-turbo');
+    expect(String(form.get('prompt'))).toMatch(/Dolo 650/);
+  });
+  it('Whisper answering in Urdu script is asked again as Hindi', async () => {
+    let n = 0;
+    const m = replying((url) => (url.includes('groq') ? new Response(JSON.stringify({ text: n++ === 0 ? 'Customer نے Zincovit' : 'Customer ने Zincovit माँगा' }), { status: 200 }) : undefined));
+    const r = await hear(createHandler({ fetchImpl: m.fetchImpl, env: { LLM_API_KEY: 'gq' } }));
+    expect(JSON.parse(String(r.body)).text).toBe('Customer ने Zincovit माँगा');
+    expect((m.calls[1].init.body as FormData).get('language')).toBe('hi');
+  });
+  it('no speech engine: 503, so the app uses the browser instead', async () => {
+    const r = await hear(createHandler({ fetchImpl: replying(() => undefined).fetchImpl, env: {} }));
+    expect(r.status).toBe(503);
+  });
+  it('rejects empty audio and audio over 2 MB', async () => {
+    const h = createHandler({ fetchImpl: replying(sarvamOk('x')).fetchImpl, env: { SARVAM_API_KEY: 'sv' } });
+    expect((await hear(h, '', Buffer.alloc(0))).status).toBe(400);
+    expect((await hear(h, '', Buffer.alloc(2_000_001))).status).toBe(413);
+  });
+  it('logs the engine and status, never what was said', async () => {
+    const logs: string[] = [];
+    await hear(createHandler({ fetchImpl: replying(sarvamOk('शर्मा जी का उधार')).fetchImpl, env: { SARVAM_API_KEY: 'sv' }, log: (x: string) => logs.push(x) }));
+    expect(logs.join(' ')).toMatch(/sarvam/);
+    expect(logs.join(' ')).not.toMatch(/शर्मा/);
+  });
+  it('a busy counter is not throttled by the AI limit: 30 lines in a minute are heard', async () => {
+    const h = createHandler({ fetchImpl: replying(sarvamOk('x')).fetchImpl, env: { SARVAM_API_KEY: 'sv' }, now: () => 0 });
+    for (let i = 0; i < 30; i++) expect((await hear(h)).status).toBe(200);
+  });
+  it('health says which speech engines are on', async () => {
+    const r = await createHandler({ env: { SARVAM_API_KEY: 'sv', LLM_API_KEY: 'gq' } })({ method: 'GET', path: '/api/health', ip: '', body: '' });
+    expect(JSON.parse(String(r.body))).toMatchObject({ stt: 'sarvam', tts: true });
+  });
+});
+
+describe('text to speech: Sarvam Bulbul (29 Nov: Chrome\'s own voice was stuck on the founder\'s Mac)', () => {
+  const speakReq = (h: ReturnType<typeof createHandler>, text = 'बिल: Dolo 650, 2 पत्ते। कुल 66 रुपये।', lang = 'hi') =>
+    h({ method: 'POST', path: '/api/speak', ip: '1.1.1.1', body: JSON.stringify({ text, lang }) });
+  const mp3 = Buffer.from('ID3fake-mp3');
+  const tts = () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => { calls.push({ url, init }); return new Response(JSON.stringify({ audios: [mp3.toString('base64')] }), { status: 200 }); }) as unknown as typeof fetch;
+    return { fetchImpl, calls };
+  };
+  it('asks Bulbul v3 for an MP3 in the screen language and returns the audio', async () => {
+    const m = tts();
+    const r = await speakReq(createHandler({ fetchImpl: m.fetchImpl, env: { SARVAM_API_KEY: 'sv' } }));
+    expect(r.status).toBe(200);
+    expect(r.headers['content-type']).toBe('audio/mpeg');
+    expect(Buffer.from(r.body as Buffer).equals(mp3)).toBe(true);
+    expect(m.calls[0].url).toBe('https://api.sarvam.ai/text-to-speech');
+    const sent = JSON.parse(String(m.calls[0].init.body));
+    expect(sent).toMatchObject({ model: 'bulbul:v3', target_language_code: 'hi-IN', output_audio_codec: 'mp3' });
+    expect((m.calls[0].init.headers as Record<string, string>)['api-subscription-key']).toBe('sv');
+  });
+  it('the same line again comes from memory (the greeting costs credit once)', async () => {
+    const m = tts();
+    const h = createHandler({ fetchImpl: m.fetchImpl, env: { SARVAM_API_KEY: 'sv' } });
+    await speakReq(h, 'जी, बोलिए।');
+    await speakReq(h, 'जी, बोलिए।');
+    expect(m.calls).toHaveLength(1);
+  });
+  it('rejects empty text and text over 600 characters; no key is 503', async () => {
+    const h = createHandler({ fetchImpl: tts().fetchImpl, env: { SARVAM_API_KEY: 'sv' } });
+    expect((await speakReq(h, '')).status).toBe(400);
+    expect((await speakReq(h, 'क'.repeat(601))).status).toBe(400);
+    expect((await speakReq(createHandler({ fetchImpl: tts().fetchImpl, env: {} }))).status).toBe(503);
   });
 });
