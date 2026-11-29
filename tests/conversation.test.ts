@@ -115,15 +115,15 @@ describe('stock-in and orders', () => {
 });
 
 describe('pending questions', () => {
-  it('does not let a new command answer a yes or no question', () => {
+  it('does not let a new command answer a yes or no question: it runs as itself and the question is dropped', () => {
     setup();
     conv.handle('एक डोलो');
     conv.handle('बिल रद्द करो');
-    const r = conv.handle('डोलो 650 नहीं है');
-    expect(conv.getPending()?.kind).toBe('yesno');
-    expect(r.buttons.map((b) => b.label)).toContain('हाँ');
+    conv.handle('डोलो 650 नहीं है');
+    // Not read as "नहीं" to "बिल रद्द कर दूं?", and not as "yes": the bill is still there.
     expect(s().openBill).toHaveLength(1);
-    conv.cancelPending();
+    // The new command (a missed sale) ran, and the old question no longer waits (29 Nov: a question swallowed commands).
+    expect(s().demand.length).toBeGreaterThan(0);
     expect(conv.getPending()).toBeNull();
   });
 

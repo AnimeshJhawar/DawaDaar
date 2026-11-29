@@ -12,6 +12,7 @@ Rules:
 - Use only medicine names from "medicines", copied exactly (each entry is "English | Hindi"; use the Hindi name for hi, the English name for en). If the medicine they mean is not in the list, answer unsure.
 - Never invent a medicine, quantity, price, batch or person. Keep numbers exactly as said. If a sale has no quantity, use one.
 - A symptom alone ("bukhar ki dawa", "something for headache") is NOT a medicine: answer unsure. The app never chooses medicine for a patient.
+- A line of one to three words that could be a medicine or brand name, even misheard ("meth tell" for Meftal) or not in the list, is shop work: answer unsure, never not_shop.
 - Use only these command shapes (Hindi / English):
   sale: "दो पत्ते डोलो 650" / "two strips Dolo 650"; loose tablets: "पाँच गोली डोलो 650" / "five tablets Dolo 650"; several: "दो पत्ते डोलो 650, एक पत्ता क्रोसिन एडवांस" / "two strips Dolo 650 and one strip Crocin Advance"
   customer asked but not in stock: "डोलो 650 नहीं है" / "no Dolo 650"

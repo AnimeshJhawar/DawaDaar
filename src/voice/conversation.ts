@@ -160,8 +160,20 @@ function parseLine(text: string): Intent {
     pending = null;
     return fresh;
   }
-  return interpret(text, { ...ctx, pending: pending?.parse ?? null });
+  if (!pending) return interpret(text, { ...ctx, pending: null });
+  // A question is waiting. An answer answers it; a line that is clearly a new command ("go home", "two strips dolo")
+  // drops the question and runs, the way a tap does. A name question accepts any words, so only a clear command
+  // (not a person's balance or credit) counts there.
+  const asAnswer = interpret(text, { ...ctx, pending: pending.parse });
+  const fresh = interpret(text, { ...ctx, pending: null });
+  const isName = pending.parse.kind === 'name';
+  const command = COMMANDS.has(fresh.type) && !(isName && (fresh.type === 'ask.udhaar' || fresh.type === 'udhaar.give' || fresh.type === 'udhaar.pay'));
+  if (command && (asAnswer.type === 'unclear' || isName)) { pending = null; queue = []; return fresh; }
+  return asAnswer;
 }
+/** Intents that are a new command in their own right, never an answer to a question. */
+const COMMANDS = new Set<Intent['type']>(['nav', 'bill.add', 'bill.remove', 'bill.total', 'bill.cancel', 'demand', 'stockout', 'stockin', 'order.add', 'order.list',
+  'ask.stock', 'ask.sales', 'ask.expiry', 'ask.substitute', 'ask.udhaar', 'udhaar.give', 'udhaar.pay', 'ambiguous', 'many', 'brief', 'customer.add', 'supplier.add', 'medicine.add']);
 
 /**
  * The same as handle(), but a line the rules cannot parse (with no question pending) is first shown to the AI.
@@ -178,7 +190,9 @@ export async function handleAsync(text: string, ask?: (r: UnderstandReq) => Prom
   const mine = ++turn;
   // The medicine catalogue first: a real medicine the shop does not stock, or whether a strength exists at all.
   // The rules already understood a stocked brand at another strength: the catalogue only adds detail, so it gets 1.2 s.
-  const hit = find ? await (intent.notStocked ? within(find(text), 1200) : find(text)).catch(() => null) : null;
+  // A line of one to three words is taken as a name ("Meftal Spas"): looked up even without "hai kya" around it.
+  const named = normalize(text).split(' ').length <= 3;
+  const hit = find ? await (intent.notStocked ? within(find(text, named), 1200) : find(text, named)).catch(() => null) : null;
   if (turn !== mine) return { text: '', buttons: [], stale: true };
   if (intent.notStocked) {
     // "आती ही नहीं" only when no real product matched what was said ("montair fx" is real, just not stocked).

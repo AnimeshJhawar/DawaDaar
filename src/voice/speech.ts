@@ -73,12 +73,29 @@ export function listenOnce(lang: Lang, onInterim: (text: string) => void): { don
   return { done, stop: () => { try { rec.stop(); } catch { /* already stopped */ } } };
 }
 
+/**
+ * Hindi: an Indian Hindi voice, the phone's or computer's own first (it works offline). English: Chrome's natural
+ * Google voices first; the Mac's old Indian-English voice (Rishi) sounds robotic, so it comes last.
+ */
 function voiceFor(lang: Lang): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
   const voices = window.speechSynthesis.getVoices();
-  const prefix = lang === 'hi' ? 'hi' : 'en';
-  return voices.find((v) => v.lang.toLowerCase().startsWith(`${prefix}-in`)) ?? voices.find((v) => v.lang.toLowerCase().startsWith(prefix)) ?? null;
+  const mine = voices.filter((v) => v.lang.toLowerCase().startsWith(lang === 'hi' ? 'hi' : 'en'));
+  if (!mine.length) return null;
+  const indian = (v: SpeechSynthesisVoice) => v.lang.toLowerCase().endsWith('-in');
+  if (lang === 'hi') return mine.find((v) => indian(v) && v.localService) ?? mine.find(indian) ?? mine[0];
+  const rank = (v: SpeechSynthesisVoice) => {
+    const google = /google/i.test(v.name ?? '');
+    if (google) return indian(v) ? 0 : /female/i.test(v.name ?? '') ? 1 : 2;
+    if (indian(v)) return /rishi/i.test(v.name ?? '') ? 5 : 3;
+    return 4;
+  };
+  return [...mine].sort((a, b) => rank(a) - rank(b))[0];
 }
+/** The voice name used for a language (for tests and the settings screen). */
+export const voiceName = (lang: Lang) => voiceFor(lang)?.name ?? null;
+/** Quotation marks are read aloud badly (650" is "650 inches"): never spoken. */
+const forSpeech = (text: string, lang: Lang) => text.replace(/["“”‘’]/g, '').replace(/₹/g, lang === 'hi' ? 'रुपये ' : 'rupees ');
 
 export const hasVoice = (lang: Lang) => voiceFor(lang) !== null;
 
@@ -87,7 +104,7 @@ export function speak(text: string, lang: Lang) {
   const voice = voiceFor(lang);
   if (!voice) return;
   window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text.replace(/₹/g, lang === 'hi' ? 'रुपये ' : 'rupees '));
+  const u = new SpeechSynthesisUtterance(forSpeech(text, lang));
   u.voice = voice;
   u.lang = voice.lang;
   u.rate = 0.95;
@@ -159,7 +176,7 @@ export async function speakAsync(text: string, lang: Lang): Promise<void> {
     await new Promise((r) => setTimeout(r, 60));
     if (line !== mine) return;
   }
-  for (const part of sentences(text.replace(/₹/g, lang === 'hi' ? 'रुपये ' : 'rupees '))) {
+  for (const part of sentences(forSpeech(text, lang))) {
     if (line !== mine) return;
     if ((await speakOne(part, voice)) === 'stuck') {
       synth.cancel();

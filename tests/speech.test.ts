@@ -101,7 +101,7 @@ describe('speakAsync when a new reply interrupts the last one', () => {
 type Utt = { text: string; onstart: (() => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
 function fakeSynth(starts: boolean) {
   const spoken: Utt[] = [];
-  const synth = { speaking: false, pending: false, cancelled: 0, getVoices: () => [{ lang: 'hi-IN' }], cancel() { synth.cancelled++; }, speak(u: Utt) { spoken.push(u); synth.speaking = true; if (starts) u.onstart?.(); } };
+  const synth = { speaking: false, pending: false, cancelled: 0, getVoices: () => [{ lang: 'hi-IN' }, { lang: 'en-IN' }], cancel() { synth.cancelled++; }, speak(u: Utt) { spoken.push(u); synth.speaking = true; if (starts) u.onstart?.(); } };
   const g = globalThis as Record<string, unknown>;
   g.window = { speechSynthesis: synth };
   g.SpeechSynthesisUtterance = class { onstart = null; onend = null; onerror = null; constructor(public text: string) {} };
@@ -172,5 +172,30 @@ describe('when speaking throws (a browser that rejects the voice or the utteranc
     const { speakAsync } = await import('../src/voice/speech');
     await expect(speakAsync('जी, बोलिए।', 'hi')).resolves.toBeUndefined();
     delete g.window; delete g.SpeechSynthesisUtterance;
+  });
+});
+
+describe('what the voice reads (29 Nov: "Dolo 650 inches")', () => {
+  it('quotation marks are not spoken: 650" is not "650 inches"', async () => {
+    vi.useFakeTimers();
+    const { spoken, cleanup } = fakeSynth(true);
+    vi.resetModules();
+    const { speakAsync } = await import('../src/voice/speech');
+    void speakAsync('Say a medicine, like "two strips Dolo 650", or say "help".', 'en');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(spoken[0].text).not.toMatch(/["“”]/);
+    expect(spoken[0].text).toContain('two strips Dolo 650');
+    cleanup(); vi.useRealTimers();
+  });
+  it('English prefers a natural Google voice over the Mac\'s older Indian-English one; Hindi keeps its own', async () => {
+    const g = globalThis as Record<string, unknown>;
+    const voices = [{ name: 'Rishi', lang: 'en-IN', localService: true }, { name: 'Lekha', lang: 'hi-IN', localService: true },
+      { name: 'Google UK English Female', lang: 'en-GB', localService: false }, { name: 'Google हिन्दी', lang: 'hi-IN', localService: false }];
+    g.window = { speechSynthesis: { getVoices: () => voices } };
+    vi.resetModules();
+    const { voiceName } = await import('../src/voice/speech');
+    expect(voiceName('en')).toBe('Google UK English Female');
+    expect(voiceName('hi')).toBe('Lekha');
+    delete g.window;
   });
 });
