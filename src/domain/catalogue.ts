@@ -54,21 +54,67 @@ function bestBrand(token: string, get: Get): { brand: string; score: number } | 
 }
 
 /** The real medicine a spoken line names, if any. A number after the brand ("augmentin 625") picks the product. */
+/** The words of a product's name after its brand ("Augmentin 625 Duo" -> 625, duo; "Meftal-Spas DS" -> ds). */
+function extras(p: Product, brand: string): string[] {
+  const w = words(p.label).map((x) => asLatin(x));
+  let joined = '';
+  let k = 0;
+  while (k < w.length && joined !== brand) joined += w[k++];
+  return joined === brand ? w.slice(k) : w.slice(1);
+}
+
+const UNIT_WORDS = new Set(['mg', 'ml', 'mcg', 'gm', 'g', 'iu']);
+
+/**
+ * The product the words after the brand name: every number in its name was said, ranked by its words that were said
+ * minus those that were not ("Azithral 500" over "Azithral Pulse 500mg"). With only the brand said, the plain-named
+ * product ("Meftal-Spas"). Several rows with one name (tablets, syrup, injection) are one choice: the strip form wins.
+ */
+function pick(products: Product[], brand: string, after: string[]): Product | null {
+  const said = new Set(after.map((t) => asLatin(t)));
+  const saidNum = after.find((t) => /^\d+$/.test(t));
+  const ranked = products.map((p) => {
+    const ex = extras(p, brand).filter((x) => !UNIT_WORDS.has(x));
+    if (ex.some((x) => /^\d+$/.test(x) && !said.has(x))) return null;
+    if (saidNum && !ex.includes(saidNum)) return null;
+    const hit = ex.filter((x) => said.has(x)).length;
+    return { p, rank: hit - 0.1 * (ex.length - hit), plain: ex.length === 0 };
+  }).filter((x): x is { p: Product; rank: number; plain: boolean } => !!x);
+  if (!ranked.length) return null;
+  const top = Math.max(...ranked.map((x) => x.rank));
+  if (top < 0 || (top === 0 && !ranked.some((x) => x.rank === 0 && x.plain))) return null;
+  let pool = ranked.filter((x) => x.rank === top).map((x) => x.p);
+  if (pool.some((p) => p.label !== pool[0].label)) pool = pool.filter((p) => p.unit === 'strip');
+  if (!pool.length || pool.some((p) => p.label !== pool[0].label)) return null;
+  return pool.find((p) => p.unit === 'strip') ?? pool[0];
+}
+
+/** One button per product name. */
+export const distinct = (products: Product[]) => products.filter((p, i) => products.findIndex((q) => q.label === p.label) === i);
+
 /** skip: the shop's own words that are not medicines (customer and supplier names: "रमेश" sounds like a brand). */
 export function findInCatalogue(tokens: string[], get: Get, makers: string[] = [], skip: Set<string> = new Set()): CatalogueHit | null {
   if (!medicineTalk(tokens.join(' '))) return null;
-  let hit: { brand: string; score: number; at: number } | null = null;
-  tokens.forEach((t, at) => {
+  let hit: { brand: string; score: number; at: number[] } | null = null;
+  const consider = (word: string, at: number[], bonus: number) => {
+    const b = bestBrand(word, get);
+    if (b && (!hit || b.score + bonus > hit.score)) hit = { brand: b.brand, score: b.score + bonus, at };
+  };
+  tokens.forEach((t, i) => {
     if (!candidate(t) || skip.has(t)) return;
-    const b = bestBrand(t, get);
-    if (b && (!hit || b.score > hit.score)) hit = { ...b, at };
+    consider(t, [i], 0);
+    // Two spoken words can be one brand ("meftal spas" is Meftal-Spas); the longer match wins a tie.
+    const next = tokens[i + 1];
+    if (next && !/^\d+$/.test(next) && !isKnownWord(next) && !isNeverMedicine(next) && !skip.has(next)) consider(t + next, [i, i + 1], 0.01);
   });
   if (!hit) return null;
-  const { brand, at } = hit as { brand: string; score: number; at: number };
+  const { brand, at } = hit as { brand: string; score: number; at: number[] };
   const products = get(catalogueKey(brand)!)![brand].map((r) => product(r, makers));
-  const num = tokens.slice(at + 1, at + 3).find((t) => /^\d+$/.test(t));
-  const picked = num ? products.find((p) => words(p.label).includes(num)) ?? null : products.length === 1 ? products[0] : null;
-  return { brand, products, picked, said: [tokens[at], ...(num ? [num] : [])].join(' ') };
+  const end = Math.max(...at);
+  const after = tokens.slice(end + 1, end + 4);
+  const picked = pick(products, brand, after);
+  const num = after.find((t) => /^\d+$/.test(t));
+  return { brand, products, picked, said: [...at.map((i) => tokens[i]), ...(num ? [num] : [])].join(' ') };
 }
 
 /** Strengths the brand comes in: numbers in its names, or the one salt's strength when the name has none. */

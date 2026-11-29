@@ -23,7 +23,7 @@ describe('catalogue loader', () => {
     const before = s.urls.length;
     await loader.findReal('augmentin 625 hai kya', [], s.fetchImpl);
     expect(s.urls.length).toBe(before);
-    expect(s.urls.every((u) => /^\/catalogue\/[a-z0-9]{2}\.json$/.test(u))).toBe(true);
+    expect(s.urls.every((u) => /^\/catalogue\/[a-z]{2}\.json$/.test(u))).toBe(true); // no file asked for the number 625
   });
   it('a line that is not medicine talk fetches nothing', async () => {
     const s = serve(real);

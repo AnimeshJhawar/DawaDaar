@@ -1,4 +1,4 @@
-import { strengthsOf, type CatalogueHit, type Product } from '../domain/catalogue';
+import { distinct, strengthsOf, type CatalogueHit, type Product } from '../domain/catalogue';
 import { interpret, parseExpiry, type BillItem, type Intent, type Payment, type Pending } from '../domain/intents';
 import { expiryProblem, nearExpiry, stockOf, substitutes, toBase } from '../domain/inventory';
 import { mostMissed } from '../domain/insights';
@@ -317,7 +317,7 @@ function realNotStocked(hit: CatalogueHit): Reply {
   fails = 0;
   if (hit.picked) return offerAdd(hit.picked, hit.said);
   const brand = hit.products[0].label.split(' ')[0];
-  const options = hit.products.slice(0, 4);
+  const options = distinct(hit.products).slice(0, 4);
   return reply(`${brand} दुकान की लिस्ट में नहीं है। कौन सी पूछी गई?`, `${brand} is not on the shop's list. Which one was asked for?`, {
     buttons: options.map((p) => ({ label: p.label, intent: { type: 'catalogue.add', product: p, heard: hit.said } as Intent })),
   });

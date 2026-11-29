@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { Product } from '../../domain/catalogue';
 import type { Unit } from '../../domain/types';
 import { t } from '../../i18n/strings';
 import { addMedicine, useAppState } from '../../store/store';
+import { checkName } from '../../voice/catalogueLoader';
 import { applyReply, closeForm, openForm } from '../ui';
 import { Field, inputCls } from './Field';
 
@@ -11,7 +13,33 @@ export default function MedicineForm({ prefill }: { prefill: Record<string, stri
   const lang = s.lang;
   const [f, setF] = useState({ name: String(prefill.name ?? ''), nameHi: '', salt: '', saltHi: '', unit: 'strip' as Unit, packSize: 10, mrp: 0, reorderLevel: 5, supplierId: '' });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.type === 'number' ? Number(e.target.value) : e.target.value });
-  const ok = f.name.trim() && f.salt.trim() && f.mrp > 0 && (f.unit !== 'strip' || f.packSize > 0);
+  // The name is checked against the medicine catalogue as it is typed.
+  type Check = { status: 'idle' | 'checking' | 'found' | 'brand' | 'unknown' | 'offline'; found?: Product; close: string[] };
+  const [check, setCheck] = useState<Check>({ status: 'idle', close: [] });
+  const [newOk, setNewOk] = useState(false);
+  useEffect(() => {
+    const name = f.name.trim();
+    setNewOk(false);
+    if (name.length < 3) { setCheck({ status: 'idle', close: [] }); return; }
+    let live = true;
+    setCheck({ status: 'checking', close: [] });
+    const timer = setTimeout(async () => {
+      const r = await checkName(name);
+      if (!live) return;
+      if (!r) setCheck({ status: 'offline', close: [] });
+      else if (r.found.length) setCheck({ status: 'found', found: r.found[0], close: [] });
+      else if (r.close.length && r.close.every((c) => c.toLowerCase().split(' ')[0] === name.toLowerCase().split(' ')[0])) setCheck({ status: 'brand', close: r.close });
+      else setCheck({ status: 'unknown', close: r.close });
+    }, 400);
+    return () => { live = false; clearTimeout(timer); };
+  }, [f.name]);
+  // A real medicine fills what is still empty; the owner can change anything.
+  function fill(p: Product) {
+    setF((x) => ({ ...x, salt: x.salt || p.salt, unit: p.unit, packSize: p.unit === 'strip' ? p.packSize : x.packSize, mrp: x.mrp || p.mrp }));
+  }
+  useEffect(() => { if (check.status === 'found' && check.found) fill(check.found); }, [check.status, check.found]);
+  const needsYes = check.status === 'unknown' || check.status === 'brand';
+  const ok = f.name.trim() && f.salt.trim() && f.mrp > 0 && (f.unit !== 'strip' || f.packSize > 0) && (!needsYes || newOk);
 
   function save(e: React.FormEvent) {
     e.preventDefault();
@@ -26,6 +54,25 @@ export default function MedicineForm({ prefill }: { prefill: Record<string, stri
       <h2 className="text-lg font-bold">{t('newMedicine', lang)}</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t('nameEn', lang)}><input required value={f.name} onChange={set('name')} className={inputCls} placeholder="Dolo 650" /></Field>
+        <div className="sm:col-span-2 -mt-1 text-sm" aria-live="polite">
+          {check.status === 'checking' && <p className="text-muted">{t('catChecking', lang)}</p>}
+          {check.status === 'found' && check.found && (
+            <p className="rounded-lg bg-green/10 px-3 py-2 text-green">✓ {t('catFound', lang)}: <b>{check.found.label}</b> · {check.found.form} · {check.found.salt}{check.found.unit === 'strip' ? ` · ${check.found.packSize} ${lang === 'hi' ? 'का पत्ता' : 'per strip'}` : ''} · ₹{check.found.mrp}{check.found.maker ? ` · ${check.found.maker}` : ''}</p>
+          )}
+          {needsYes && (
+            <div className="space-y-2 rounded-lg bg-danger/10 px-3 py-2 text-danger">
+              <p>{t(check.status === 'brand' ? 'catBrand' : 'catUnknown', lang)}</p>
+              {check.close.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {check.status === 'unknown' && <span>{t('catClose', lang)}</span>}
+                  {check.close.map((c) => <button key={c} type="button" onClick={() => setF((x) => ({ ...x, name: c }))} className="rounded-full border border-line bg-card px-3 py-1 text-ink">{c}</button>)}
+                </div>
+              )}
+              <label className="flex items-center gap-2 text-ink"><input type="checkbox" checked={newOk} onChange={(e) => setNewOk(e.target.checked)} className="h-5 w-5" />{t('catNewOk', lang)}</label>
+            </div>
+          )}
+          {check.status === 'offline' && <p className="text-muted">{t('catOffline', lang)}</p>}
+        </div>
         <Field label={t('nameHi', lang)}><input value={f.nameHi} onChange={set('nameHi')} className={inputCls} placeholder="डोलो 650" /></Field>
         <Field label={t('salt', lang)}><input required value={f.salt} onChange={set('salt')} className={inputCls} placeholder="paracetamol 650mg" /></Field>
         <Field label={t('saltHi', lang)}><input value={f.saltHi} onChange={set('saltHi')} className={inputCls} placeholder="पेरासिटामोल" /></Field>

@@ -45,6 +45,17 @@ describe('a real medicine named in a line', () => {
   it('"azithral 500 ek patta" picks Azithral 500', () => {
     expect(find('azithral 500 ek patta')?.picked?.label).toBe('Azithral 500');
   });
+  it('"meftal spas hai kya": two spoken words make the brand Meftal-Spas, and the strip form is picked', () => {
+    const hit = find('meftal spas hai kya');
+    expect(hit?.brand).toBe('meftalspas');
+    expect(hit?.picked).toMatchObject({ label: 'Meftal-Spas', unit: 'strip' });
+  });
+  it('"meftal tx ek patta": a variant word picks the product', () => {
+    expect(find('meftal tx ek patta')?.picked?.label).toBe('Meftal TX');
+  });
+  it('"pantocid dsr hai kya" picks Pantocid DSR', () => {
+    expect(find('pantocid dsr hai kya')?.picked?.label).toBe('Pantocid DSR');
+  });
   it('"पैंटोसिड 50": Pantocid comes in 20, 40 and 80, and nothing is picked', () => {
     const hit = find('पैंटोसिड 50');
     expect(hit?.brand).toBe('pantocid');

@@ -70,6 +70,7 @@ describe('a real medicine the shop does not stock', () => {
     expect(r.text).toContain('Augmentin');
     expect(r.buttons.length).toBeGreaterThanOrEqual(2);
     expect(r.buttons.some((b) => b.label.includes('Augmentin 625 Duo'))).toBe(true);
+    expect(new Set(r.buttons.map((b) => b.label)).size).toBe(r.buttons.length);
   });
   it('the AI is not asked when the catalogue knows the medicine', async () => {
     const ask = vi.fn(async () => ({ kind: 'unsure' as const }));
