@@ -13,7 +13,8 @@ export function expiryProblem(expiry: string, today: Date = new Date()): 'expire
 }
 
 export function toBase(med: Medicine, qty: number, unit: SaleUnit): number {
-  return unit === 'strip' ? qty * med.packSize : qty;
+  // "ढाई पत्ते", "आधा पत्ता": whole tablets, never 7.5 of one.
+  return unit === 'strip' ? Math.round(qty * med.packSize) : Math.round(qty);
 }
 
 export function stockOf(medId: string, batches: Batch[], today: Date = new Date()): number {

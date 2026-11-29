@@ -169,6 +169,8 @@ export const PERSON_JUNK = new Set(N(['उधार', 'उधारी', 'udhaar
   'के', 'का', 'की', 'ke', 'ka', 'ki', 'नाम', 'naam', 'nam', 'name', 'पर', 'par', 'पे', 'pe', 'से', 'se', 'में', 'mein', 'me', 'for', 'बिल', 'bill', 'दोनों', 'दोनो', 'both', 'वाला', 'वाले', 'wala', 'wale']));
 /** A box or packet holds an unknown number of strips: the quantity is asked, never guessed as tablets. */
 export const BOX = N(['box', 'boxes', 'डिब्बा', 'डिब्बे', 'dibba', 'dibbe', 'dabba', 'dabbe', 'डब्बा', 'डब्बे', 'पैकेट', 'packet', 'packets']);
+/** Someone related to a customer ("रमेश की पत्नी", "Sharma ji's son"): not the customer. */
+export const RELATIONS = N(['पत्नी', 'बीवी', 'पति', 'बेटा', 'बेटे', 'बेटी', 'बहन', 'माँ', 'मां', 'पापा', 'पिता', 'बच्चा', 'बच्चे', 'patni', 'biwi', 'pati', 'beta', 'bete', 'beti', 'bahan', 'behen', 'wife', 'husband', 'son', 'daughter', 'brother', 'sister', 'mother', 'father']);
 export const NEGATION = N(['नहीं', 'नही', 'nahi', 'nahin', 'मत', 'mat', 'not', 'no', "don't", 'dont']);
 export const GIVE = N(['दे दो', 'दे दीजिए', 'दो', 'दे', 'de do', 'de', 'give', 'dena', 'देना', 'chahiye', 'चाहिए']);
 export const SALE_W = N(['सेल', 'sale', 'sales', 'बिक्री', 'bikri', 'कमाई', 'kamai', 'धंधा', 'धन्धा', 'dhandha', 'dhanda', 'collection', 'कलेक्शन', 'गल्ला', 'galla', 'बिका', 'bika', 'बिकी', 'biki', 'बिके', 'bike', 'बिकता', 'bikta', 'बिकती', 'bikti', 'sold', 'sell', 'sells', 'selling', 'business', 'बिज़नेस', 'पैसे आए', 'पैसे आये', 'paise aaye', 'paisa aaya', 'earning', 'earnings', 'कमाया', 'kamaya', 'गल्ले', 'galle', 'बिक', 'bik', 'बिकने', 'bikne']);

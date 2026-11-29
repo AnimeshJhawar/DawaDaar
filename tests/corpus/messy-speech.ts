@@ -26,7 +26,8 @@ export const MESSY: [string, RegExp][] = [
   ["write 500 in Sunita's account", /Add ₹500 to सुनीता दीदी's credit\?/],
   ['add 200 udhaar for Ramesh', /Add ₹200 to रमेश वर्मा's credit\?/],
   ['Ramesh paid 300', /Record ₹300 paid by रमेश वर्मा\?/],
-  ['Sunita didi paid 200 rupees in cash', /Record ₹200 paid by सुनीता दीदी\?/],
+  // Sunita Didi owes nothing in the demo shop, so the question says the ₹200 is more than is due.
+  ['Sunita didi paid 200 rupees in cash', /सुनीता दीदी owes only ₹0, this is ₹200 more\. Record ₹200 paid anyway\?/],
   // Sales in mixed words
   ['today sale kitna', /in sales today/],
   ['kal kitne ka maal bika', /in sales yesterday/],

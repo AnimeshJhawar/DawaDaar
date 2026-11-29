@@ -5,7 +5,7 @@ export { canon } from './vocabulary';
 export { numbersSaid } from './line';
 import type { Period } from './periods';
 import type { Medicine, SaleUnit, Screen } from './types';
-import { ASKED, BARE_WORDS, CAN_DO, GENERIC, GENERIC_SUPPLIER, GIVE, HAVE, HONORIFIC_WORDS, LETTERS, GO_AHEAD, LYING, MAKE_BILL, MEANING, MONTHS, N, NOT_A_PERSON, NAME_JOIN, NEGATION, PERSON_JUNK, BOX, NEW_CUSTOMER, NEW_MEDICINE, NEW_SUPPLIER, NOT_A_NAME, NOT_SALE, OPTION_WORDS, RECORD_WORDS, TELL, UDHAAR, W, WHATSAPP } from './vocabulary';
+import { ASKED, BARE_WORDS, CAN_DO, GENERIC, GENERIC_SUPPLIER, GIVE, HAVE, HONORIFIC_WORDS, LETTERS, GO_AHEAD, LYING, MAKE_BILL, MEANING, MONTHS, N, NOT_A_PERSON, NAME_JOIN, NEGATION, PERSON_JUNK, BOX, RELATIONS, NEW_CUSTOMER, NEW_MEDICINE, NEW_SUPPLIER, NOT_A_NAME, NOT_SALE, OPTION_WORDS, RECORD_WORDS, TELL, UDHAAR, W, WHATSAPP } from './vocabulary';
 import { defaultUnit, firstNumber, Line, one, unitOf, verbDo } from './line';
 import { askedIfArrived, bulkWipe, creditQuestion, customerIn, recordsQuestion, stockAll } from './questions';
 
@@ -622,6 +622,13 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
       return known ? ctx.customers.find((x) => x.id === known.id)!.name : null;
     };
     const owes = line.has(W.owe) || line.has(W.oweLater);
+    // "500 नहीं दिए" (did not pay), "रमेश की पत्नी को 300" (someone else): not a credit line the rules decide.
+    if (amount && (line.has(W.paid) || owes || line.has(UDHAAR)) && (line.has(NEGATION) || line.has(RELATIONS))) return { type: 'unclear', guesses: [] };
+    // "रमेश का उधार 500 कम कर दो": less credit is money in.
+    if (amount && line.has(UDHAAR) && line.has(N(['कम', 'kam', 'घटा', 'घटाओ', 'ghata', 'ghatao', 'reduce', 'minus', 'less']))) {
+      const name = who(customerName(line));
+      if (name) return { type: 'udhaar.pay', customerName: name, amount: amount.value };
+    }
     // "सुनीता दीदी को 400 उधार दिया": को marks who was given credit.
     const ko = line.indexOf(N(['को', 'ko']));
     if (amount && ko > 0 && owes) {

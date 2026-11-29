@@ -281,3 +281,40 @@ describe('bill edits said in passing', () => {
     expect(store.getState().openBill).toHaveLength(1);
   });
 });
+
+describe('part strips are whole tablets', () => {
+  const dolo = () => store.getState().openBill[0]?.qty;
+  it.each([['ढाई पत्ते डोलो', 38], ['आधा पत्ता डोलो', 8], ['half strip dolo', 8], ['डेढ़ पत्ता डोलो', 23]])('"%s" bills %i tablets', async (line, n) => {
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    await say(line);
+    expect(dolo()).toBe(n);
+  });
+});
+
+describe('one medicine in place of another on the bill', () => {
+  const names = () => store.getState().openBill.map((l) => store.getState().meds.find((m) => m.id === l.medicineId)!.name);
+  it.each(['क्रोसिन एडवांस की जगह डोलो दो', 'क्रोसिन एडवांस नहीं, डोलो देना', 'give dolo instead of crocin advance', 'क्रोसिन एडवांस के बदले डोलो'])('"%s" swaps Crocin Advance for Dolo', async (line) => {
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    await say('दो पत्ते क्रोसिन एडवांस');
+    const r = await say(line);
+    // A medicine said with no quantity is checked first ("डोलो 650?").
+    if (r.buttons.some((x) => /^(हाँ|Yes)$/.test(x.label))) await say(store.getState().lang === 'hi' ? 'हाँ' : 'yes');
+    expect(names()).toEqual(['Dolo 650']);
+  });
+});
+
+describe('credit said with a twist', () => {
+  it.each(['रमेश वर्मा ने 500 नहीं दिए', 'रमेश वर्मा ने अभी 500 नहीं दिए'])('"%s" offers nothing to record as paid', async (line) => {
+    expect((await say(line)).text).not.toMatch(/जमा लिख दूं/);
+  });
+  it('"रमेश वर्मा का उधार 500 कम कर दो" is ₹500 off his credit, not ₹500 more', async () => {
+    expect((await say('रमेश वर्मा का उधार 500 कम कर दो')).text).toMatch(/रमेश वर्मा से ₹500 जमा लिख दूं/);
+  });
+  it.each(['रमेश की पत्नी को 300 उधार दिया', 'शर्मा जी के बेटे को 200 उधार दिया'])('"%s" is not a payment by the customer', async (line) => {
+    expect((await say(line)).text).not.toMatch(/जमा लिख दूं|उधार लिख दूं/);
+  });
+  it('paying more than is owed says so in the question', async () => {
+    const r = await say('रमेश वर्मा ने 5000 दिए');
+    expect(r.text).toMatch(/ज़्यादा|बाकी सिर्फ/);
+  });
+});

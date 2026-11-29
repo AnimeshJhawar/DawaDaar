@@ -15,7 +15,7 @@ const EXTRA: Record<string, number> = {
   twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
 };
 const MULT: Record<string, number> = { 'सौ': 100, sau: 100, hundred: 100, 'हजार': 1000, hazaar: 1000, hazar: 1000, thousand: 1000, 'लाख': 100000, lakh: 100000, lakhs: 100000, lac: 100000 };
-const HALVES: Record<string, number> = { 'डेढ': 1.5, dedh: 1.5, 'ढाई': 2.5, dhai: 2.5 };
+const HALVES: Record<string, number> = { 'डेढ': 1.5, dedh: 1.5, 'ढाई': 2.5, dhai: 2.5, 'आधा': 0.5, 'आधी': 0.5, aadha: 0.5, adha: 0.5, aadhi: 0.5, half: 0.5 };
 // Words that add to the number that follows: साढ़े तीन = 3.5, सवा दो = 2.25.
 const PLUS: Record<string, number> = { 'साढे': 0.5, sadhe: 0.5, saadhe: 0.5, 'सवा': 0.25, sava: 0.25, savva: 0.25, 'पौने': -0.25, paune: -0.25, pone: -0.25 };
 /** Number words a medicine name must never be fuzzy-matched to (पौने is not पैन). */

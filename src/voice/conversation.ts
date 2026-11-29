@@ -167,6 +167,24 @@ const COMMANDS = new Set<Intent['type']>(['nav', 'bill.add', 'bill.remove', 'bil
   'ask.stock', 'ask.sales', 'ask.expiry', 'ask.substitute', 'ask.udhaar', 'ask.udhaarAll', 'ask.top', 'ask.stockAll', 'ask.meaning', 'chat',
   'udhaar.give', 'udhaar.pay', 'ambiguous', 'many', 'brief', 'customer.add', 'supplier.add', 'medicine.add']);
 
+// "क्रोसिन की जगह डोलो", "क्रोसिन नहीं, डोलो देना", "dolo instead of crocin": the medicine on the bill goes, the other comes.
+const SWAP_WORDS = new Set(['जगह', 'jagah', 'jagha', 'instead', 'बदले', 'badle', 'बजाय', 'bajay', 'नहीं', 'नही', 'nahi', 'nahin', 'not'].map(canon));
+function swapOnBill(text: string): Reply | null {
+  const s = store.getState();
+  if (!s.openBill.length || (pending && pending.parse.kind !== 'pick')) return null;
+  const words = canon(text).split(' ');
+  if (!words.some((w) => SWAP_WORDS.has(w))) return null;
+  const said = interpret(words.filter((w) => !SWAP_WORDS.has(w)).join(' '), { meds: s.meds, customers: s.customers, suppliers: s.suppliers, pending: null });
+  if (said.type !== 'bill.add' || said.items.length !== 2) return null;
+  const onBill = said.items.filter((it) => s.openBill.some((l) => l.medicineId === it.medicine.id));
+  if (onBill.length !== 1) return null;
+  const out = onBill[0].medicine;
+  const inn = said.items.find((it) => it !== onBill[0])!;
+  store.removeFromBill(out.id);
+  pending = null;
+  return pickable(prefix(L(`${out.nameHi} हटा दी।`, `Removed ${out.name}.`), addItems([inn], 0)));
+}
+
 // "make it 3", "तीन कर दो", "नहीं, तीन पत्ते": the quantity of what is on the bill is changed, never added to.
 const LAST_WORDS = new Set(['आखिरी', 'आखरी', 'aakhri', 'akhri', 'last', 'पिछला', 'पिछली', 'pichla'].map(canon));
 const SET_QTY = new Set(['kar', 'कर', 'karo', 'करो', 'make', 'change', 'बदल', 'बदलो', 'badal', 'badlo', 'set', 'instead'].map(canon));
@@ -208,6 +226,8 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   medicineNameNext = false;
   const intent = parseLine(text);
   if (intent.type === 'medicine.add' && intent.spokenName) return addMedicineByVoice(intent.spokenName, find);
+  const swapped = swapOnBill(text);
+  if (swapped) return swapped;
   const changed = changeQty(text, intent);
   if (changed) return changed;
   // "आखिरी वाला हटाओ", "remove the last one": the line added last comes off the bill.
@@ -712,7 +732,13 @@ function routeOnce(i: Intent): Reply {
       const amt = i.amount;
       const give = i.type === 'udhaar.give';
       return confirm(
-        () => (give ? L(`${who}, ${money(amt)} उधार लिख दूं?`, `Add ${money(amt)} to ${who}'s credit?`) : L(`${who} से ${money(amt)} जमा लिख दूं?`, `Record ${money(amt)} paid by ${who}?`)),
+        () => {
+          if (give) return L(`${who}, ${money(amt)} उधार लिख दूं?`, `Add ${money(amt)} to ${who}'s credit?`);
+          // Paying more than is owed is said in the question, so a misheard amount is caught before the yes.
+          const due = balance(cid, store.getState().ledger);
+          if (amt > due) return L(`${who} का बाकी सिर्फ ${money(Math.max(0, due))} है, यह ${money(amt - Math.max(0, due))} ज़्यादा है। फिर भी ${money(amt)} जमा लिख दूं?`, `${who} owes only ${money(Math.max(0, due))}, this is ${money(amt - Math.max(0, due))} more. Record ${money(amt)} paid anyway?`);
+          return L(`${who} से ${money(amt)} जमा लिख दूं?`, `Record ${money(amt)} paid by ${who}?`);
+        },
         () => { store.addLedger(cid, give ? amt : -amt, null); const b = balance(cid, store.getState().ledger); return reply(`लिख दिया। अब ${money(b)} बाकी।`, `Done. ${who} now owes ${money(b)}.`, { nav: 'udhaar', spot: { kind: 'customer', id: cid } }); },
         () => reply('ठीक है, नहीं लिखा।', 'OK, not recorded.'),
       );
