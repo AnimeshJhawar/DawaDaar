@@ -110,8 +110,8 @@ export function findInCatalogue(tokens: string[], get: Get, makers: string[] = [
     if (b && (!hit || b.score + bonus > hit.score)) hit = { brand: b.brand, score: b.score + bonus, at };
   };
   // The shop's people by sound, in either script: "Sunita" is सुनीता दीदी, not the medicine Senita.
-  const people = new Set([...skip].map((w) => sk(w)).filter((s) => s.length >= 2));
-  const isPerson = (t: string) => skip.has(t) || people.has(sk(t));
+  const people = [...skip].map((w) => asLatin(w)).filter((w) => sk(w).length >= 2);
+  const isPerson = (t: string) => skip.has(t) || people.some((p) => sk(p) === sk(t) && wordScore(asLatin(t), p) >= 0.85);
   tokens.forEach((t, i) => {
     if (!candidate(t) || isPerson(t) || isPersonWord(tokens[i + 1] ?? '')) return;
     consider(t, [i], 0);

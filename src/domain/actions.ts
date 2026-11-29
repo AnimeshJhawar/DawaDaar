@@ -79,7 +79,7 @@ export const ACTION_LINES = ACTIONS.map((a) => `${a.id}: ${a.means}${a.needs.len
 /** Places that could be the order book or the bill ("register में डाल दो"): never decided by a guess. */
 export const AMBIGUOUS_PLACE = new Set(['register', 'रजिस्टर', 'रेजिस्टर', 'copy', 'कॉपी', 'diary', 'डायरी', 'khata book'].map((w) => canon(w)));
 /** "add" / "जोड़ो" alone says neither the bill nor the order book: asked, never guessed. */
-export const ADD_WORDS = new Set(['add', 'जोड़ो', 'जोड़', 'जोड़ना', 'jodo', 'jod', 'जोड़', 'जोड़ो'].map((w) => canon(w)));
+export const ADD_WORDS = new Set(['add', 'जोड़ो', 'जोड़ना', 'jodo', 'जोड़ो'].map((w) => canon(w)));
 /** Words that say which one it is. */
 export const CLEAR_PLACE = new Set(['order', 'ऑर्डर', 'orders', 'मंगवा', 'मंगवाना', 'मंगवाने', 'bill', 'बिल'].map((w) => canon(w)));
 

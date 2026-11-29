@@ -190,8 +190,11 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   // that medicine and the quantity said, never guessed. A line that names a customer is a bill.
   if (!pending && intent.type === 'bill.add' && intent.items.length >= 1 && !intent.customerName && !intent.unknown?.length) {
     const words = canon(text).split(' ');
-    const unsure = words.some((w) => AMBIGUOUS_PLACE.has(w) || ADD_WORDS.has(w)) && !words.some((w) => CLEAR_PLACE.has(w));
-    if (unsure) { turn++; return pickable(placeChoice(intent.items, numbersSaid(text).length > 0)); }
+    // A bill already open takes the "add": that question was answered when it was opened.
+    const unsure = words.some((w) => AMBIGUOUS_PLACE.has(w) || (ADD_WORDS.has(w) && !store.getState().openBill.length)) && !words.some((w) => CLEAR_PLACE.has(w));
+    // A medicine's strength ("dolo 650") is not a quantity.
+    const strengths = intent.items.flatMap((it) => (it.medicine.name.match(/\d+/g) ?? []).map(Number));
+    if (unsure) { turn++; return pickable(placeChoice(intent.items, numbersSaid(text).some((n) => !strengths.includes(n)))); }
   }
   // "mrp of dolo", "डोलो का रेट", "expiry date of dolo": a question about the medicine, answered.
   if (!pending && intent.type === 'bill.add' && intent.items.length === 1) {
@@ -371,7 +374,7 @@ function actOnItem(id: string, item: BillItem, qtySaid: boolean): Reply {
 /** The bill, the order book or both, for the medicines said, with the quantities that were said. */
 function placeChoice(items: BillItem[], qtySaid: boolean): Reply {
   const bill: Intent = { type: 'bill.add', items: items.map((it) => ({ ...it, qty: qtySaid ? it.qty : 1, sure: true, readBack: qtySaid })), askName: true };
-  const orders: Intent[] = items.map((it) => ({ type: 'order.add', medicine: it.medicine, qty: qtySaid && it.unit !== 'tablet' ? it.qty : null, readBack: qtySaid }));
+  const orders: Intent[] = items.map((it) => { const q = qtySaid ? orderQty(it) : null; return { type: 'order.add', medicine: it.medicine, qty: q, readBack: q !== null }; });
   const order: Intent = orders.length === 1 ? orders[0] : { type: 'many', intents: orders };
   const what = items.map((it) => (qtySaid ? `${name(it.medicine)} ${qtyLabel(it.medicine, it.qty * (it.unit === 'strip' ? it.medicine.packSize : 1))}` : name(it.medicine))).join(L(' और ', ' and '));
   return reply(`${what}: बिल में, ऑर्डर बुक में, या दोनों में?`, `${what}: add to the bill, the order book, or both?`, { buttons: [
@@ -382,6 +385,13 @@ function placeChoice(items: BillItem[], qtySaid: boolean): Reply {
   ] });
 }
 
+/** The order book counts strips for a strip medicine: tablets said become strips only when they make whole strips. */
+function orderQty(it: BillItem): number | null {
+  const m = it.medicine;
+  if (m.unit !== 'strip' || it.unit === 'strip') return it.qty;
+  return it.qty % m.packSize === 0 ? it.qty / m.packSize : null;
+}
+
 /** A new bill from "add ...": whose name it is in, or none. */
 function askBillName(i: Extract<Intent, { type: 'bill.add' }>): Reply {
   const go = (customerName?: string) => route({ ...i, askName: false, ...(customerName ? { customerName } : {}) });
@@ -389,10 +399,18 @@ function askBillName(i: Extract<Intent, { type: 'bill.add' }>): Reply {
   const recent = [...new Set([...st.bills].reverse().map((b) => st.customers.find((c) => c.id === b.customerId)?.name).filter((n): n is string => !!n))].slice(0, 3);
   return askText(
     () => L('बिल किसके नाम पर बनाऊँ? नाम बोलिए, या "बिना नाम"।', 'Whose name is the bill in? Say the name, or "No name".'),
-    (said) => go(NO_NAME.has(normalize(said)) ? undefined : said),
-    () => [{ label: L('बिना नाम', 'No name'), intent: { type: 'no' } }, ...recent.map((n) => ({ label: n, intent: { type: 'name', name: n } as Intent }))],
-    () => go(),
+    (said) => go(NO_NAME.has(normalize(said)) ? undefined : billName(said)),
+    () => [{ label: L('बिना नाम', 'No name'), intent: { type: 'name', name: 'no name' } }, ...recent.map((n) => ({ label: n, intent: { type: 'name', name: n } as Intent }))],
+    () => reply('ठीक है, बिल में नहीं जोड़ा।', 'OK, not added to the bill.'),
   );
+}
+/** "Sunita Didi ke naam", "for Sunita", "शर्मा जी का बिल": the customer on the list, else the name without those words. */
+function billName(said: string): string {
+  const s = store.getState();
+  const words = normalize(said).split(' ').filter((w) => !BILL_NAME_NOISE.has(w));
+  const clean = words.join(' ') || said;
+  const found = matchName(clean, s.customers);
+  return found ? s.customers.find((c) => c.id === found.id)!.name : clean;
 }
 /** "Dolo 650 का MRP ₹33 है, एक पत्ते का।" */
 function priceAnswer(m: Medicine): Reply {
@@ -401,6 +419,7 @@ function priceAnswer(m: Medicine): Reply {
 }
 const PRICE_WORDS = new Set(['mrp', 'price', 'rate', 'cost', 'daam', 'dam', 'kimat', 'keemat', 'कीमत', 'दाम', 'रेट', 'प्राइस', 'एमआरपी'].map((w) => canon(w)));
 const EXPIRY_WORDS = new Set(['expiry', 'expire', 'expires', 'एक्सपायरी', 'एक्सपायर'].map((w) => canon(w)));
+const BILL_NAME_NOISE = new Set(['ke', 'ka', 'ki', 'naam', 'nam', 'se', 'for', 'bill', 'in', 'name', 'के', 'का', 'की', 'नाम', 'से', 'बिल', 'पर', 'par'].map(normalize));
 const NO_NAME = new Set(['no name', 'without name', 'bina naam', 'बिना नाम', 'कोई नाम नहीं', 'walk in', 'walkin', 'नाम नहीं'].map(normalize));
 
 /** A line that is one of an action's example phrases: run it, ask "shall I?" with the remembered medicine, or ask which. */
