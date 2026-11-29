@@ -152,6 +152,6 @@ export function demoState(today: Date = new Date()): AppState {
     { id: 'o-digene', medicineId: 'digene', qty: 6, supplierId: 's-lakshmi', status: 'sent', at: ago(4) },
   ];
   s.orders = orders;
-  s.requests = [{ id: 'r-1', at: ago(0), transcript: 'मुझे टेल्मा 40 चाहिए', audio: null, items: [{ medicineId: 'telma40', status: 'pending', demandId: null }] }];
+  s.requests = [{ id: 'r-1', at: ago(0), transcript: 'मुझे टेल्मा 40 चाहिए', audio: null, items: [{ medicineId: 'telma40', status: 'hai', demandId: null }] }];
   return s;
 }
