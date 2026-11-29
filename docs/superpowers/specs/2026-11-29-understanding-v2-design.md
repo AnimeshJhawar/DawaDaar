@@ -26,8 +26,11 @@ never "I didn't understand" as a first answer. AI quota is not a constraint (fre
    every reply. "इसे / इसको / उसे / this / it / same / वही" means the last medicine (or customer when the action needs
    one), in the rules and for the AI.
 3. **Rules first, then the AI.** The rules run as today. Anything they cannot settle (unclear, a guess, or a needed
-   detail missing) goes to the AI with a small prompt: the action list in one line each, the few medicines and
-   customers that sound like the line (not the whole list), and the memory. The AI returns
+   detail missing) goes to the AI with a small, fixed-size prompt: the action list in one line each and the memory's
+   one or two names. **No medicine or customer list is sent at all** (founder, 29 Nov): the AI returns names as they
+   were said, and the app checks them itself against its own data, instantly, in the browser: the shop's list (already
+   in memory from IndexedDB) and then the 2.4 lakh-medicine catalogue (cached files). So the prompt stays the same size
+   however big the shop gets, and latency stays flat. The AI returns
    `{action, details, sure}` or `{choices: [two or three actions]}` or `{action: "none"}`; it never rewrites the line.
 4. **Questions back, not "समझ नहीं आया".** After rules or AI:
    - an action with a required detail missing asks for it, offering the memory as the first answer
@@ -112,6 +115,31 @@ never "I didn't understand" as a first answer. AI quota is not a constraint (fre
   become "दवादार से बोलिए / Talk to DawaDaar".
 - **Phone pass, screen by screen** (Home, Bill, Stock, Orders, Udhaar, Reports, Settings, Help) at 375 px: tap targets
   at least 44 px, no cut-off text, labels under icons, the panel and bar never covering content.
+
+## Part C: rich messages in the chat (founder, 29 Nov)
+
+- A reply can carry a **card** next to its short spoken line; the voice says the short line, the card shows the detail.
+  Kinds, each one small component (a new kind is one more component, nothing else changes):
+  - **bill:** a table (medicine, quantity, amount), the total, the payment chip; shown for the bill so far, the
+    payment question and "बिल सेव हुआ";
+  - **confirm:** what will change, in one or two lines, with हाँ / नहीं (orders, udhaar, stock in, new records);
+  - **list:** low stock, expiring, order list, missed sales (name and quantity or date per row);
+  - **stock:** one medicine (quantity, nearest expiry, status);
+  - **udhaar:** one customer (balance, last entry).
+- Built in the app, not with a chat library: the chat kits (assistant-ui, Vercel AI Elements) are made for streaming
+  AI text and would add weight on slow phones. Patterns followed (Google conversation design, Voiceflow's voice vs chat
+  guidance): keep spoken replies short and put detail on screen, confirm before changing anything, ask for missing
+  details, show what was heard, recover with a question rather than an error.
+
+## Part D: wording and consistency audit
+
+- **Browser translation off:** the page is marked Hindi, so Chrome auto-translates it and "उधार" came out as "Loan" in
+  one place and "Borrow" in another (the app's own text never says either). The app has its own language switch, so
+  the page is marked `translate="no"` (and the Google `notranslate` meta).
+- **One word per thing, one case style:** an audit of every visible string in both languages: the same term for the
+  same thing everywhere (Udhaar, Order book, Stock in, Missed sale), sentence case for buttons and titles in English,
+  no mixed scripts by accident, the assistant's name and pronouns consistent (दवादार, female voice). Output: a fixed
+  glossary in `docs/glossary.md` and a test that flags a string using a non-glossary synonym.
 
 ## Left to the builder
 
