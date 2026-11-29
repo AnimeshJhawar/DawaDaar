@@ -31,6 +31,8 @@ export const ACTIONS: Action[] = [
     ask: { hi: (n) => `${n} ऑर्डर बुक में डालूँ?`, en: (n) => `Add ${n} to the order book?` },
     which: { hi: 'किस दवा को ऑर्डर बुक में डालूँ? नाम बोलिए।', en: 'Which medicine should I add to the order book? Say its name.' },
     examples: ['order book में add करो', 'order book में डाल दो', 'ऑर्डर में डाल दो', 'मंगवाने की लिस्ट में डालो', 'add to order book', 'मंगवा लेना'] },
+  { id: 'requests', label: { hi: 'ग्राहक के सवाल', en: 'Customer requests' }, means: "answer customers' messages asking whether a medicine is in stock (the requests the greeting said are waiting)", needs: [], optional: [], asks: false, changes: false,
+    examples: ['ग्राहक के सवाल', 'which customer request', 'customer request kya hai', 'कौन सा ग्राहक इंतज़ार कर रहा है'] },
   { id: 'order.list', label: { hi: 'ऑर्डर बुक देखें', en: 'See order book' }, means: 'show the order book', needs: [], optional: [], asks: false, changes: false,
     examples: ['order book दिखाओ', 'क्या क्या मंगवाना है', 'show the order book', 'ऑर्डर बुक में क्या है'] },
   { id: 'bill.add', label: { hi: 'बिल', en: 'Bill' }, means: 'add one medicine to the open bill', needs: ['medicine'], optional: ['qty'], asks: false, changes: true,
@@ -76,6 +78,8 @@ export const ACTION_LINES = ACTIONS.map((a) => `${a.id}: ${a.means}${a.needs.len
 
 /** Places that could be the order book or the bill ("register में डाल दो"): never decided by a guess. */
 export const AMBIGUOUS_PLACE = new Set(['register', 'रजिस्टर', 'रेजिस्टर', 'copy', 'कॉपी', 'diary', 'डायरी', 'khata book'].map((w) => canon(w)));
+/** "add" / "जोड़ो" alone says neither the bill nor the order book: asked, never guessed. */
+export const ADD_WORDS = new Set(['add', 'जोड़ो', 'जोड़', 'जोड़ना', 'jodo', 'jod', 'जोड़', 'जोड़ो'].map((w) => canon(w)));
 /** Words that say which one it is. */
 export const CLEAR_PLACE = new Set(['order', 'ऑर्डर', 'orders', 'मंगवा', 'मंगवाना', 'मंगवाने', 'bill', 'बिल'].map((w) => canon(w)));
 

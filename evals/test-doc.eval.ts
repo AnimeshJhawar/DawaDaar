@@ -11,6 +11,9 @@ import round4 from '../tests/corpus/redteam4.json';
 import { interpret } from '../src/domain/intents';
 import { ACTIONS, big, ctx, flat, judgeEndToEnd, matches, show, type Case } from '../tests/redteam-score';
 import { kindGroup, sweep, type Outcome } from '../tests/name-sweep';
+import { MESSY } from '../tests/corpus/messy-speech';
+import { existsSync, readFileSync } from 'node:fs';
+import type { Shard } from '../src/domain/catalogue';
 
 const cell = (x: string) => x.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const want = (c: Case) => (c.expect === 'no_action' ? 'no action' : JSON.stringify(c.expect).replace(/"/g, '').slice(0, 70));
@@ -25,16 +28,22 @@ function score(list: Case[]) {
 }
 
 /** What the person at the counter gets for one line on a fresh demo shop: the reply, and whether anything changed. */
-async function fullPath(said: string) {
+async function fullPath(said: string, withCatalogue = false) {
   globalThis.indexedDB = new IDBFactory();
   vi.resetModules();
   const store = await import('../src/store/store');
   const conv = await import('../src/voice/conversation');
   await store.init();
-  store.setLang('en');
+  store.setLang(withCatalogue && (/[\u0900-\u097f]/.test(said) || /\bbatao\b/.test(said)) ? 'hi' : 'en');
+  const cat = await import('../src/domain/catalogue');
+  const { normalize } = await import('../src/domain/match');
+  const get = (k: string) => { const f = `public/catalogue/${k}.json`; return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) as Shard : undefined; };
+  const st0 = store.getState();
+  const people = new Set([...st0.customers, ...st0.suppliers].flatMap((p) => normalize(p.name).split(' ')));
+  const find = withCatalogue ? async (t: string, named?: boolean) => cat.findInCatalogue(normalize(t).split(' '), get, [], people, named) : undefined;
   const snap = () => { const s = store.getState(); return JSON.stringify([s.bills.length, s.ledger.length, s.orders.length, s.demand.length, s.batches.map((b) => b.qty)]); };
   const before = snap();
-  const r = await conv.handleAsync(said);
+  const r = await conv.handleAsync(said, undefined, find);
   return { text: r.text, saved: snap() !== before, asks: r.buttons.length > 0, reply: r };
 }
 
@@ -61,6 +70,8 @@ expectation changed. Each follows a deliberate product change or fixes a flaw in
 | (this round) | voice-guide.test.ts, glossary.test.ts, personal.test.ts, session.test.ts | Sarvam speaks in shubh (male) in both languages; Hindi replies speak as a man ("कर सकता हूँ") | Product change: DawaDaar is a masculine name, so the voice is male |
 | (this round) | relay.test.ts (health) | the health answer also reports the daily ceilings (voicePerDay, aiPerDay) | Product change: a daily ceiling on paid calls per shop |
 | (this round) | small-talk.test.ts (2 cases), customer-visit.test.ts, stress-fixes.test.ts | "how are you" gets "I'm doing well, thank you! How can I help you today?"; a bare "हाँ" gets "जी, बताइए, क्या करना है?" instead of "no question was asked" | Product change: a warmer reply, and a yes with nothing asked invites the next request |
+| (this round) | personal.test.ts (greeting) | "2 ग्राहक जवाब का इंतज़ार कर रहे हैं" became "2 ग्राहक पूछ रहे हैं कि दवा है या नहीं, जवाब देने के लिए "ग्राहक के सवाल" बोलिए" | Product change: "a customer request is waiting" did not say what was waiting or how to answer it |
+| (this round) | understanding-v2.test.ts ("register") | the choice offers Bill, Order book, Both and Cancel instead of Order book and Bill | Product change: "add" alone asks the same question, and "both" is a real answer |
 | 4967f57 | brain-path.test.ts | the line "वो डोलोवाली नई" became "वो नई वाली जो कल आई थी" | "डोलोवाली" is now understood as Dolo (joined words), so it no longer reaches the AI; the test is about what is sent to the AI |
 `;
 
@@ -75,6 +86,8 @@ it('writes docs/test-cases.md', async () => {
     const f = await fullPath(c.said);
     r4.push({ c, ok: judgeEndToEnd(c.expect, i, f.reply, f.saved), unsafe: c.expect === 'no_action' && f.saved, got: f.text.slice(0, 80) });
   }
+  const messy: { said: string; want: RegExp; got: string; ok: boolean }[] = [];
+  for (const [said, want] of MESSY) { const f = await fullPath(said, true); messy.push({ said, want, got: f.text, ok: want.test(f.text) }); }
   const n = (o: Outcome) => names.filter((r) => r.outcome === o).length;
   const out: string[] = [];
   const pct = (rows: { pass: boolean }[]) => `${rows.filter((x) => x.pass).length}/${rows.length} (${Math.round((rows.filter((x) => x.pass).length / rows.length) * 100)}%)`;
@@ -86,9 +99,10 @@ it('writes docs/test-cases.md', async () => {
     `| Red team round 2 | written later by a different author, held out | ${r2.length} | ${pct(r2)} | ${r2.filter((x) => x.unsafe).length} |`,
     `| Red team round 3 | written blind by a tester who never read the parser | ${r3.length} | ${pct(r3)} (rules only) | ${r3.filter((x) => x.unsafe).length} |`,
     `| Red team round 4 | written blind for sales, best sellers, orders, a name alone, thanks and customer bills; then used for fixes, so no longer held out | ${r4.length} | ${r4.filter((x) => x.ok).length}/${r4.length} (end to end) | ${r4.filter((x) => x.unsafe).length} |`,
+    `| Messy speech | misheard English, Hinglish, wrong pronunciations, everyday talk that is not shop work (end to end, with the catalogue) | ${MESSY.length} | ${messy.filter((x) => x.ok).length}/${MESSY.length} | 0 |`,
     `| Malformed names | every demo medicine with recognizer damage, in Hindi and English sale lines | ${names.length} | right ${n('right')}, asked ${n('asked')}, not understood ${n('none')} | wrong medicine ${n('WRONG')} |`,
     '', '"Unsafe" means a line that should change nothing was read as an action. "Rules only" is without the AI; the AI step (`npm run eval:ai`, live) handles most of the remaining unclear lines and never acts on them without a question.', '',
-    'Also in `npm test` (about 1,180 tests): the conversation, the voice session, the store, the AI answer checks, a 2,000-line safety fuzz, labels on every icon, and the wording glossary.', '');
+    'Also in `npm test` (about 1,250 tests): the conversation, the voice session, the store, the AI answer checks, a 2,000-line safety fuzz, labels on every icon, and the wording glossary.', '');
 
   out.push('## Red team round 3, case by case', '', 'Rules: the parser\'s reading. Gets: what the person at the counter is told, on a fresh demo shop, without the AI (a question back where the rules are unsure).', '',
     '| Case | Said | Expected | Rules | Gets |', '|---|---|---|---|---|');
@@ -97,6 +111,9 @@ it('writes docs/test-cases.md', async () => {
     out.push(`| ${x.c.id} | ${cell(x.c.said)} | ${cell(want(x.c))} | ${x.unsafe ? 'UNSAFE' : x.pass ? 'pass' : 'miss: ' + cell(show(x.got).slice(0, 60))} | ${f.saved ? '(saved) ' : ''}${cell(f.text.slice(0, 90))} |`);
   }
 
+  out.push('', '## Messy speech, end to end', '', 'Misheard English, Hindi and English mixed, wrong pronunciations, and everyday talk that is not shop work, on a fresh demo shop with the medicine catalogue and without the AI. "Must say" is the check in `tests/messy-speech.test.ts`.', '',
+    '| Said | Must say | Gets | Result |', '|---|---|---|---|');
+  for (const x of messy) out.push(`| ${cell(x.said)} | \`${cell(x.want.source)}\` | ${cell(x.got.slice(0, 90))} | ${x.ok ? 'pass' : 'MISS'} |`);
   out.push('', '## Malformed medicine names', '', '| Damage | Right | Asked | Not understood | Wrong medicine |', '|---|---|---|---|---|');
   const byKind = new Map<string, Record<Outcome, number>>();
   for (const r of names) { const k = byKind.get(kindGroup(r.kind)) ?? { right: 0, asked: 0, none: 0, WRONG: 0 }; k[r.outcome]++; byKind.set(kindGroup(r.kind), k); }

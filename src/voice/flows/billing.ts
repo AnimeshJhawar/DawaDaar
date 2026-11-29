@@ -24,7 +24,7 @@ export function addItems(items: BillItem[], k: number, bigOk = false): Reply {
   const item = items[k];
   const m = item.medicine;
   const next = () => addItems(items, k + 1);
-  if (!bigOk && isBig(item.qty, item.unit)) {
+  if (!bigOk && !item.readBack && isBig(item.qty, item.unit)) {
     return confirm(
       () => L(`${m.nameHi}, ${qtyLabel(m, toBase(m, item.qty, item.unit))}? सही है?`, `${m.name}, ${qtyLabel(m, toBase(m, item.qty, item.unit))}? Is that right?`),
       () => addItems(items, k, true),

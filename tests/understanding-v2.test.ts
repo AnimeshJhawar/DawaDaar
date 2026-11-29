@@ -316,7 +316,7 @@ describe('"register" with a medicine name asks order book or bill', () => {
   it('"रजिस्टर में लिख लो मोंटेयर एलसी" asks which, saving nothing', async () => {
     const before = snapshot();
     const r = await say('रजिस्टर में लिख लो मोंटेयर एलसी');
-    expect(r.buttons.map((b) => b.intent.type)).toEqual(['order.add', 'bill.add']);
+    expect(r.buttons.map((b) => b.intent.type)).toEqual(['bill.add', 'order.add', 'many', 'no']);
     expect(snapshot()).toBe(before);
   });
 });
