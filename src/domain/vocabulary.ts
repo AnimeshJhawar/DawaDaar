@@ -45,8 +45,14 @@ export const W = {
   filler: N(['है', 'hai', 'जी', 'ji', 'please', 'भैया', 'bhaiya', 'bhai', 'भाई', 'तो', 'to', 'yaar', 'यार', 'sir', 'madam', 'is', 'it', 'that', 'वाला', 'वाली', 'wala', 'wali']),
   unitStrip: N(['strip', 'strips', 'पत्ता', 'पत्ते', 'पत्ती', 'patta', 'patte', 'स्ट्रिप', 'स्ट्रिप्स', 'पत्तों']),
   unitTablet: N(['गोली', 'गोलियां', 'गोलियाँ', 'goli', 'goliyan', 'tablet', 'tablets', 'tab', 'tabs', 'टेबलेट', 'टैबलेट', 'कैप्सूल', 'capsule', 'capsules', 'kapsul']),
-  unitPiece: N(['bottle', 'bottles', 'बोतल', 'botal', 'shishi', 'शीशी', 'piece', 'pieces', 'पीस', 'tube', 'tubes', 'ट्यूब', 'डिब्बा', 'dibba', 'box', 'पैकेट', 'packet', 'packets', 'sachet', 'पाउच', 'pouch']),
-  numFiller: N(['of', 'का', 'की', 'के', 'wali', 'वाली', 'wala', 'वाला']),
+  unitPiece: N(['unit', 'units', 'pcs', 'nos', 'bottle', 'bottles', 'बोतल', 'botal', 'shishi', 'शीशी', 'piece', 'pieces', 'पीस', 'tube', 'tubes', 'ट्यूब', 'डिब्बा', 'dibba', 'box', 'पैकेट', 'packet', 'packets', 'sachet', 'पाउच', 'pouch']),
+  numFiller: N(['of', 'का', 'की', 'के', 'wali', 'वाली', 'wala', 'वाला', 'quantity', 'qty', 'क्वांटिटी', 'item', 'items']),
+  requestsW: N(['customer request', 'customer requests', 'customer ki request', 'customer message', 'customer messages', 'ग्राहक का सवाल', 'ग्राहक के सवाल', 'ग्राहक का संदेश', 'ग्राहक की रिक्वेस्ट', 'grahak ka sawal', 'grahak ke sawal', 'कस्टमर रिक्वेस्ट', 'कस्टमर का सवाल']),
+  // Money still to come: "has to pay 500" is owed, not paid.
+  oweLater: N(['has to pay', 'have to pay', 'needs to pay', 'need to pay', 'will pay', 'due', 'pending', 'dena hai', 'देना है', 'देने हैं', 'dene hain', 'baaki hai', 'बाकी है', 'baki hai']),
+  // A promise to pay later: "has to pay 500" is owed. "paid 300, 200 pending" is still a payment.
+  payLater: N(['has to pay', 'have to pay', 'needs to pay', 'need to pay', 'will pay', 'dena hai', 'देना है', 'देने हैं', 'dene hain']),
+  both: N(['both', 'दोनों', 'dono', 'donon']),
   // Around a medicine's name in a stock line, never part of it: "Meftal Spas ke 10 patte aaye", "came in".
   stockNoise: N(['ka', 'ki', 'ke', 'in']),
   navTrigger: N(['दिखाओ', 'dikhao', 'दिखा दो', 'dikha do', 'खोलो', 'kholo', 'खोल दो', 'khol do', 'show', 'open', 'चलो', 'chalo', 'ले चलो', 'le chalo', 'ले जाओ', 'le jao', 'go', 'take me', 'जाओ', 'jao', 'पेज', 'page', 'screen', 'स्क्रीन']),

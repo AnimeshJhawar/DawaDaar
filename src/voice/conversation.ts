@@ -1,5 +1,5 @@
 import { strengthsOf } from '../domain/catalogue';
-import { ACTION_LINES, AMBIGUOUS_PLACE, CLEAR_PLACE, actionById, matchExample } from '../domain/actions';
+import { ACTION_LINES, ADD_WORDS, AMBIGUOUS_PLACE, CLEAR_PLACE, actionById, matchExample } from '../domain/actions';
 import { canon, interpret, numbersSaid, type BillItem, type Intent, type Pending } from '../domain/intents';
 import { nearExpiry, stockSummary, substitutes } from '../domain/inventory';
 import { todayNumbers } from '../domain/today';
@@ -17,11 +17,12 @@ import { orderFlow, orderList } from './flows/orders';
 import { brief, salesAnswer, stockAnswer, topAnswer } from './flows/records';
 import { L, cancelButton, example, lang, merge, money, name, prefix, qtyLabel, reply, startOfDay, yesNo } from './say';
 import type { Button, Card, Reply } from './say';
-import { bareName, PRONOUNS, resolveMedicine, saidInLine, SCREENS, withPronouns } from './understanding';
+import { bareName, onlyName, PRONOUNS, resolveMedicine, saidInLine, SCREENS, withPronouns } from './understanding';
 
 export type { Button, Card, Reply, Spot } from './say';
 export { qtyLabel } from './say';
 export { startRequests } from './flows/orders';
+import { startRequests } from './flows/orders';
 type Step = { parse: Pending; ask: () => Reply; on: (i: Intent) => Reply | null };
 
 let pending: Step | null = null;
@@ -128,6 +129,14 @@ function parseLine(raw: string): Intent {
     const asPick = interpret(text, { ...ctx, pending: pending.parse });
     if (asPick.type === 'pick' && asPick.ordinal) return asPick;
     const fresh = interpret(text, { ...ctx, pending: null });
+    // "I want to add 50 units of that" while the medicine's options wait: not the "Add to bill" chip with one unit,
+    // but that medicine with 50, asked bill or order book like any "add".
+    const recalled = recall().medicine;
+    const words = canon(text).split(' ');
+    if (recalled && fresh.type === 'unclear' && numbersSaid(text).length && words.some((w) => ADD_WORDS.has(w)) && !words.some((w) => CLEAR_PLACE.has(w))) {
+      const named = interpret(`${recalled.name} ${text}`, { ...ctx, pending: null });
+      if (named.type === 'bill.add' && named.items.length === 1) { pending = null; return named; }
+    }
     // One offer ("बिल में जोड़ूँ?"): a yes takes it.
     if (fresh.type === 'yes' && pending.parse.labels.length === 1) return { type: 'pick', index: 0, ordinal: false };
     if ((asPick.type === 'pick' || asPick.type === 'no') && fresh.type === 'unclear') return asPick;
@@ -177,23 +186,36 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
       return pickable(only.sure ? run() : confirm(() => L(`${name(m)}?`, `${name(m)}?`), run, () => reply('ठीक है, दोबारा बोलिए।', 'OK, please say it again.', { again: true })));
     }
   }
-  // "रजिस्टर में लिख लो मोंटेयर एलसी": the order book or the bill? Asked with that medicine, never guessed.
-  if (!pending && intent.type === 'bill.add' && intent.items.length === 1) {
+  // "रजिस्टर में लिख लो मोंटेयर एलसी", "Add Electral Powder quantity 50": the bill, the order book or both? Asked with
+  // that medicine and the quantity said, never guessed. A line that names a customer is a bill.
+  if (!pending && intent.type === 'bill.add' && intent.items.length >= 1 && !intent.customerName && !intent.unknown?.length) {
     const words = canon(text).split(' ');
-    if (words.some((w) => AMBIGUOUS_PLACE.has(w)) && !words.some((w) => CLEAR_PLACE.has(w))) {
-      const m = intent.items[0].medicine;
-      turn++;
-      return pickable(reply(`${name(m)}: ऑर्डर बुक या बिल?`, `${name(m)}: order book or bill?`, { buttons: [
-        { label: L('ऑर्डर बुक', 'Order book'), intent: { type: 'order.add', medicine: m, qty: null } },
-        { label: L('बिल', 'Bill'), intent: intentFor('bill.add', m, null)! },
-      ] }));
-    }
+    // A bill already open takes the "add": that question was answered when it was opened.
+    const unsure = words.some((w) => AMBIGUOUS_PLACE.has(w) || (ADD_WORDS.has(w) && !store.getState().openBill.length)) && !words.some((w) => CLEAR_PLACE.has(w));
+    // A medicine's strength ("dolo 650") is not a quantity.
+    const strengths = intent.items.flatMap((it) => (it.medicine.name.match(/\d+/g) ?? []).map(Number));
+    if (unsure) { turn++; return pickable(placeChoice(intent.items, numbersSaid(text).some((n) => !strengths.includes(n)))); }
+  }
+  // "mrp of dolo", "डोलो का रेट", "expiry date of dolo": a question about the medicine, answered.
+  if (!pending && intent.type === 'bill.add' && intent.items.length === 1) {
+    const w = canon(text).split(' ');
+    const m = intent.items[0].medicine;
+    if (w.some((x) => PRICE_WORDS.has(x))) { turn++; return pickable(priceAnswer(m)); }
+    if (w.some((x) => EXPIRY_WORDS.has(x))) { turn++; return pickable(route({ type: 'ask.stock', medicine: m })); }
   }
   // Only a medicine's name ("डोलो 650", "zincovit"): what to do with it is asked, never assumed. Its strength is not
-  // a quantity.
+  // a quantity. A few other words the rules do not know ("dolo ka kya scene hai") go to the AI first, with that
+  // medicine as what is being discussed; the menu is the fallback.
   if (!pending && intent.type === 'bill.add' && intent.items.length === 1 && bareName(text, intent.items[0].medicine)) {
-    turn++;
-    return pickable(medicineMenu(intent.items[0].medicine));
+    const m = intent.items[0].medicine;
+    const mine = ++turn;
+    if (ask && !onlyName(text, m)) {
+      remember({ type: 'ask.stock', medicine: m }, s.customers);
+      const u = await ask({ mode: 'route', text, lang: lang(), memory: { medicine: m.name }, actions: ACTION_LINES }).catch(() => null);
+      if (turn !== mine) return { text: '', buttons: [], stale: true };
+      if (u?.kind === 'action') { const r = fromAI(u, text); if (r) { fails = 0; return pickable(r); } }
+    }
+    return pickable(medicineMenu(m));
   }
   // A close variant of something the app does ("Order book में add करो", "तुम और क्या क्या can do"): from the
   // action list's example phrases, with the medicine just discussed filled in.
@@ -319,6 +341,8 @@ let wanted: string | null = null;
 
 /** "डोलो 650: स्टॉक बताऊँ, बिल में जोड़ूँ, ऑर्डर बुक में डालूँ या मिस नोट करूँ?", each answer a button or a spoken pick. */
 function medicineMenu(m: Medicine): Reply {
+  // The medicine now being talked about: "add 50 of that", "उसका स्टॉक" mean it.
+  remember({ type: 'ask.stock', medicine: m }, store.getState().customers);
   return reply(`${name(m)}: स्टॉक बताऊँ, बिल में जोड़ूँ, ऑर्डर बुक में डालूँ या मिस नोट करूँ?`, `${name(m)}: tell the stock, add to the bill, add to the order book, or note as missed?`, { buttons: [
     { label: L('स्टॉक बताएं', 'Tell stock'), intent: { type: 'ask.stock', medicine: m } },
     { label: L('बिल में जोड़ें', 'Add to bill'), intent: intentFor('bill.add', m, null)! },
@@ -347,12 +371,63 @@ function actOnItem(id: string, item: BillItem, qtySaid: boolean): Reply {
   return actOn(id, item.medicine);
 }
 
+/** The bill, the order book or both, for the medicines said, with the quantities that were said. */
+function placeChoice(items: BillItem[], qtySaid: boolean): Reply {
+  const bill: Intent = { type: 'bill.add', items: items.map((it) => ({ ...it, qty: qtySaid ? it.qty : 1, sure: true, readBack: qtySaid })), askName: true };
+  const orders: Intent[] = items.map((it) => { const q = qtySaid ? orderQty(it) : null; return { type: 'order.add', medicine: it.medicine, qty: q, readBack: q !== null }; });
+  const order: Intent = orders.length === 1 ? orders[0] : { type: 'many', intents: orders };
+  const what = items.map((it) => (qtySaid ? `${name(it.medicine)} ${qtyLabel(it.medicine, it.qty * (it.unit === 'strip' ? it.medicine.packSize : 1))}` : name(it.medicine))).join(L(' और ', ' and '));
+  return reply(`${what}: बिल में, ऑर्डर बुक में, या दोनों में?`, `${what}: add to the bill, the order book, or both?`, { buttons: [
+    { label: L('बिल', 'Bill'), intent: bill },
+    { label: L('ऑर्डर बुक', 'Order book'), intent: order },
+    { label: L('दोनों', 'Both'), intent: { type: 'many', intents: [...orders, bill] } },
+    cancelButton(),
+  ] });
+}
+
+/** The order book counts strips for a strip medicine: tablets said become strips only when they make whole strips. */
+function orderQty(it: BillItem): number | null {
+  const m = it.medicine;
+  if (m.unit !== 'strip' || it.unit === 'strip') return it.qty;
+  return it.qty % m.packSize === 0 ? it.qty / m.packSize : null;
+}
+
+/** A new bill from "add ...": whose name it is in, or none. */
+function askBillName(i: Extract<Intent, { type: 'bill.add' }>): Reply {
+  const go = (customerName?: string) => route({ ...i, askName: false, ...(customerName ? { customerName } : {}) });
+  const st = store.getState();
+  const recent = [...new Set([...st.bills].reverse().map((b) => st.customers.find((c) => c.id === b.customerId)?.name).filter((n): n is string => !!n))].slice(0, 3);
+  return askText(
+    () => L('बिल किसके नाम पर बनाऊँ? नाम बोलिए, या "बिना नाम"।', 'Whose name is the bill in? Say the name, or "No name".'),
+    (said) => go(NO_NAME.has(normalize(said)) ? undefined : billName(said)),
+    () => [{ label: L('बिना नाम', 'No name'), intent: { type: 'name', name: 'no name' } }, ...recent.map((n) => ({ label: n, intent: { type: 'name', name: n } as Intent }))],
+    () => reply('ठीक है, बिल में नहीं जोड़ा।', 'OK, not added to the bill.'),
+  );
+}
+/** "Sunita Didi ke naam", "for Sunita", "शर्मा जी का बिल": the customer on the list, else the name without those words. */
+function billName(said: string): string {
+  const s = store.getState();
+  const words = normalize(said).split(' ').filter((w) => !BILL_NAME_NOISE.has(w));
+  const clean = words.join(' ') || said;
+  const found = matchName(clean, s.customers);
+  return found ? s.customers.find((c) => c.id === found.id)!.name : clean;
+}
+/** "Dolo 650 का MRP ₹33 है, एक पत्ते का।" */
+function priceAnswer(m: Medicine): Reply {
+  const per = m.unit === 'strip' ? L('एक पत्ते का', 'a strip') : m.unit === 'bottle' ? L('एक बोतल का', 'a bottle') : L('एक का', 'each');
+  return reply(`${m.nameHi} का MRP ${money(m.mrp)} है, ${per}।`, `${m.name}: MRP ${money(m.mrp)}, ${per}.`, { nav: 'stock', spot: { kind: 'medicine', id: m.id } });
+}
+const PRICE_WORDS = new Set(['mrp', 'price', 'rate', 'cost', 'daam', 'dam', 'kimat', 'keemat', 'कीमत', 'दाम', 'रेट', 'प्राइस', 'एमआरपी'].map((w) => canon(w)));
+const EXPIRY_WORDS = new Set(['expiry', 'expire', 'expires', 'एक्सपायरी', 'एक्सपायर'].map((w) => canon(w)));
+const BILL_NAME_NOISE = new Set(['ke', 'ka', 'ki', 'naam', 'nam', 'se', 'for', 'bill', 'in', 'name', 'के', 'का', 'की', 'नाम', 'से', 'बिल', 'पर', 'par'].map(normalize));
+const NO_NAME = new Set(['no name', 'without name', 'bina naam', 'बिना नाम', 'कोई नाम नहीं', 'walk in', 'walkin', 'नाम नहीं'].map(normalize));
+
 /** A line that is one of an action's example phrases: run it, ask "shall I?" with the remembered medicine, or ask which. */
 function byExample(id: string): Reply | null {
   const a = actionById(id);
   if (!a) return null;
   const simple: Record<string, Intent> = {
-    'help.can': { type: 'chat', kind: 'can' }, 'order.list': { type: 'order.list' }, 'bill.total': { type: 'bill.total' }, brief: { type: 'brief' },
+    'help.can': { type: 'chat', kind: 'can' }, 'order.list': { type: 'order.list' }, requests: { type: 'requests' }, 'bill.total': { type: 'bill.total' }, brief: { type: 'brief' },
     'ask.sales': { type: 'ask.sales' }, 'ask.expiry': { type: 'ask.expiry' }, 'ask.low': { type: 'ask.stockAll', kind: 'low' }, 'ask.udhaarAll': { type: 'ask.udhaarAll' },
   };
   if (simple[id]) { pending = null; queue = []; return route(simple[id]); }
@@ -380,7 +455,7 @@ export function quickTurn(text: string): boolean {
 }
 
 /** Intents that only show or tell: an AI reading of one of these runs without "सही है?". */
-const READ_ONLY = new Set<Intent['type']>(['nav', 'ask.stock', 'ask.stockAll', 'ask.sales', 'ask.expiry', 'ask.substitute', 'ask.udhaar', 'ask.udhaarAll', 'brief', 'bill.total', 'chat', 'refuse']);
+const READ_ONLY = new Set<Intent['type']>(['requests', 'nav', 'ask.stock', 'ask.stockAll', 'ask.sales', 'ask.expiry', 'ask.substitute', 'ask.udhaar', 'ask.udhaarAll', 'brief', 'bill.total', 'chat', 'refuse']);
 
 /** What each screen is, said when voice opens it ("यह स्टॉक है..."), so the screen answers and the voice guides. */
 const GUIDE: Record<Screen, [string, string]> = {
@@ -457,6 +532,8 @@ function routeOnce(i: Intent): Reply {
   if (i.type !== 'unclear') fails = 0;
   switch (i.type) {
     case 'bill.add': {
+      const st = store.getState();
+      if (i.askName && !st.openBill.length && !i.customerName && !st.billFor) return askBillName(i);
       // A new bill (the last one saved or cancelled) starts with no customer unless this line names one.
       if (!store.getState().openBill.length) setBillFor(i.customerName ?? null); else if (i.customerName) setBillFor(i.customerName);
       const r = addItems(i.items, 0);
@@ -479,8 +556,9 @@ function routeOnce(i: Intent): Reply {
     });
     case 'stockout': return ifSure(i.medicine, i.sure, () => stockout(i.medicine));
     case 'stockin': return stockInFlow(i);
-    case 'order.add': return orderFlow(i.medicine, i.qty);
+    case 'order.add': return orderFlow(i.medicine, i.qty, i.readBack);
     case 'order.list': return orderList();
+    case 'requests': return startRequests();
     case 'ask.stock': return stockAnswer(i.medicine);
     case 'ask.sales': return salesAnswer(i.period ?? 'today');
     case 'ask.top': return topAnswer();
@@ -624,7 +702,8 @@ function routeOnce(i: Intent): Reply {
       fails++;
       if (fails >= 2) {
         fails = 0;
-        if (i.guesses.length) return reply('इनमें से कोई?', 'One of these?', { buttons: i.guesses.map((m) => ({ label: name(m), intent: { type: 'bill.add', items: [{ medicine: m, qty: 1, unit: m.unit === 'strip' ? 'strip' : 'piece', sure: true }] } as Intent })) });
+        // Never a row of guessed medicines here: a loose sound-alike from a line about something else ("request") is
+        // not a medicine the owner meant.
         // Buttons keep the conversation open and sit inside the panel, where the owner is looking.
         return reply(`किस बारे में है? बिल, स्टॉक, ऑर्डर या उधार चुनिए, या दवा का नाम बोलिए, जैसे ${example('hi')}। दवा लिस्ट में न हो तो स्टॉक में "नई दवा" से जोड़िए।`, `Which is it about? Pick bill, stock, orders or credit, or say a medicine, like ${example('en')}. If a medicine is not on the list, add it under Stock, New medicine.`, { buttons: guided(), again: true });
       }

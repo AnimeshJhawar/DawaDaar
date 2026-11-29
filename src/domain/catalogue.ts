@@ -2,6 +2,7 @@
 // the first two letters of each brand's sound skeleton (scripts/catalogue.py). Used to tell a real medicine the shop
 // does not stock from a word that is not a medicine, and to check names typed into the new-medicine form.
 import { COMMON_BRANDS } from './commonBrands';
+import { ENGLISH_NEAR_BRANDS } from './englishNearBrands';
 import { isKnownWord, medicineTalk } from './intents';
 import { asLatin, isNeverMedicine, isPersonWord, normalize, skeleton, wordScore } from './match';
 
@@ -41,7 +42,7 @@ const words = (label: string) => normalize(label).split(' ');
 /** A word that could be a brand: 4+ Latin letters, not a number, not a common word. */
 const candidate = (t: string) => !/^\d+$/.test(t) && !isNeverMedicine(t) && !isKnownWord(t) && !NOT_BRANDS.has(asLatin(t)) && asLatin(t).replace(/[^a-z]/g, '').length >= 4 && sk(t).length >= 3;
 
-function bestBrand(token: string, get: Get): { brand: string; score: number } | null {
+export function bestBrand(token: string, get: Get): { brand: string; score: number } | null {
   const key = catalogueKey(token);
   const shard = key ? get(key) : undefined;
   if (!shard) return null;
@@ -108,13 +109,16 @@ export function findInCatalogue(tokens: string[], get: Get, makers: string[] = [
     const b = bestBrand(word, get);
     if (b && (!hit || b.score + bonus > hit.score)) hit = { brand: b.brand, score: b.score + bonus, at };
   };
+  // The shop's people by sound, in either script: "Sunita" is सुनीता दीदी, not the medicine Senita.
+  const people = [...skip].map((w) => asLatin(w)).filter((w) => sk(w).length >= 2);
+  const isPerson = (t: string) => skip.has(t) || people.some((p) => sk(p) === sk(t) && wordScore(asLatin(t), p) >= 0.85);
   tokens.forEach((t, i) => {
-    if (!candidate(t) || skip.has(t) || isPersonWord(tokens[i + 1] ?? '')) return;
+    if (!candidate(t) || isPerson(t) || isPersonWord(tokens[i + 1] ?? '')) return;
     consider(t, [i], 0);
     // Two spoken words can be one brand ("meftal spas" is Meftal-Spas); the longer match wins a tie.
     const next = tokens[i + 1];
     // A real two-word brand is more specific than its first word ("मेफ्टाल स्पास" is Meftal-Spas, not Meftal).
-    if (next && !/^\d+$/.test(next) && !isKnownWord(next) && !isNeverMedicine(next) && !skip.has(next)) consider(t + next, [i, i + 1], 0.2);
+    if (next && !/^\d+$/.test(next) && !isKnownWord(next) && !isNeverMedicine(next) && !isPerson(next)) consider(t + next, [i, i + 1], 0.2);
   });
   if (!hit) return null;
   const { brand, at } = hit as { brand: string; score: number; at: number[] };
@@ -150,18 +154,28 @@ function plausible(tokens: string[], brand: string, at: number[], named: boolean
   const vowel = (w: string) => /^[aeiou]/.test(w);
   const sameStart = vowel(spoken) === vowel(brand) && skeleton(spoken)[0] === skeleton(brand)[0];
   if (spoken !== brand && (!sameStart || said.some((w) => EVERYDAY.has(asLatin(w))))) return false;
-  const rest = tokens.filter((_, i) => !at.includes(i));
-  const talk = medicineTalk(tokens.join(' '));
   // The brand's own product words count as part of the name ("augmentin duo", "pantocid dsr", "crocin advance").
   const own = new Set((get(catalogueKey(brand)!)?.[brand] ?? []).flatMap((r) => words(r[0]).map(asLatin)));
+  // An English word that only sounds like a brand is that word: "amount" is not Amonit, "minute" is not Monte.
+  if (spoken !== brand && said.some((w) => ENGLISH_NEAR_BRANDS.has(asLatin(w)) && !own.has(asLatin(w)))) return false;
+  const rest = tokens.filter((_, i) => !at.includes(i));
+  const talk = medicineTalk(tokens.join(' '));
   const onlyName = rest.every((t) => /^\d+$/.test(t) || FORM_WORDS.has(t) || NAME_EXTRA.has(t) || GIVE.has(t) || own.has(asLatin(t)));
   if (named && !talk && !onlyName) return false;
   // "change nahi hai" is about coins: an everyday word is a brand only with a strength, unit or form ("Change 500 tablet").
   if (EVERYDAY.has(brand)) return rest.some((t) => /^\d+$/.test(t) || FORM_WORDS.has(t) || ['strip', 'strips', 'पत्ते', 'पत्ता', 'goli', 'गोली'].map(normalize).includes(t));
   // A dictionary-word brand said on its own ("crocin", "crocin de do") is a name; inside other talk it needs medicine talk.
-  if (COMMON_BRANDS.has(brand) && !(named && onlyName)) return medicineTalk(tokens.filter((t) => !GIVE.has(t)).join(' '));
+  // A bare number is not medicine talk for such a brand ("come after 10 minutes" is not Af-ter): only a strength it
+  // comes in, a unit or form, or words about stock, orders or a missed sale.
+  if (COMMON_BRANDS.has(brand) && !(named && onlyName)) {
+    const strengths = strengthsOf((get(catalogueKey(brand)!)?.[brand] ?? []).map((r) => product(r, [])));
+    const numbers = rest.filter((t) => /^\d+$/.test(t)).map(Number);
+    return medicineTalk(tokens.filter((t) => !GIVE.has(t) && !/^\d+$/.test(t)).join(' ')) || numbers.some((n) => strengths.includes(n)) || rest.some((t) => FORM_WORDS.has(t) || UNIT_TALK.has(t));
+  }
   return true;
 }
+
+const UNIT_TALK = new Set(['strip', 'strips', 'पत्ते', 'पत्ता', 'goli', 'गोली', 'patta', 'patte'].map(normalize));
 
 /** Strengths the brand comes in: numbers in its names, or the one salt's strength when the name has none. */
 export function strengthsOf(products: Product[]): number[] {

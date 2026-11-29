@@ -28,8 +28,9 @@ describe('the spoken greeting', () => {
     expect(greetingText('Animesh', 'hi', 0)).toBe('नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?');
     expect(greetingText('Animesh', 'en', 0)).toBe('Hi Animesh, how can I help you today?');
   });
-  it('mentions customers waiting for an answer', () => {
-    expect(greetingText('Animesh', 'hi', 2)).toBe('नमस्ते Animesh! 2 ग्राहक जवाब का इंतज़ार कर रहे हैं। बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?');
+  it('says what customers are waiting for and the words that answer them', () => {
+    expect(greetingText('Animesh', 'hi', 2)).toBe('नमस्ते Animesh! 2 ग्राहक पूछ रहे हैं कि दवा है या नहीं, जवाब देने के लिए "ग्राहक के सवाल" बोलिए। बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?');
+    expect(greetingText('Ritwija', 'en', 1)).toBe('Hi Ritwija! A customer is asking if a medicine is in stock: say "customer requests" to answer. How can I help you today?');
   });
   it('works without a name', () => {
     expect(greetingText(null, 'hi', 0)).toBe('नमस्ते! बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?');

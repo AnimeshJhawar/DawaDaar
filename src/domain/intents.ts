@@ -28,10 +28,11 @@ export interface ParseCtx {
 }
 
 export type Payment = 'cash' | 'upi' | 'udhaar';
-export type BillItem = { medicine: Medicine; qty: number; unit: SaleUnit; sure: boolean };
+/** readBack: the quantity was already said back in a question the owner answered, so it is not asked again. */
+export type BillItem = { medicine: Medicine; qty: number; unit: SaleUnit; sure: boolean; readBack?: boolean };
 
 export type Intent =
-  | { type: 'bill.add'; items: BillItem[]; customerName?: string; unknown?: string[] }
+  | { type: 'bill.add'; items: BillItem[]; customerName?: string; unknown?: string[]; askName?: boolean }
   | { type: 'ask.meaning'; item: BillItem }
   | { type: 'bill.remove'; medicine: Medicine }
   | { type: 'bill.total' }
@@ -40,8 +41,10 @@ export type Intent =
   | { type: 'demand'; medicine: Medicine; sure: boolean }
   | { type: 'stockout'; medicine: Medicine; sure: boolean }
   | { type: 'stockin'; medicine: Medicine | null; spokenName: string | null; qty: number | null; unit: SaleUnit | null; supplierName: string | null; batchNo: string | null; expiry: string | null; mrp: number | null }
-  | { type: 'order.add'; medicine: Medicine; qty: number | null }
+  | { type: 'order.add'; medicine: Medicine; qty: number | null; readBack?: boolean }
   | { type: 'order.list' }
+  /** Customers' messages asking whether a medicine is in stock: answered one by one. */
+  | { type: 'requests' }
   | { type: 'ask.stock'; medicine: Medicine }
   | { type: 'ask.sales'; period?: Period }
   /** What sells most (top sellers by amount). */
@@ -153,6 +156,12 @@ function personBefore(line: Line, ends: string[]): string | null {
   const i = line.indexOf(ends);
   return i > 0 ? line.tokens.slice(0, i).join(' ') : null;
 }
+
+/** "रमेश वर्मा के नाम दो पत्ते डोलो", "two dolo for Ramesh": a sale in a known customer's name, without the word बिल. */
+const FOR_NAME = N(['के नाम', 'ke naam', 'ke nam', 'naam se', 'नाम से', 'for']);
+
+/** Words at the edge of a spoken name that are not part of it: "for ramesh", "sunita ke". */
+const NAME_EDGE = N(['for', 'of', 'to', 'from', 'ka', 'ki', 'ke', 'का', 'की', 'के', 'in', 'me', 'mein', 'में', 'account', 's', 'has', 'also']);
 
 export function customerName(line: Line): string | null {
   const t = line.tokens;
@@ -312,6 +321,7 @@ function answer(line: Line, p: Pending, ctx: ParseCtx): Intent {
       if (line.has(W.yes) || line.has(N(['है', 'hai', 'available', 'मिलेगा', 'milega']))) return { type: 'reply', inStock: true };
       return unclear;
     case 'name': {
+      if (line.has(N(['no name', 'without name', 'bina naam', 'बिना नाम', 'कोई नाम नहीं', 'walk in']))) return { type: 'name', name: 'no name' };
       if (line.size <= 2 && line.has(W.no)) return { type: 'no' };
       // "हाँ" or "ok" is not anyone's name: ask again.
       if (line.size <= 2 && line.has(W.yes)) return unclear;
@@ -349,12 +359,18 @@ function ordinal(line: Line, n: number): number | null {
 
 /** The option whose own words were said ("Meftal TX वाला"), when exactly one fits best. */
 function byLabel(line: Line, labels: string[]): number | null {
+  // "दोनों", "both to the order book and the bill": the Both option, though the line also names each.
+  const both = labels.findIndex((l) => W.both.includes(normalize(l).split(' ')[0]));
+  // "not both, just the bill": the Both option is out, the rest decides.
+  const notBoth = both >= 0 && line.has(W.both) && line.has(W.no);
+  if (both >= 0 && line.has(W.both) && !notBoth) return both;
   const said = line.tokens.filter((t) => !OPTION_WORDS.includes(t));
   if (!said.length) return null;
   const scores = labels.map((l) => {
     const words = normalize(l).split(' ');
     return said.filter((t) => words.some((w) => t === w || (t.length >= 3 && w.length >= 3 && wordScore(t, w) >= 0.85))).length;
   });
+  if (notBoth) scores[both] = 0;
   const top = Math.max(...scores);
   if (top === 0 || scores.filter((x) => x === top).length !== 1) return null;
   return scores.indexOf(top);
@@ -430,13 +446,13 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
   // "रमेश वर्मा का बिल, तीन पत्ते ग्लाइकोमेट": a customer on the list named anywhere in a bill line is the bill's customer.
   if (!ctx.pending && intent.type === 'bill.add' && !intent.customerName) {
     const line = new Line(text);
-    const who = line.has(W.bill) ? customerIn(line, ctx.customers) : null;
+    const who = line.has(W.bill) || line.has(FOR_NAME) ? customerIn(line, ctx.customers) : null;
     if (who) intent = { ...intent, customerName: who };
   }
   // The same when one medicine needs a "which one?" first: the customer waits with the rest of the line.
   if (!ctx.pending && intent.type === 'ambiguous' && intent.then.type === 'bill.add' && !intent.then.customerName) {
     const line = new Line(text);
-    const who = line.has(W.bill) ? customerIn(line, ctx.customers) : null;
+    const who = line.has(W.bill) || line.has(FOR_NAME) ? customerIn(line, ctx.customers) : null;
     if (who) intent = { ...intent, then: { ...intent.then, customerName: who } };
   }
   // "loser hai tu", "okay set kar do AC ko": a sale with no quantity and no medicine words around it is only a guess.
@@ -472,6 +488,7 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
   if (line.size <= 3 && line.has(N(['मदद', 'madad', 'help', 'guide', 'गाइड', 'how to use']))) return { type: 'nav', screen: 'help' };
   if (line.has(N(['मदद चाहिए', 'madad chahiye', 'कैसे चलाते', 'कैसे चलाएं', 'kaise chalate', 'how do i use', 'how to use', 'kaise use', 'use kaise', 'कैसे यूज़', 'यूज़ कैसे', 'how does this work', 'how does it work', 'kaise kaam karta', 'कैसे काम करता']))) return { type: 'nav', screen: 'help' };
   if (line.has(W.orderListQ) || (line.has(W.list) && line.has(W.orderW))) return { type: 'order.list' };
+  if (line.has(W.requestsW)) return { type: 'requests' };
   // "आज का हिसाब" is the day; "शर्मा जी का हिसाब" is Sharma ji's account; "डोलो का हिसाब" is neither.
   if ((line.has(W.brief) || line.has(W.hisab)) && !firstNumber(line)) {
     const who = customerName(line);
@@ -520,25 +537,52 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
     const amount = (meSe >= 0 ? firstNumber(line, new Set(Array.from({ length: meSe + 1 }, (_, i) => i))) : null) ?? firstNumber(line);
     // "शर्मा जी 200 उधार": with no का/ने, the person is whatever comes before the amount.
     const nameBefore = () => customerName(line) ?? (amount && amount.at > 0 ? line.tokens.slice(0, amount.at).join(' ') : null);
+    // The person a credit line is about: a known customer if the line names one anywhere ("write 500 in Sunita's
+    // account"), else a short name-like phrase. Never a whole sentence ("account me 500 likh do sunita").
+    let relation = false;
+    const who = (candidate: string | null): string | null => {
+      const c = candidate ? candidate.split(' ').filter((t, i, a) => !((i === 0 || i === a.length - 1) && NAME_EDGE.includes(t))).join(' ') : '';
+      const words = c.split(' ').filter(Boolean);
+      // A known customer only when every word said is theirs: "Sunita's son" is not Sunita Didi.
+      const found = c ? matchName(c, ctx.customers) : null;
+      const theirs = found ? ctx.customers.find((x) => x.id === found.id)!.name : '';
+      if (found && words.every((t) => HONORIFIC_WORDS.includes(t) || nameInText(t, [{ id: 'x', name: theirs }]))) return c;
+      // A new person said as a name ("राहुल शर्मा", "गुप्ता जी") stays a new person, never a known one sharing a word.
+      // Someone related to a known customer ("Ramesh ke bhai", "Sunita's son") is not decided by the rules: no name,
+      // so the line gets a question back instead of landing on Ramesh.
+      const digits = words.some((t) => /\d/.test(t));
+      if (found) { relation = true; return null; }
+      if (words.length && !digits && words.length <= 3 && !words.some((t) => isKnownWord(t) && !HONORIFIC_WORDS.includes(t))) return c;
+      // Only a sentence with no name in front ("account me 500 likh do Sunita ke", "write 500 in Sunita's account")
+      // is searched for a known customer.
+      if (c && !digits) return null;
+      const known = nameInText(line.tokens.join(' '), ctx.customers);
+      return known ? ctx.customers.find((x) => x.id === known.id)!.name : null;
+    };
+    const owes = line.has(W.owe) || line.has(W.oweLater);
     // "सुनीता दीदी को 400 उधार दिया": को marks who was given credit.
     const ko = line.indexOf(N(['को', 'ko']));
-    if (amount && ko > 0 && line.has(W.owe)) return { type: 'udhaar.give', customerName: line.tokens.slice(0, ko).join(' '), amount: amount.value };
+    if (amount && ko > 0 && owes) {
+      const name = who(line.tokens.slice(0, ko).join(' '));
+      if (name) return { type: 'udhaar.give', customerName: name, amount: amount.value };
+      if (relation) return { type: 'unclear', guesses: [] };
+    }
     // "गुप्ता जी से 300 आ गए": money came in from a known customer.
     const se = line.indexOf(N(['से', 'se']));
     if (amount && se > 0 && line.has(N(['आ गए', 'आ गये', 'आए', 'आये', 'मिले', 'मिल गए', 'aa gaye', 'mil gaye'])) && matchName(line.tokens.slice(0, se).join(' '), ctx.customers)) {
-      return { type: 'udhaar.pay', customerName: line.tokens.slice(0, se).join(' '), amount: amount.value };
+      return { type: 'udhaar.pay', customerName: who(line.tokens.slice(0, se).join(' ')) ?? line.tokens.slice(0, se).join(' '), amount: amount.value };
     }
     // "put 200 on Gupta ji's account", "शर्मा जी के खाते में 200 डाल दो": an amount onto an account is credit given.
     if (amount && line.has(W.account) && !line.has(W.paid)) {
-      const name = customerName(line);
+      const name = who(customerName(line));
       if (name) return { type: 'udhaar.give', customerName: name, amount: amount.value };
     }
-    if (amount && line.has(W.paid)) {
-      const name = nameBefore();
+    if (amount && line.has(W.paid) && !line.has(W.payLater)) {
+      const name = who(nameBefore());
       if (name) return { type: 'udhaar.pay', customerName: name, amount: amount.value };
     }
-    if (amount && line.has(W.owe)) {
-      const name = nameBefore();
+    if (amount && owes) {
+      const name = who(nameBefore());
       if (name) return { type: 'udhaar.give', customerName: name, amount: amount.value };
     }
     if (!amount && line.has(W.howMuch) && (line.has(W.owe) || line.has(W.howMuch))) {

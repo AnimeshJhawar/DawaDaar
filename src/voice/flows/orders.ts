@@ -8,7 +8,7 @@ import { ask, askQty, clearPending, confirm } from '../conversation';
 import { list } from '../spoken';
 
 // ---------- orders ----------
-export function orderFlow(m: Medicine, qty: number | null): Reply {
+export function orderFlow(m: Medicine, qty: number | null, readBack = false): Reply {
   const existing = store.getState().orders.find((o) => o.medicineId === m.id && o.status === 'open');
   if (qty === null && existing) {
     const r = askQty(m, (q) => orderFlow(m, q));
@@ -24,7 +24,7 @@ export function orderFlow(m: Medicine, qty: number | null): Reply {
     );
   }
   const add = () => { store.addOrder(m.id, qty); return reply(`${m.nameHi}, ${orderQtyLabel(m, qty)} ऑर्डर में डाले।`, `Added ${orderQtyLabel(m, qty)} of ${m.name} to orders.`, { nav: 'orders', spot: { kind: 'order', id: m.id } }); };
-  if (qty >= 50) return confirm(() => L(`${m.nameHi}, ${orderQtyLabel(m, qty)} ऑर्डर करूं? सही है?`, `Order ${orderQtyLabel(m, qty)} of ${m.name}? Is that right?`), add, () => reply('ठीक है, ऑर्डर नहीं डाला।', 'OK, not ordered.'));
+  if (qty >= 50 && !readBack) return confirm(() => L(`${m.nameHi}, ${orderQtyLabel(m, qty)} ऑर्डर करूं? सही है?`, `Order ${orderQtyLabel(m, qty)} of ${m.name}? Is that right?`), add, () => reply('ठीक है, ऑर्डर नहीं डाला।', 'OK, not ordered.'));
   return add();
 }
 
