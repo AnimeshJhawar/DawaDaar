@@ -199,3 +199,69 @@ describe('what the voice reads (29 Nov: "Dolo 650 inches")', () => {
     delete g.window;
   });
 });
+
+describe('a stuck browser voice is not waited on twice (29 Nov: 3 s of silence before every listen)', () => {
+  it('after one stuck reply, the next resolves at once without trying the voice', async () => {
+    vi.useFakeTimers();
+    const { spoken, cleanup } = fakeSynth(false);
+    vi.resetModules();
+    const { speakAsync } = await import('../src/voice/speech');
+    void speakAsync('जी, बोलिए।', 'hi');
+    await vi.advanceTimersByTimeAsync(3100);
+    let done = false;
+    void speakAsync('बिल: डोलो 650।', 'hi').then(() => { done = true; });
+    await vi.advanceTimersByTimeAsync(20);
+    expect(done).toBe(true);
+    expect(spoken).toHaveLength(1);
+    cleanup(); vi.useRealTimers();
+  });
+});
+
+type Rec = { lang: string; continuous: boolean; interimResults: boolean; stopped: boolean; onresult: ((e: unknown) => void) | null; onend: (() => void) | null; onerror: ((e: unknown) => void) | null; start(): void; stop(): void };
+function fakeRecognizer() {
+  const made: Rec[] = [];
+  const g = globalThis as Record<string, unknown>;
+  g.window = { SpeechRecognition: class { lang = ''; continuous = false; interimResults = false; stopped = false; onresult = null; onend = null; onerror = null;
+    constructor() { made.push(this as unknown as Rec); } start() {} stop() { if (this.stopped) return; this.stopped = true; (this as unknown as Rec).onend?.(); } } };
+  const say = (r: Rec, text: string, isFinal: boolean) => r.onresult?.({ resultIndex: 0, results: Object.assign([Object.assign({ 0: { transcript: text } }, { isFinal })], { length: 1 }) });
+  return { made, say, cleanup: () => { delete g.window; } };
+}
+
+describe('listening waits for the speaker to finish (29 Nov: the mic cut off at the first pause)', () => {
+  it('keeps listening through a short pause and ends about 1.4 s after the last words', async () => {
+    vi.useFakeTimers();
+    const { made, say, cleanup } = fakeRecognizer();
+    vi.resetModules();
+    const { listenOnce } = await import('../src/voice/speech');
+    const h = listenOnce('hi', () => {});
+    let text: string | null = null;
+    void h.done.then((r) => { text = r.text; });
+    const r = made[0];
+    expect(r.continuous).toBe(true);
+    say(r, 'दो पत्ते', false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.stopped).toBe(false);
+    say(r, 'दो पत्ते डोलो', true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.stopped).toBe(false);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(r.stopped).toBe(true);
+    expect(text).toBe('दो पत्ते डोलो');
+    cleanup(); vi.useRealTimers();
+  });
+  it('gives up after 7 s with nothing said', async () => {
+    vi.useFakeTimers();
+    const { made, cleanup } = fakeRecognizer();
+    vi.resetModules();
+    const { listenOnce } = await import('../src/voice/speech');
+    const h = listenOnce('hi', () => {});
+    let out: { text: string } | null = null;
+    void h.done.then((r) => { out = r; });
+    await vi.advanceTimersByTimeAsync(6900);
+    expect(made[0].stopped).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(made[0].stopped).toBe(true);
+    expect(out).toMatchObject({ text: '' });
+    cleanup(); vi.useRealTimers();
+  });
+});

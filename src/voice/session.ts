@@ -26,7 +26,7 @@ export type SessionDeps = {
   wait(ms: number): Promise<void>;
 };
 
-export const MAX_TURNS = 12;
+export const MAX_TURNS = 20;
 const CLOSE_AFTER_MS = 2500;
 
 const STOP = new Set(['रुको', 'रुकिए', 'बस', 'बस करो', 'बंद', 'बंद करो', 'कुछ नहीं', 'ruko', 'bas', 'bas karo', 'band', 'band karo', 'kuch nahi', 'stop', 'close', 'that s all', 'thats all', 'nothing'].map(normalize));
@@ -82,7 +82,9 @@ export function createSession(d: SessionDeps) {
     if (more && turns >= MAX_TURNS) return close();
     // The next listen runs on its own; the caller (a tap, a typed line) is done once its reply is spoken.
     if (more || listenNext) { listenNext = false; void listenLoop(g); return; }
-    return finish(g, r);
+    // Nothing is waiting, but a conversation stays open: listen once more for the next command, quietly.
+    if (turns >= MAX_TURNS) return finish(g, r);
+    void listenLoop(g, true);
   }
 
   function toTyping(g: number, notice: SessionNotice) {
@@ -92,7 +94,8 @@ export function createSession(d: SessionDeps) {
     set('typing');
   }
 
-  async function listenLoop(g: number): Promise<void> {
+  /** open: listening for a next command after a finished one; silence then just ends the conversation. */
+  async function listenLoop(g: number, open = false): Promise<void> {
     if (!alive(g)) return;
     set('listening');
     const h = d.listen(d.onInterim);
@@ -105,6 +108,7 @@ export function createSession(d: SessionDeps) {
     if (r.error === 'unsupported' || r.error === 'language-not-supported' || r.error === 'start-failed') return toTyping(g, 'noMic');
     const text = r.text.trim();
     if (!text) {
+      if (open) return finish(g, { text: '', buttons: [] });
       silences++;
       if (silences >= 2) return close();
       await say(g, L('कुछ सुनाई नहीं दिया, फिर से बोलिए।', "I didn't hear anything, please say it again."));

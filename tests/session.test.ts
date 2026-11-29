@@ -87,12 +87,21 @@ describe('turn-taking voice session', () => {
     expect(h.session.status()).toBe('closed');
   });
 
-  it('closes by itself when the reply needs nothing more', async () => {
-    const h = harness([heard('रिपोर्ट दिखाओ')]);
+  // Changed 29 Nov on purpose: a conversation stays open after every reply, so the next command needs no tap.
+  it('listens again after a reply that needs nothing more, and closes quietly if nothing is said', async () => {
+    const h = harness([heard('रिपोर्ट दिखाओ'), silence]);
     h.session.open();
     await settle();
+    expect(h.listens()).toBe(2);
+    expect(h.log.some((l) => l.startsWith('speak:कुछ सुनाई नहीं दिया'))).toBe(false);
     expect(h.session.status()).toBe('closed');
-    expect(h.listens()).toBe(1);
+  });
+  it('a second command after a finished one runs without a tap', async () => {
+    const h = harness([heard('रिपोर्ट दिखाओ'), heard('दो पत्ते डोलो')]);
+    h.session.open();
+    await settle();
+    expect(store.getState().openBill).toHaveLength(1);
+    expect(h.log).not.toContain('LISTEN WHILE SPEAKING');
   });
 
   it('asks again after one silence and closes after two', async () => {
@@ -162,12 +171,13 @@ describe('turn-taking voice session', () => {
     expect(h.listens()).toBe(0);
   });
 
-  it('closes after 12 turns', async () => {
+  // Raised from 12 on 29 Nov: a whole counter visit by voice takes more turns now that the mic stays open.
+  it('closes after 20 turns', async () => {
     store.addToBill(store.getState().meds[0].id, 10, 'strip');
-    const h = harness(Array.from({ length: 20 }, () => heard('कुल कितना हुआ')));
+    const h = harness(Array.from({ length: 30 }, () => heard('कुल कितना हुआ')));
     h.session.open();
     await settle();
-    expect(h.listens()).toBe(12);
+    expect(h.listens()).toBe(20);
     expect(h.session.status()).toBe('closed');
   });
 

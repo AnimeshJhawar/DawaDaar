@@ -45,14 +45,22 @@ export function listen(lang: Lang, onInterim: (text: string) => void): { stop():
   return { stop: () => { try { rec.stop(); } catch { /* already stopped */ } return result; } };
 }
 
-/** Listens for one utterance and ends by itself when the person goes quiet. Never throws. */
+/** Quiet after the last words that ends a turn, and how long to wait for any words at all (29 Nov: one-shot recognition cut off at the first pause). */
+export const QUIET_MS = 1400;
+export const NO_SPEECH_MS = 7000;
+
+/** Listens for one utterance and ends by itself about 1.4 s after the person stops talking. Never throws. */
 export function listenOnce(lang: Lang, onInterim: (text: string) => void): { done: Promise<ListenResult>; stop(): void } {
   const C = ctor();
   if (!C) return { done: Promise.resolve({ text: '', error: 'unsupported' }), stop: () => {} };
   const rec = new C();
   rec.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
   rec.interimResults = true;
-  rec.continuous = false;
+  // Continuous, so a short pause mid-sentence does not end the turn; the quiet timer below ends it instead.
+  rec.continuous = true;
+  let quiet: ReturnType<typeof setTimeout> | null = null;
+  const end = () => { try { rec.stop(); } catch { /* already stopped */ } };
+  quiet = setTimeout(end, NO_SPEECH_MS);
   let finalText = '';
   let interim = '';
   let error: string | null = null;
@@ -65,12 +73,14 @@ export function listenOnce(lang: Lang, onInterim: (text: string) => void): { don
       if (r.isFinal) finalText += `${r[0].transcript} `; else interim += r[0].transcript;
     }
     onInterim((finalText + interim).trim());
+    if (quiet) clearTimeout(quiet);
+    quiet = setTimeout(end, QUIET_MS);
   };
   rec.onerror = (e) => { error = e.error; };
   // Some browsers end without a final result: keep the last interim words rather than lose them.
-  rec.onend = () => resolve({ text: (finalText || interim).trim(), error: finalText || interim ? null : error });
-  try { rec.start(); } catch { resolve({ text: '', error: 'start-failed' }); }
-  return { done, stop: () => { try { rec.stop(); } catch { /* already stopped */ } } };
+  rec.onend = () => { if (quiet) clearTimeout(quiet); resolve({ text: (finalText || interim).trim(), error: finalText || interim ? null : error }); };
+  try { rec.start(); } catch { if (quiet) clearTimeout(quiet); resolve({ text: '', error: 'start-failed' }); }
+  return { done, stop: end };
 }
 
 /**
@@ -120,6 +130,8 @@ let current: SpeechSynthesisUtterance | null = null;
 /** Bumped by every new reply and by stopSpeaking, so the rest of an older reply's sentences are dropped. */
 let line = 0;
 let stuckListener: (() => void) | null = null;
+/** Set once the browser voice is found stuck: later replies are shown, not waited on (Chrome needs a restart). */
+let voiceBroken = false;
 /** Called when the browser accepts speech but never starts it (Chrome's speech engine can get stuck until it restarts). */
 export function onVoiceStuck(cb: () => void) { stuckListener = cb; }
 
@@ -167,7 +179,7 @@ function speakOne(text: string, voice: SpeechSynthesisVoice): Promise<'done' | '
 /** Speaks a reply and resolves when done. Resolves at once with no voice, and within 3 s if the voice is stuck. */
 export async function speakAsync(text: string, lang: Lang): Promise<void> {
   const voice = voiceFor(lang);
-  if (!voice || !text.trim()) return;
+  if (!voice || !text.trim() || voiceBroken) return;
   const mine = ++line;
   const synth = window.speechSynthesis;
   if (synth.speaking || synth.pending) {
@@ -180,6 +192,7 @@ export async function speakAsync(text: string, lang: Lang): Promise<void> {
     if (line !== mine) return;
     if ((await speakOne(part, voice)) === 'stuck') {
       synth.cancel();
+      voiceBroken = true;
       stuckListener?.();
       return;
     }
