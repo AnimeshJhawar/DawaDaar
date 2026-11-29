@@ -4,7 +4,7 @@
 
 **What was added:** brand and light/dark themes, a voice-first Home, the spoken day summary ("आज का हिसाब"), and the AI backup for lines the rules miss (off until a key is set on the relay).
 
-**Automated:** 303 Vitest tests pass (`npm test`), TypeScript strict and clean. They include:
+**Automated:** 383 Vitest tests pass (`npm test`), TypeScript strict and clean. They include:
 - **Red-team corpora:** 290 realistic counter lines written blind by a separate agent that never read the parser, each with the expected outcome (`tests/corpus/`).
 - **Safety fuzz:** 2,000 random counter-like lines. Money and stock never change without a "yes", nothing throws, and the bill only ever holds the shop's own medicines (`tests/fuzz.test.ts`).
 
@@ -47,6 +47,12 @@ The honest generalisation number is the 85% first pass on round 2. The rest are 
 - 30 messy lines (`tests/brain-eval.test.ts`, Hindi, English, Hinglish, non-shop and symptom lines): **30/30 right**, **0 commands** made from a non-shop or symptom line, median 965 ms, slowest 1.9 s. The rules alone get 15 of these 30.
 - The first run scored 17/30: every miss was Groq refusing for the per-minute limit, which the fallback models now absorb.
 - The demo line "एलेग्रा वाला माल दस पत्ता कम पड़ जाएगा, बोल देना लक्ष्मी को" becomes "एलेग्रा 120 दस पत्ते मंगवाने हैं", which the rules read as an order for 10 strips of Allegra 120.
+
+**Medicine catalogue verifier (30 Nov):**
+- 241,925 medicines still on sale from the A-Z Medicine Dataset of India (CC BY-SA 4.0), in 248 files; a lookup fetches one or two files of about 40 KB compressed (the largest is about 130 KB).
+- Guard against everyday words: brand names include "Water", "Match", "Dard", "Deng" (देंगे), "Serap" (सिरप), "Ramsho" (रमेश). Tested: 18 non-shop lines and every red-team "must not act" line; the only hits are real medicines those lines name (Telma 80, Montair FX, Betnovate and the like), which get a question, never an action.
+- Bugs found while building it, fixed with tests: "pantocid 50" (Latin letters, as Hindi recognition often writes brand names) billed Digene x 50 because Digene's word "antacid" sounded close; "ऑ" was dropped in transliteration, so "ऑगमेंटिन" matched an obscure brand.
+- In the browser (production build): "meftal spas hai kya" through to adding Meftal-Spas, noting the miss and ordering 10 strips; "पैंटोसिड 50" lists 20, 40, 80; the form fills Pantocid 20 (Pantoprazole 20mg, 15 per strip, ₹115) and holds Save for "Very Crazy About" until ticked.
 
 **Not verified:**
 - Real microphone accuracy on a phone.

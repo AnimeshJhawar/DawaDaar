@@ -116,6 +116,20 @@ Everyday lines are understood instantly by the rules above, on the device, for f
 
 It is optional. `docker compose up` runs without it and without any key. To turn it on locally, put a free key in `.env` (see `.env.example`) and run `docker compose --profile brain up --build`. The hosted demo proxies `/api/*` to the relay on Railway.
 
+Measured on the live relay (`openai/gpt-oss-120b` on Groq's free plan, with `gpt-oss-20b` and `qwen3.8-27b` as fallbacks when a model is throttled): 30 of 30 messy Hindi, English and Hinglish lines right, no command ever made from a non-shop or symptom line, median under 1 s. See `docs/qc-report.md`.
+
+### Real medicines: the catalogue verifier
+
+The rules only know the shop's own list. A bundled catalogue of 241,925 real Indian medicines still on sale (132,361 brands) tells a real medicine the shop does not stock from a word that is not a medicine:
+
+- "meftal spas hai kya": "Meftal-Spas दुकान की लिस्ट में नहीं है। लिस्ट में जोड़कर मिस नोट करूँ?" On yes it is added to the list with its real salt, pack size and MRP (no stock), the missed sale is noted, and it offers to order it.
+- "पैंटोसिड 50": "पैंटोसिड 50 आती ही नहीं (20, 40, 80 आती है)। पैंटोसिड 40 है, एक पत्ता दे दूँ?"
+- New-medicine form: a real name ("Pantocid 20") shows the product and fills salt, pack size and MRP; an unknown name ("Very Crazy About") needs an explicit "this is a new medicine" tick.
+
+It is checked before the AI, only for lines that sound like medicine talk, and never for everyday words, symptoms, customer or supplier names, or "मत देना" lines. The catalogue is split into 248 small files by sound (`public/catalogue`, built by `scripts/catalogue.py`), fetched only when needed and cached for offline use; it is never part of the first load.
+
+Data: [A-Z Medicine Dataset of India](https://www.kaggle.com/datasets/shudhanshusingh/az-medicine-dataset-of-india) by Shudhanshu Singh, CC BY-SA 4.0. Prices are as of November 2022 and only fill an empty MRP field. The files in `public/catalogue` are derived from it and shared under the same licence.
+
 ## Tests
 
 ```bash
@@ -123,7 +137,7 @@ npm ci
 npm test
 ```
 
-303 tests (Vitest), including 290 red-team counter lines written blind and a 2,000-line safety fuzz, over the domain, store and conversation: spoken-style lines in Devanagari, Latin and Hinglish, glued and hyphenated speech, look-alikes, number words, FEFO allocation, loose tablets, partial stock, undo (including refusing to undo a stock-in that has already been sold), the pending-question rules, and the voice session's turn-taking (never listening while speaking, silence, stop words, taps mid-turn, mic denied).
+383 tests (Vitest), including 290 red-team counter lines written blind, a 2,000-line safety fuzz and the catalogue's guard against everyday words, over the domain, store and conversation: spoken-style lines in Devanagari, Latin and Hinglish, glued and hyphenated speech, look-alikes, number words, FEFO allocation, loose tablets, partial stock, undo (including refusing to undo a stock-in that has already been sold), the pending-question rules, and the voice session's turn-taking (never listening while speaking, silence, stop words, taps mid-turn, mic denied).
 
 ## Limits
 
