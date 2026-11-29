@@ -13,7 +13,7 @@ http://localhost:3000.
 | Command | What it does |
 |---|---|
 | `npm ci && npm run dev` | dev server (Node 20.19+ or 22.12+) |
-| `npm test` | the full suite, about 1,080 tests in 59 files (Vitest) |
+| `npm test` | the full suite, about 1,100 tests in 63 files (Vitest) |
 | `npx tsc --noEmit -p .` | type check (strict, no unused locals) |
 | `npm run eval:names` | malformed medicine names, report in `eval-reports/names.txt` |
 | `npm run eval:redteam` / `eval:redteam4` | red-team rounds 3 and 4, reports in `eval-reports/` |
@@ -95,5 +95,4 @@ catalogue.
 
 One shop on one device (no sync, GST invoice, Schedule H1 register or payments yet); Hindi and English only; speech
 accuracy on real counter noise has not been measured at scale (tests use typed lines); talking over DawaDaar relies on
-the browser's echo cancellation, so on loud speakers a tap or Space is the sure way to interrupt; replies are spoken
-after the whole clip is made (Sarvam's streaming voice would start sooner and is not used yet).
+the browser's echo cancellation, so on loud speakers a tap or Space is the sure way to interrupt.
