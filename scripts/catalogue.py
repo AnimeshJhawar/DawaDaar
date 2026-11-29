@@ -61,6 +61,8 @@ def main(src, dst):
     for k, v in shards.items():
         with open(os.path.join(dst, f'{k}.json'), 'w', encoding='utf-8') as f: json.dump(v, f, ensure_ascii=False, separators=(',', ':'))
     with open(os.path.join(dst, 'makers.json'), 'w', encoding='utf-8') as f: json.dump(mfrs, f, ensure_ascii=False, separators=(',', ':'))
+    # The list of files, so the app never asks for one that does not exist.
+    with open(os.path.join(dst, 'keys.json'), 'w', encoding='utf-8') as f: json.dump(sorted(shards), f, separators=(',', ':'))
     print(f'{len(seen)} medicines, {len(brands)} brands, {len(mfrs)} makers, {len(shards)} files')
 
 if __name__ == '__main__': main(sys.argv[1], sys.argv[2])

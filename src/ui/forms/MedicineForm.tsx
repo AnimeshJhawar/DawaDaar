@@ -12,7 +12,12 @@ export default function MedicineForm({ prefill }: { prefill: Record<string, stri
   const s = useAppState((x) => x);
   const lang = s.lang;
   const [f, setF] = useState({ name: String(prefill.name ?? ''), nameHi: '', salt: '', saltHi: '', unit: 'strip' as Unit, packSize: 10, mrp: 0, reorderLevel: 5, supplierId: '' });
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.type === 'number' ? Number(e.target.value) : e.target.value });
+  // Fields the owner typed or chose by hand: the catalogue never overwrites them.
+  const [edited, setEdited] = useState<Set<string>>(new Set());
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    setF({ ...f, [k]: e.target.type === 'number' ? Number(e.target.value) : e.target.value });
+    setEdited((x) => new Set(x).add(k));
+  };
   // The name is checked against the medicine catalogue as it is typed.
   type Check = { status: 'idle' | 'checking' | 'found' | 'brand' | 'unknown' | 'offline'; found?: Product; close: string[] };
   const [check, setCheck] = useState<Check>({ status: 'idle', close: [] });
@@ -24,7 +29,7 @@ export default function MedicineForm({ prefill }: { prefill: Record<string, stri
     let live = true;
     setCheck({ status: 'checking', close: [] });
     const timer = setTimeout(async () => {
-      const r = await checkName(name);
+      const r = await checkName(name).catch(() => null);
       if (!live) return;
       if (!r) setCheck({ status: 'offline', close: [] });
       else if (r.found.length) setCheck({ status: 'found', found: r.found[0], close: [] });
@@ -33,13 +38,21 @@ export default function MedicineForm({ prefill }: { prefill: Record<string, stri
     }, 400);
     return () => { live = false; clearTimeout(timer); };
   }, [f.name]);
-  // A real medicine fills what is still empty; the owner can change anything.
+  // A real medicine fills every field the owner has not edited, so correcting the name updates them too.
   function fill(p: Product) {
-    setF((x) => ({ ...x, salt: x.salt || p.salt, unit: p.unit, packSize: p.unit === 'strip' ? p.packSize : x.packSize, mrp: x.mrp || p.mrp }));
+    setF((x) => ({
+      ...x,
+      salt: edited.has('salt') ? x.salt : p.salt,
+      unit: edited.has('unit') ? x.unit : p.unit,
+      packSize: edited.has('packSize') || p.unit !== 'strip' ? x.packSize : p.packSize,
+      mrp: edited.has('mrp') ? x.mrp : p.mrp,
+    }));
   }
-  useEffect(() => { if (check.status === 'found' && check.found) fill(check.found); }, [check.status, check.found]);
+  const foundLabel = check.status === 'found' ? check.found?.label : undefined;
+  useEffect(() => { if (check.status === 'found' && check.found) fill(check.found); }, [foundLabel]);
+  // Unknown names need the tick; while the check is still running, Save waits (it takes under a second online).
   const needsYes = check.status === 'unknown' || check.status === 'brand';
-  const ok = f.name.trim() && f.salt.trim() && f.mrp > 0 && (f.unit !== 'strip' || f.packSize > 0) && (!needsYes || newOk);
+  const ok = f.name.trim() && f.salt.trim() && f.mrp > 0 && (f.unit !== 'strip' || f.packSize > 0) && (!needsYes || newOk) && check.status !== 'checking';
 
   function save(e: React.FormEvent) {
     e.preventDefault();

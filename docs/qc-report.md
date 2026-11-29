@@ -42,13 +42,13 @@ The honest generalisation number is the 85% first pass on round 2. The rest are 
 - A plain `docker run` returns 503 in milliseconds.
 - `--profile brain` starts the relay (AI off without a key).
 
-**Railway and the AI step (30 Nov, live relay, Groq free plan):**
+**Railway and the AI step (29 Nov, live relay, Groq free plan):**
 - `/health` reports `ai: true`, model `openai/gpt-oss-120b`, with `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` as fallbacks when Groq throttles a model (the free plan allows about 8,000 tokens a minute per model, roughly 6 AI lines a minute each).
 - 30 messy lines (`tests/brain-eval.test.ts`, Hindi, English, Hinglish, non-shop and symptom lines): **30/30 right**, **0 commands** made from a non-shop or symptom line, median 965 ms, slowest 1.9 s. The rules alone get 15 of these 30.
 - The first run scored 17/30: every miss was Groq refusing for the per-minute limit, which the fallback models now absorb.
 - The demo line "एलेग्रा वाला माल दस पत्ता कम पड़ जाएगा, बोल देना लक्ष्मी को" becomes "एलेग्रा 120 दस पत्ते मंगवाने हैं", which the rules read as an order for 10 strips of Allegra 120.
 
-**Medicine catalogue verifier (30 Nov):**
+**Medicine catalogue verifier (29 Nov):**
 - 241,925 medicines still on sale from the A-Z Medicine Dataset of India (CC BY-SA 4.0), in 248 files; a lookup fetches one or two files of about 40 KB compressed (the largest is about 130 KB).
 - Guard against everyday words: brand names include "Water", "Match", "Dard", "Deng" (देंगे), "Serap" (सिरप), "Ramsho" (रमेश). Tested: 18 non-shop lines and every red-team "must not act" line; the only hits are real medicines those lines name (Telma 80, Montair FX, Betnovate and the like), which get a question, never an action.
 - Bugs found while building it, fixed with tests: "pantocid 50" (Latin letters, as Hindi recognition often writes brand names) billed Digene x 50 because Digene's word "antacid" sounded close; "ऑ" was dropped in transliteration, so "ऑगमेंटिन" matched an obscure brand.

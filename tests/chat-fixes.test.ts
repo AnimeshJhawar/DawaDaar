@@ -1,4 +1,4 @@
-// Lines from the founder's own session on the live site (30 Nov) that the app got wrong.
+// Lines from the founder's own session on the live site (29 Nov) that the app got wrong.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

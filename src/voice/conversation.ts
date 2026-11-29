@@ -177,12 +177,17 @@ export async function handleAsync(text: string, ask?: (r: UnderstandReq) => Prom
   if (intent.type !== 'unclear' || pending || !s.meds.length) return press(intent);
   const mine = ++turn;
   // The medicine catalogue first: a real medicine the shop does not stock, or whether a strength exists at all.
-  const hit = find ? await find(text).catch(() => null) : null;
+  // The rules already understood a stocked brand at another strength: the catalogue only adds detail, so it gets 1.2 s.
+  const hit = find ? await (intent.notStocked ? within(find(text), 1200) : find(text)).catch(() => null) : null;
   if (turn !== mine) return { text: '', buttons: [], stale: true };
   if (intent.notStocked) {
-    if (hit && normalize(intent.notStocked.medicine.name).split(' ')[0] === hit.brand) intent.notStocked.real = strengthsOf(hit.products);
+    // "आती ही नहीं" only when no real product matched what was said ("montair fx" is real, just not stocked).
+    if (hit && !hit.picked && normalize(intent.notStocked.medicine.name).split(' ')[0] === hit.brand) intent.notStocked.real = strengthsOf(hit.products);
     return press(intent);
   }
+  // Already on the shop's list under another spelling ("Meftal Spas" for Meftal-Spas): answer about the shop's own.
+  const own = hit?.picked ? onListAs(hit.picked) : null;
+  if (own) return press({ type: 'ask.stock', medicine: own });
   if (hit) return pickable(realNotStocked(hit));
   if (!ask) return press(intent);
   // Closest guesses first, then the rest, at most 300 names: the relay keeps the request small.
@@ -340,7 +345,7 @@ function route(i: Intent): Reply {
         // The catalogue knows the real strengths: "पैंटोसिड 50 आती ही नहीं (20, 40, 80 आती है)".
         const n = Number(said.split(' ').find((w) => /^\d+$/.test(w)));
         const real = i.notStocked.real ?? [];
-        const none = real.length > 0 && !real.includes(n);
+        const none = real.length > 0 && Number.isFinite(n) && !real.includes(n);
         const head = none
           ? L(`"${said}" आती ही नहीं (${real.join(', ')} आती है)।`, `"${said}" does not exist (it comes in ${real.join(', ')}).`)
           : L(`"${said}" दुकान की लिस्ट में नहीं है।`, `"${said}" is not on the shop's list.`);
@@ -447,10 +452,18 @@ function offerAddOnly(p: Product, heardName: string): Reply {
   );
 }
 
+const compact = (n: string) => n.toLowerCase().replace(/[^a-z0-9]/g, '');
+/** The shop's own medicine for a catalogue product, by name ignoring spaces and dashes, or a sure match. */
+function onListAs(p: Product): Medicine | null {
+  const meds = store.getState().meds;
+  return meds.find((x) => compact(x.name) === compact(p.label)) ?? onList(p.label);
+}
+const within = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+
 function addFromCatalogue(p: Product, heardName: string): Medicine {
   const said = heardName.split(' ')[0];
   const nameHi = /[ऀ-ॿ]/.test(said) ? [said, ...p.label.split(' ').slice(1)].join(' ') : p.label;
-  return store.getState().meds.find((x) => x.name.toLowerCase() === p.label.toLowerCase())
+  return onListAs(p)
     ?? store.addMedicine({ name: p.label, nameHi, salt: p.salt, unit: p.unit, packSize: p.unit === 'strip' ? p.packSize : 1, mrp: p.mrp, reorderLevel: 5, defaultSupplierId: null });
 }
 

@@ -27,7 +27,7 @@ function check(content) {
 
 export function createHandler({ fetchImpl = globalThis.fetch, env = process.env, now = Date.now, log = () => {} } = {}) {
   const key = env.LLM_API_KEY || '';
-  // Groq's free plan (checked 30 Nov 2026) offers gpt-oss-120b, gpt-oss-20b and qwen3.8-27b; all three reason before answering.
+  // Groq's free plan (checked on its rate-limits page, 29 Nov 2026) offers gpt-oss-120b, gpt-oss-20b and qwen3.8-27b; all three reason before answering.
   const model = env.LLM_MODEL || 'openai/gpt-oss-120b';
   // Groq limits each model separately, so when the default is throttled (429) the next free model answers instead.
   const models = env.LLM_MODEL ? [model] : [model, 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
@@ -76,8 +76,9 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
         });
         if (res.status === 429) { log(`model ${m} 429, trying the next`); continue; }
         if (!res.ok) {
-          // Logged without the key or the line: just why the model refused.
-          log(`model ${m} ${res.status} ${String(await res.text().catch(() => '')).slice(0, 200)}`);
+          // Only the status and the provider's error code: its message can echo the line or customer names.
+          const err = await res.json().catch(() => null);
+          log(`model ${m} ${res.status} ${String(err?.error?.code ?? err?.error?.type ?? '').replace(/[^a-z_0-9]/gi, '').slice(0, 40)}`);
           return json(200, UNSURE);
         }
         const data = await res.json();

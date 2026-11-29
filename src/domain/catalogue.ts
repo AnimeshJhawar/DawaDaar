@@ -19,6 +19,10 @@ const NOT_BRANDS = new Set(['देंगे', 'देगा', 'देगी', '
   'जाएगा', 'जाएगी', 'रहा', 'रही', 'रहे', 'वापस', 'पूछ', 'बच्चे', 'बच्चा', 'आदमी', 'ग्राहक', 'कस्टमर', 'पर्ची', 'बिना', 'साथ', 'प्लीज़', 'यार', 'भैया', 'भइया', 'दीदी',
   'दर्द', 'dard', 'बुखार', 'bukhar', 'खांसी', 'खाँसी', 'khansi', 'सर्दी', 'sardi', 'जुकाम', 'zukam', 'सिर', 'पेट', 'गैस', 'gas', 'एसिडिटी', 'acidity', 'उल्टी', 'दस्त', 'चक्कर',
   'दवा', 'dawa', 'दवाई', 'dawai', 'गोली', 'goli', 'headache', 'fever', 'cough', 'pain', 'medicine', 'tablet',
+  // Everyday goods a pharmacy is asked for that share names with obscure brands ("बिस्किट" is Biskit, "डायपर" is Diapar).
+  'बिस्किट', 'biscuit', 'biskit', 'चॉकलेट', 'चोकलेट', 'chocolate', 'डायपर', 'diaper', 'शैम्पू', 'shampoo', 'कंडोम', 'condom', 'मोबाइल', 'mobile', 'रिचार्ज', 'recharge',
+  'band', 'बैंड', 'साबुन', 'soap', 'टूथपेस्ट', 'toothpaste', 'मास्क', 'mask', 'सैनिटाइज़र', 'sanitizer', 'पैड', 'pad', 'pads', 'रुई', 'cotton', 'बैंडेज', 'bandage',
+  'थर्मामीटर', 'thermometer', 'दूध', 'milk', 'पानी', 'चाय', 'tea', 'ब्रेड', 'bread', 'ग्लूकोज़', 'glucose', 'हॉर्लिक्स', 'horlicks', 'बोर्नविटा', 'bournvita', 'तेल', 'oil',
   'minus', 'माइनस', 'screen', 'स्क्रीन', 'सिरप', 'syrup', 'जेल', 'gel', 'क्रीम', 'cream', 'ट्यूब', 'tube', 'टैबलेट', 'tablet', 'कैप्सूल', 'capsule', 'ड्रॉप', 'drop', 'drops', 'इंजेक्शन', 'injection', 'account', 'kindly', 'please', 'customer', 'advance', 'एडवांस', 'ऐडवांस', 'cold', 'कोल्ड', 'water', 'match', 'thank', 'thanks', 'weather', 'cricket']
   .map((w) => asLatin(normalize(w))));
 
@@ -26,7 +30,8 @@ const sk = (w: string) => skeleton(asLatin(w));
 /** The file a word's brand would be in, or null when the word has too few consonants to say. */
 export function catalogueKey(word: string): string | null {
   const s = sk(normalize(word).replace(/ /g, ''));
-  return s.length >= 2 ? s.slice(0, 2) : null;
+  // Brands with a one-letter skeleton ("Azee" is j) have a one-letter file.
+  return s ? s.slice(0, 2) : null;
 }
 
 const product = (r: Row, makers: string[]): Product => ({ label: r[0], form: r[1], unit: (['strip', 'bottle', 'tube'].includes(r[2]) ? r[2] : 'bottle') as Product['unit'], packSize: r[3], salt: r[4], mrp: r[5], maker: makers[r[6]] ?? '' });
@@ -44,8 +49,9 @@ function bestBrand(token: string, get: Get): { brand: string; score: number } | 
   for (const brand of Object.keys(shard)) {
     if (sk(brand) !== s) continue;
     const score = asLatin(token) === brand ? 1 : wordScore(token, brand);
-    // A brand with a single product is usually obscure: only a near-exact word counts ("vepas" is not वापस).
-    if (score < (shard[brand].length > 1 ? MIN_SCORE : 0.95)) continue;
+    // A brand with one or two products is usually obscure: only a near-exact word counts ("vepas" is not वापस,
+    // "cholat" is not चॉकलेट). Well-known brands have many products (Augmentin 8, Calpol 8).
+    if (score < (shard[brand].length > 2 ? MIN_SCORE : 0.95)) continue;
     // Brands that sound alike score close; a one-product brand ranks lower than a known one ("ऑगमेंटिन" is Augmentin, not Gomentin).
     const rank = score - (shard[brand].length === 1 ? 0.1 : 0);
     if (!best || rank > best.rank) best = { brand, score, rank };
@@ -106,7 +112,8 @@ export function findInCatalogue(tokens: string[], get: Get, makers: string[] = [
     consider(t, [i], 0);
     // Two spoken words can be one brand ("meftal spas" is Meftal-Spas); the longer match wins a tie.
     const next = tokens[i + 1];
-    if (next && !/^\d+$/.test(next) && !isKnownWord(next) && !isNeverMedicine(next) && !skip.has(next)) consider(t + next, [i, i + 1], 0.01);
+    // A real two-word brand is more specific than its first word ("मेफ्टाल स्पास" is Meftal-Spas, not Meftal).
+    if (next && !/^\d+$/.test(next) && !isKnownWord(next) && !isNeverMedicine(next) && !skip.has(next)) consider(t + next, [i, i + 1], 0.2);
   });
   if (!hit) return null;
   const { brand, at } = hit as { brand: string; score: number; at: number[] };
@@ -131,16 +138,25 @@ export function strengthsOf(products: Product[]): number[] {
 
 /** Checks a typed medicine name: the products it names, or up to 3 close real names. */
 export function lookupName(name: string, get: Get, makers: string[] = []): { found: Product[]; close: string[] } {
-  const typed = normalize(name).split(' ').filter((w) => w && !FORM_WORDS.has(w));
+  let typed = normalize(name).split(' ').filter((w) => w && !FORM_WORDS.has(w));
   if (!typed.length) return { found: [], close: [] };
+  // "Meftal-Spas" is typed as two words but is one brand.
+  if (typed.length > 1) {
+    const two = asLatin(typed[0] + typed[1]);
+    const k2 = catalogueKey(two);
+    const s2 = k2 ? get(k2) : undefined;
+    if (s2 && Object.hasOwn(s2, two)) typed = [typed[0] + typed[1], ...typed.slice(2)];
+  }
   const exact = asLatin(typed[0]);
   const key = catalogueKey(typed[0]);
   const shard = key ? get(key) : undefined;
   if (!shard) return { found: [], close: [] };
-  const brand = shard[exact] ? exact : null;
+  // hasOwn: a typed "constructor" must not find Object.prototype.constructor.
+  const brand = Object.hasOwn(shard, exact) ? exact : null;
   if (brand) {
     const products = shard[brand].map((r) => product(r, makers));
-    const found = products.filter((p) => words(p.label).join(' ') === [brand, ...typed.slice(1).map(asLatin)].join(' '));
+    // Compared without spaces: "Meftal-Spas" is stored as meftal spas, typed as meftalspas.
+    const found = products.filter((p) => words(p.label).map(asLatin).join('') === [brand, ...typed.slice(1).map(asLatin)].join(''));
     // The brand is real but not that strength or variant: list the numbered ones first ("Pantocid 20", "Pantocid 80").
     const num = (p: Product) => Number(words(p.label).slice(1).find((w) => /^\d+$/.test(w)) ?? Infinity);
     return { found, close: found.length ? [] : [...products].sort((a, c) => num(a) - num(c)).slice(0, 4).map((p) => p.label) };

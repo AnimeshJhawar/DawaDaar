@@ -61,7 +61,7 @@ describe('relay', () => {
   });
 });
 
-describe('relay model settings (Groq free plan, checked 30 Nov 2026: gpt-oss and qwen are reasoning models)', () => {
+describe('relay model settings (Groq free plan, checked 29 Nov 2026: gpt-oss and qwen are reasoning models)', () => {
   const sent = (m: ReturnType<typeof modelSays>) => JSON.parse(String(m.calls[0].init.body));
   it('defaults to openai/gpt-oss-120b with low reasoning and room for its thinking', async () => {
     const m = modelSays('{"kind":"not_shop"}');
@@ -116,5 +116,16 @@ describe('relay when Groq throttles a model (free plan: 8K tokens a minute, coun
     const o = seq([429, '']);
     await post(createHandler({ fetchImpl: o.fetchImpl, env }), body(good));
     expect(o.calls).toEqual(['test-model']);
+  });
+});
+
+describe('relay log (code review, 29 Nov)', () => {
+  it("logs the status and error code, never the provider's error text (it can echo the line)", async () => {
+    const logs: string[] = [];
+    const fetchImpl = (async () => new Response(JSON.stringify({ error: { code: 'json_validate_failed', failed_generation: 'शर्मा जी को दो पत्ते' } }), { status: 400 })) as unknown as typeof fetch;
+    await post(createHandler({ fetchImpl, env: { LLM_API_KEY: 'k' }, log: (m: string) => logs.push(m) }), body(good));
+    expect(logs.join(' ')).toContain('400');
+    expect(logs.join(' ')).toContain('json_validate_failed');
+    expect(logs.join(' ')).not.toContain('शर्मा');
   });
 });

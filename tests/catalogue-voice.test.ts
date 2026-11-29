@@ -93,3 +93,19 @@ describe('a stocked brand at a strength that does not exist', () => {
     expect(r.text).toContain('पैंटोसिड 40');
   });
 });
+
+describe('code review, 29 Nov', () => {
+  it('a real variant the shop does not stock is not called non-existent ("montair fx" with Montair 10 stocked)', async () => {
+    store.addMedicine({ name: 'Montair 10', nameHi: 'मोंटेयर 10', salt: 'montelukast 10mg', unit: 'strip', packSize: 15, mrp: 250, reorderLevel: 5, defaultSupplierId: null });
+    const r = await conv.handleAsync('montair fx hai kya', undefined, find);
+    expect(r.text).not.toContain('आती ही नहीं');
+  });
+  it('a medicine already on the list under another spelling is not added again', async () => {
+    const m = store.addMedicine({ name: 'Meftal Spas', nameHi: 'मेफ्टाल स्पास', salt: 'mefenamic acid + dicyclomine', unit: 'strip', packSize: 10, mrp: 50, reorderLevel: 5, defaultSupplierId: null });
+    store.stockIn({ medicineId: m.id, qtyBase: 100, batchNo: 'M1', expiry: month(9), mrp: 50, supplierId: null });
+    const r = await conv.handleAsync('meftalspas hai kya', undefined, find);
+    expect(r.text).not.toContain('लिस्ट में नहीं है');
+    conv.handle('हाँ');
+    expect(store.getState().meds.filter((x) => x.name.toLowerCase().replace(/[^a-z]/g, '') === 'meftalspas')).toHaveLength(1);
+  });
+});

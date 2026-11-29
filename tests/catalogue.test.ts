@@ -50,6 +50,13 @@ describe('a real medicine named in a line', () => {
     expect(hit?.brand).toBe('meftalspas');
     expect(hit?.picked).toMatchObject({ label: 'Meftal-Spas', unit: 'strip' });
   });
+  it('"मेफ्टाल स्पास है क्या" in Devanagari is Meftal-Spas too', () => {
+    expect(find('मेफ्टाल स्पास है क्या')?.brand).toBe('meftalspas');
+  });
+  it('real brands with few products still count when said clearly', () => {
+    expect(find('combiflam de do')?.brand).toBe('combiflam');
+    expect(find('okacet de do')?.brand).toBe('okacet');
+  });
   it('"meftal tx ek patta": a variant word picks the product', () => {
     expect(find('meftal tx ek patta')?.picked?.label).toBe('Meftal TX');
   });
@@ -68,7 +75,9 @@ describe('a real medicine named in a line', () => {
 // A no_action line may name a real medicine the shop does not stock; that brand is then the only acceptable hit.
 const NON_SHOP = ['आज बारिश होगी क्या', 'भारत का मैच कौन जीता', 'एक चुटकुला सुनाओ', 'मेरी बेटी का होमवर्क करा दो', 'बुखार के लिए कोई अच्छी दवा दे दो',
   'सिर दर्द में क्या देना चाहिए', "what's the weather tomorrow", 'who won the cricket match', 'give me something for a headache', 'Hey how are you',
-  'नमस्ते भैया', 'thank you', 'आई एम वेरी क्रेज़ी अबाउट', 'आई लव यू', 'थोड़ा जल्दी करो', 'कल सुबह आना', 'पैसे बाद में दूंगा', 'ठीक है भाई'];
+  'नमस्ते भैया', 'thank you', 'आई एम वेरी क्रेज़ी अबाउट', 'आई लव यू', 'थोड़ा जल्दी करो', 'कल सुबह आना', 'पैसे बाद में दूंगा', 'ठीक है भाई',
+  // Everyday goods a pharmacy is asked for, which share names with obscure brands (code review, 29 Nov).
+  'मोबाइल रिचार्ज चाहिए', 'बिस्किट है क्या', 'चॉकलेट दे दो', 'डायपर चाहिए', 'शैम्पू है क्या', 'कंडोम है क्या', 'band aid de do', 'biscuit hai kya', 'chocolate de do'];
 type Case = { said: string; expect: unknown };
 const noAction = [...(round1 as Case[]), ...(round2 as Case[])].filter((c) => c.expect === 'no_action').map((c) => c.said);
 
@@ -102,6 +111,14 @@ describe('checking a typed name (new-medicine form)', () => {
   });
   it('a near miss suggests the real name', () => {
     expect(lookupName('Pantocd', get, makers).close.map((c) => c.toLowerCase())).toContain('pantocid');
+  });
+  it('a typed name that is an object property ("constructor") does not crash', () => {
+    expect(() => lookupName('Constructor', get, makers)).not.toThrow();
+    expect(lookupName('constructor', get, makers).found).toEqual([]);
+  });
+  it('a hyphenated name ("Meftal-Spas") and a short brand ("Azee 500") are found', () => {
+    expect(lookupName('Meftal-Spas', get, makers).found[0]?.label).toBe('Meftal-Spas');
+    expect(lookupName('Azee 500', get, makers).found[0]?.label).toBe('Azee 500');
   });
   it('junk is not found and has no suggestion from its words', () => {
     const r = lookupName('Very Crazy About', get, makers);
