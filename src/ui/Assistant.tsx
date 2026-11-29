@@ -22,6 +22,12 @@ export default function Assistant() {
   const wasOpen = useRef(false);
 
   useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight }); }, [ui.turns, ui.interim]);
+  // The first-visit tip shows for a few seconds, once, so it never sits over the page's own buttons.
+  useEffect(() => {
+    if (!hint) return;
+    const timer = setTimeout(() => { setHint(false); try { localStorage.setItem(HINT_KEY, '1'); } catch { /* private mode */ } }, 8000);
+    return () => clearTimeout(timer);
+  }, [hint]);
   useEffect(() => { if (ui.status === 'typing') setShowType(true); if (ui.status === 'closed') setShowType(false); }, [ui.status]);
   // Keyboard and screen-reader users: focus moves into the panel, Escape closes it, and focus returns to "Talk".
   useEffect(() => {
@@ -38,6 +44,16 @@ export default function Assistant() {
     if (hint) { setHint(false); try { localStorage.setItem(HINT_KEY, '1'); } catch { /* private mode */ } }
     openAssistant();
   }
+  const [heroVisible, setHeroVisible] = useState(false);
+  useEffect(() => {
+    setHeroVisible(false);
+    if (ui.screen !== 'home' || typeof IntersectionObserver === 'undefined') return;
+    const el = document.getElementById('hero-talk');
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setHeroVisible(e.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ui.screen, open]);
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!text.trim()) return;
@@ -46,6 +62,8 @@ export default function Assistant() {
   }
 
   if (!open) {
+    // On Home the big Talk button is the way in; a second floating one would only cover the page.
+    if (heroVisible) return null;
     return (
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 flex flex-col items-center gap-2 lg:inset-x-auto lg:bottom-8 lg:right-8 lg:items-end">
         {hint && ui.screen !== 'home' && <button onClick={start} className="pointer-events-auto max-w-[17rem] rounded-2xl bg-ink px-4 py-2 text-center text-sm font-semibold text-bg shadow-lg">{t('talkHint', lang)}</button>}

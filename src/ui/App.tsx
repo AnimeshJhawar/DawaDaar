@@ -24,7 +24,7 @@ const NAV: { screen: Screen; key: Key; icon: ComponentType<{ size?: number }>; m
   { screen: 'bill', key: 'bill', icon: Receipt, mobile: true },
   { screen: 'stock', key: 'stock', icon: Package, mobile: true },
   { screen: 'orders', key: 'orders', icon: ClipboardList, mobile: true },
-  { screen: 'udhaar', key: 'udhaar', icon: Wallet, mobile: false },
+  { screen: 'udhaar', key: 'udhaar', icon: Wallet, mobile: true },
   { screen: 'insights', key: 'insights', icon: ChartColumn, mobile: false },
   { screen: 'more', key: 'more', icon: Ellipsis, mobile: true },
   { screen: 'help', key: 'help', icon: CircleHelp, mobile: false },
@@ -84,7 +84,7 @@ export default function App() {
 
       <Assistant />
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
         {NAV.filter((n) => n.mobile).map((n) => (
           <button key={n.screen} onClick={() => setScreen(n.screen)} className={`flex h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${ui.screen === n.screen ? 'text-green' : 'text-muted'}`}>
             <n.icon size={22} /> {t(n.key, lang)}

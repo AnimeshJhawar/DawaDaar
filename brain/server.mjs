@@ -40,7 +40,8 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     const reasoning = m.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : m.startsWith('qwen/') ? { reasoning_effort: 'none' }
       : m.startsWith('gemini-2.5') ? { reasoning_effort: 'none' } : m.startsWith('gemini') ? { reasoning_effort: 'minimal' } : {};
     // Thinking tokens count against the limit, so a reasoning model needs room or its answer is cut off.
-    return { model: m, max_tokens: 'reasoning_effort' in reasoning ? 600 : 80, ...reasoning };
+    // Reasoning models need room for their thinking; others (Llama, Nemotron, Gemma via a backup) 200 is plenty for the JSON.
+    return { model: m, max_tokens: 'reasoning_effort' in reasoning ? 600 : 200, ...reasoning };
   };
   const seen = new Map();
   let all = [];

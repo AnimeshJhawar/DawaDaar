@@ -31,16 +31,16 @@ export default function Home() {
     <div className="space-y-5">
       <section className="rounded-3xl bg-green p-5 text-green-ink">
         <p className="text-lg font-semibold opacity-90">{hi ? 'बोलकर चलने वाला दवा काउंटर' : 'The pharmacy counter you just talk to'}</p>
-        <button onClick={openAssistant} className="mt-3 flex h-20 w-full items-center justify-center gap-3 rounded-2xl bg-saffron text-2xl font-bold text-saffron-ink shadow-lg">
+        <button id="hero-talk" onClick={openAssistant} className="mt-3 flex h-20 w-full items-center justify-center gap-3 rounded-2xl bg-saffron text-2xl font-bold text-saffron-ink shadow-lg">
           <Mic size={32} />{hi ? 'बोलिए' : 'Tap and talk'}
         </button>
         <button onClick={() => tryLine(hi ? 'आज का हिसाब' : "today's summary")} className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-green-ink/70 text-lg font-semibold">
           <Volume2 size={22} />{hi ? 'आज का हिसाब सुनिए' : "Hear today's summary"}
         </button>
         <p className="mt-4 text-sm opacity-90">{hi ? 'ऐसे बोलिए (दबाकर सुनिए):' : 'Say it like this (tap to try):'}</p>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1 md:flex-wrap md:overflow-visible">
           {(hi ? ['दो पत्ते डोलो, एक क्रोसिन', 'ज़िंकोविट नहीं है', 'शर्मा जी का दो सौ उधार'] : ['two strips dolo and one crocin', 'no zincovit', 'sharma owes two hundred']).map((x) => (
-            <button key={x} onClick={() => tryLine(x)} className="rounded-full bg-green-ink/15 px-3 py-1.5 font-semibold">"{x}"</button>
+            <button key={x} onClick={() => tryLine(x)} className="shrink-0 rounded-full bg-green-ink/15 px-3 py-1.5 font-semibold">"{x}"</button>
           ))}
         </div>
         {banner && (
@@ -50,12 +50,12 @@ export default function Home() {
           </p>
         )}
       </section>
-      <WhyStrip />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+      {/* The shop's own day first: the numbers the owner opens the app for. */}
+      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
         {cards.map(([label, value, go]) => (
-          <button key={label} onClick={go} className="rounded-2xl border border-line bg-card p-4 text-left">
+          <button key={label} onClick={go} className="rounded-2xl border border-line bg-card px-3 py-2.5 text-left md:p-4">
             <span className="block text-sm text-muted">{label}</span>
-            <span className="block text-xl font-bold">{value}</span>
+            <span className="block text-lg font-bold md:text-xl">{value}</span>
           </button>
         ))}
       </div>
@@ -64,6 +64,7 @@ export default function Home() {
         <button onClick={() => openForm({ kind: 'stockin', prefill: {} })} className="flex flex-col items-center gap-1 rounded-2xl border-2 border-green p-3 font-semibold text-green"><PackagePlus />{t('stockIn', lang)}</button>
         <button onClick={() => setScreen('orders')} className="flex flex-col items-center gap-1 rounded-2xl border-2 border-green p-3 font-semibold text-green"><ClipboardList />{t('orderBook', lang)}</button>
       </div>
+      <WhyStrip />
       <section>
         <div className="mb-2 flex items-baseline justify-between">
           <h2 className="text-lg font-bold">{t('recent', lang)}</h2>

@@ -31,8 +31,7 @@ export default function More() {
         <Users className="text-saffron" /> {t('customerMode', lang)}
       </button>
       <div className="grid grid-cols-2 gap-3 lg:hidden">
-        <button onClick={() => setScreen('udhaar')} className="rounded-2xl border border-line bg-card p-4 font-semibold">{t('udhaar', lang)}</button>
-        <button onClick={() => setScreen('insights')} className="rounded-2xl border border-line bg-card p-4 font-semibold">{t('insights', lang)}</button>
+        <button onClick={() => setScreen('insights')} className="col-span-2 rounded-2xl border border-line bg-card p-4 font-semibold">{t('insights', lang)}</button>
       </div>
 
       <section>
