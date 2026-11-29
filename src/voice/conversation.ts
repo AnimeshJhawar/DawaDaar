@@ -7,7 +7,7 @@ import { W } from '../domain/vocabulary';
 import { customerIn, customersIn } from '../domain/questions';
 import { todayNumbers } from '../domain/today';
 import { balance } from '../domain/ledger';
-import { matchName, normalize } from '../domain/match';
+import { findMedicine, matchName, normalize } from '../domain/match';
 import type { Medicine, SaleUnit, Screen } from '../domain/types';
 import * as store from '../store/store';
 import type { RouteReq, Routed, Understood } from './brain';
@@ -186,6 +186,7 @@ function swapOnBill(text: string): Reply | null {
 }
 
 // "make it 3", "तीन कर दो", "नहीं, तीन पत्ते": the quantity of what is on the bill is changed, never added to.
+const NEW_WORDS = new Set(['नया', 'naya', 'new', 'नई', 'nayi', 'fresh', 'अगला', 'agla', 'next'].map(canon));
 const LAST_WORDS = new Set(['आखिरी', 'आखरी', 'aakhri', 'akhri', 'last', 'पिछला', 'पिछली', 'pichla'].map(canon));
 const SET_QTY = new Set(['kar', 'कर', 'karo', 'करो', 'make', 'change', 'बदल', 'बदलो', 'badal', 'badlo', 'set', 'instead'].map(canon));
 const NOT_SET = new Set(['और', 'aur', 'more', 'extra', 'add', 'ऐड', 'plus', 'जोड़', 'जोड़ो', 'jod', 'jodo', 'another'].map(canon));
@@ -240,6 +241,20 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
       pending = null;
       return pickable(prefix(L(`${m.nameHi} हटा दी।`, `Removed ${m.name}.`), billSummary()));
     }
+  }
+  // "नया बिल शुरू करो" with a bill still open: the last customer's medicines are not carried into the next bill.
+  if (!pending && intent.type === 'nav' && intent.screen === 'bill' && s.openBill.length && canon(text).split(' ').some((w) => NEW_WORDS.has(w))) {
+    return confirm(
+      () => L(`पिछला बिल (${money(store.openBillTotal())}) अभी खुला है। उसे रद्द करके नया बिल शुरू करूं?`, `The last bill (${money(store.openBillTotal())}) is still open. Cancel it and start a new one?`),
+      () => { store.cancelBill(); return reply('नया बिल। दवा बोलिए।', 'New bill. Say the medicines.', { nav: 'bill', again: true }); },
+      () => pickable(billSummary()),
+    );
+  }
+  // "this is for sharma ji", "ये बिल शर्मा जी का है": the open bill is in that customer's name, and nothing is added.
+  if (s.openBill.length && (!pending || pending.parse.kind === 'pick') && (intent.type === 'bill.add' || intent.type === 'unclear' || intent.type === 'nav') && !numbersSaid(text).length) {
+    const raw = new Line(text);
+    const who = findMedicine(raw.tokens, s.meds).status === 'none' ? customerIn(raw, s.customers) : null;
+    if (who) { setBillFor(who); pending = null; return pickable(prefix(L(`ठीक है, बिल ${who} के नाम पर।`, `OK, the bill is in ${who}'s name.`), billSummary())); }
   }
   // "रमेश वर्मा के नाम बिल बनाओ" with the medicines still to come: the bill is opened in that name.
   if (!pending && intent.type === 'nav' && intent.screen === 'bill') {
@@ -645,7 +660,7 @@ function routeOnce(i: Intent): Reply {
     });
     case 'stockout': return ifSure(i.medicine, i.sure, () => stockout(i.medicine));
     case 'stockin': return stockInFlow(i);
-    case 'order.add': return orderFlow(i.medicine, i.qty, i.readBack);
+    case 'order.add': return orderFlow(i.medicine, i.qty, i.readBack, i.supplierName);
     case 'order.remove': return orderRemove(i.medicine);
     case 'order.list': return orderList();
     case 'requests': return startRequests();

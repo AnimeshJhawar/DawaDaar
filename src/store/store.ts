@@ -214,12 +214,12 @@ export function stockIn(input: { medicineId: string; qtyBase: number; batchNo: s
 }
 
 // ---------- orders ----------
-export function addOrder(medId: string, qty: number): { replaced: OrderLine | null; line: OrderLine } {
+export function addOrder(medId: string, qty: number, supplierId: string | null = null): { replaced: OrderLine | null; line: OrderLine } {
   return update((s) => {
     const existing = s.orders.find((o) => o.medicineId === medId && o.status === 'open');
     if (existing) return { replaced: existing, line: existing };
     const m = medOf(s, medId);
-    const line: OrderLine = { id: id(), medicineId: medId, qty, supplierId: m.defaultSupplierId, status: 'open', at: now() };
+    const line: OrderLine = { id: id(), medicineId: medId, qty, supplierId: supplierId ?? m.defaultSupplierId, status: 'open', at: now() };
     s.orders.push(line);
     log(s, `${m.nameHi}: ${qty} ऑर्डर में`, `${m.name}: ${qty} added to orders`, { kind: 'remove', coll: 'orders', id: line.id });
     return { replaced: null, line };

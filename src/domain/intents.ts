@@ -41,7 +41,7 @@ export type Intent =
   | { type: 'demand'; medicine: Medicine; sure: boolean }
   | { type: 'stockout'; medicine: Medicine; sure: boolean }
   | { type: 'stockin'; medicine: Medicine | null; spokenName: string | null; qty: number | null; unit: SaleUnit | null; supplierName: string | null; batchNo: string | null; expiry: string | null; mrp: number | null }
-  | { type: 'order.add'; medicine: Medicine; qty: number | null; readBack?: boolean }
+  | { type: 'order.add'; medicine: Medicine; qty: number | null; readBack?: boolean; supplierName?: string }
   | { type: 'order.list' }
   /** "ज़िंकोविट ऑर्डर से हटाओ", "zincovit ka order cancel karo": off the order book (asked first). */
   | { type: 'order.remove'; medicine: Medicine }
@@ -495,6 +495,11 @@ export function interpret(text: string, ctx: ParseCtx): Intent {
     return interpret(parts[parts.length - 1], ctx);
   }
   let intent = interpretLine(text, ctx);
+  // "Aastha Medicos से डोलो 10 पत्ते मंगवाओ": the supplier said is the one it is ordered from.
+  if (!ctx.pending && intent.type === 'order.add' && !intent.supplierName) {
+    const sup = nameInText(new Line(text).tokens.join(' '), ctx.suppliers);
+    if (sup && sup.score >= 0.85) intent = { ...intent, supplierName: ctx.suppliers.find((x) => x.id === sup.id)!.name };
+  }
   // "two strips dolo 650, what does that mean?": explained, never billed.
   if (!ctx.pending && intent.type === 'bill.add' && intent.items.length === 1 && new Line(text).has(MEANING)) return { type: 'ask.meaning', item: intent.items[0] };
   // "रमेश वर्मा का बिल, तीन पत्ते ग्लाइकोमेट": a customer on the list named anywhere in a bill line is the bill's customer.

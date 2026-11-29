@@ -318,3 +318,33 @@ describe('credit said with a twist', () => {
     expect(r.text).toMatch(/ज़्यादा|बाकी सिर्फ/);
   });
 });
+
+describe('a named supplier, a named bill, a new bill', () => {
+  const orderOf = (name: string) => { const s = store.getState(); return s.orders.find((o) => s.meds.find((m) => m.id === o.medicineId)?.name === name && o.status === 'open'); };
+  it.each(['Aastha Medicos se dolo 10 patte mangwao', 'डोलो 10 पत्ते आस्था से मंगवाओ'])('"%s" orders Dolo from Aastha Medicos', async (line) => {
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    const r = await say(line);
+    if (r.buttons.some((x) => /^(हाँ|Yes)$/.test(x.label))) await say(store.getState().lang === 'hi' ? 'हाँ' : 'yes');
+    const aastha = store.getState().suppliers.find((x) => x.name === 'Aastha Medicos')!;
+    expect(orderOf('Dolo 650')?.supplierId).toBe(aastha.id);
+  });
+  it.each(['this is for sharma ji', 'ये बिल शर्मा जी का है', 'यह शर्मा जी के लिए है'])('"%s" names the bill and adds nothing', async (line) => {
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    await say('2 strip dolo');
+    await say(line);
+    expect(store.getState().billFor).toBe('शर्मा जी');
+    expect(store.getState().openBill[0].qty).toBe(30);
+  });
+  it('"नया बिल शुरू करो" with a bill open asks before dropping it, and "हाँ" starts empty', async () => {
+    await say('डोलो दो पत्ते');
+    const r = await say('नया बिल शुरू करो');
+    expect(r.text).toMatch(/खुला है/);
+    expect(store.getState().openBill).toHaveLength(1);
+    await say('हाँ');
+    expect(store.getState().openBill).toHaveLength(0);
+  });
+  it('"नया बिल शुरू करो" then "नहीं" keeps the bill', async () => {
+    await say('डोलो दो पत्ते'); await say('नया बिल शुरू करो'); await say('नहीं');
+    expect(store.getState().openBill).toHaveLength(1);
+  });
+});
