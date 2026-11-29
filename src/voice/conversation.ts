@@ -253,7 +253,10 @@ export function tapPress(intent: Intent): Reply {
 function route(i: Intent): Reply {
   if (i.type !== 'unclear') fails = 0;
   switch (i.type) {
-    case 'bill.add': if (i.customerName) billFor = i.customerName; return addItems(i.items, 0);
+    case 'bill.add':
+      // A new bill (the last one saved or cancelled) starts with no customer unless this line names one.
+      if (!store.getState().openBill.length) billFor = i.customerName ?? null; else if (i.customerName) billFor = i.customerName;
+      return addItems(i.items, 0);
     case 'bill.remove': store.removeFromBill(i.medicine.id); return prefix(L(`${name(i.medicine)} हटा दी।`, `Removed ${name(i.medicine)}.`), billSummary());
     case 'bill.total': return billSummary();
     case 'bill.cancel':
@@ -461,8 +464,11 @@ function onListAs(p: Product): Medicine | null {
 const within = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
 
 function addFromCatalogue(p: Product, heardName: string): Medicine {
-  const said = heardName.split(' ')[0];
-  const nameHi = /[ऀ-ॿ]/.test(said) ? [said, ...p.label.split(' ').slice(1)].join(' ') : p.label;
+  // The Hindi name is what was heard ("मेफ्टाल स्पास", "ऑगमेंटिन 625") plus the product's other words ("Duo").
+  const heardWords = heardName.split(' ');
+  const brandWords = heardWords.filter((w) => !/^\d+$/.test(w)).length;
+  const extra = p.label.split(/[\s-]+/).slice(brandWords).filter((w) => !heardWords.includes(w));
+  const nameHi = /[ऀ-ॿ]/.test(heardWords[0]) ? [...heardWords, ...extra].join(' ') : p.label;
   return onListAs(p)
     ?? store.addMedicine({ name: p.label, nameHi, salt: p.salt, unit: p.unit, packSize: p.unit === 'strip' ? p.packSize : 1, mrp: p.mrp, reorderLevel: 5, defaultSupplierId: null });
 }

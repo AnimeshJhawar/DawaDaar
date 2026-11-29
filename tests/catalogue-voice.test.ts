@@ -109,3 +109,15 @@ describe('code review, 29 Nov', () => {
     expect(store.getState().meds.filter((x) => x.name.toLowerCase().replace(/[^a-z]/g, '') === 'meftalspas')).toHaveLength(1);
   });
 });
+
+describe('the Hindi name of a medicine added by voice', () => {
+  it('keeps every brand word heard and the product\'s extra words ("मेफ्टाल स्पास", "ऑगमेंटिन 625 Duo")', async () => {
+    await conv.handleAsync('मेफ्टाल स्पास है क्या', undefined, find);
+    conv.handle('हाँ');
+    expect(store.getState().meds.find((x) => x.name === 'Meftal-Spas')?.nameHi).toBe('मेफ्टाल स्पास');
+    conv.handle('नहीं'); // no order
+    await conv.handleAsync('ऑगमेंटिन 625 है क्या', undefined, find);
+    conv.handle('हाँ');
+    expect(store.getState().meds.find((x) => x.name === 'Augmentin 625 Duo')?.nameHi).toBe('ऑगमेंटिन 625 Duo');
+  });
+});

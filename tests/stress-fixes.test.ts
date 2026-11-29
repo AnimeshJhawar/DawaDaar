@@ -49,6 +49,22 @@ describe('conversations', () => {
     expect(r.text).toContain('शर्मा जी');
     expect(r.text).not.toContain('किसके खाते में');
   });
+  it('the next bill does not inherit the last bill\'s customer', () => {
+    conv.handle('शर्मा जी को दो पत्ते टेल्मा 40');
+    conv.handle('उधार');
+    conv.handle('हाँ');
+    conv.handle('दो पत्ते डोलो');
+    const r = conv.handle('उधार');
+    expect(r.text).toContain('किसके खाते में');
+    expect(r.text).not.toContain('शर्मा जी के खाते');
+  });
+  it('a cancelled bill does not leave its customer behind', () => {
+    conv.handle('शर्मा जी को दो पत्ते टेल्मा 40');
+    conv.handle('बिल रद्द करो');
+    conv.handle('हाँ');
+    conv.handle('दो पत्ते डोलो');
+    expect(conv.handle('उधार').text).toContain('किसके खाते में');
+  });
   it('"हाँ" to "किसके खाते में?" is not a name', () => {
     conv.handle('दो पत्ते डोलो');
     conv.handle('उधार');
