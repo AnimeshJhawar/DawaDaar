@@ -74,6 +74,45 @@ never "I didn't understand" as a first answer. AI quota is not a constraint (fre
   every action's examples land on it; the existing red-team "must not act" lines still never act; the AI answer check
   rejects unknown actions and invented details.
 
+## Settled after the builder check (my calls; the founder may override)
+
+1. **What reaches the AI:** what reaches it today (rules say unclear), plus rules results that are missing a required
+   detail (for example the order book with no medicine). Rules results that are guesses (`sure: false`) stay with the
+   rules, which already ask "X, सही है?". A line the rules get right never waits.
+2. **Exactly one yes per change:** each action in the list says whether its handler already asks (order, payment,
+   udhaar) or saves straight away. An AI result for an action that saves straight away is read back once ("ज़िंकोविट
+   ऑर्डर बुक में डालूँ?"); for one that already asks, that question is the yes. Never two.
+3. **Scope of the AI:** single-detail actions (one medicine, one customer, one amount, one screen). Several medicines
+   in one line, and stock-in with batch and expiry, stay with the rules.
+4. **Checking the AI's answer:** it returns names as text; the app resolves them against the shop's own lists with the
+   existing matchers, and the memory's medicine is always among the medicines in the prompt. A quantity or amount is
+   kept only if a number was actually said in the line; otherwise it is missing and asked. An unknown action or a
+   name that resolves to nothing is never acted on: it becomes a question with the closest names.
+5. **Unsure answers:** `sure: false` becomes a yes/no question ("ज़िंकोविट ऑर्डर बुक में डालूँ?"); `choices` become
+   buttons ("ऑर्डर बुक या बिल?").
+6. **The example matcher:** exact phrase match after the same normalising (and the Devanagari-English word map), never
+   fuzzy similarity; it runs only when the rules say unclear, and every red-team "must not act" line still acts on
+   nothing (test).
+7. **Memory:** updated only by what actually ran (confirmed changes, read-only answers, executed taps); not by a
+   declined or cancelled one or an unconfirmed guess. "इसे" means the last medicine when the action needs a medicine,
+   the last customer when it needs a customer. Cleared when the panel closes.
+8. **Rollout:** brain accepts both the old rewrite request and the new one (a `mode` field) for one release; brain is
+   deployed before the web app, then the old mode is removed.
+
+## Part B: the UI pass (founder, 29 Nov)
+
+- **A name on every icon.** Every icon button gets a visible short label (or, where space is tight, a text label shown
+  beside it), plus an accessible name; no icon-only controls.
+- **Stock screen:** the "30 पत्ते" chips and the green bars get a column label and a one-line legend ("हरा: ठीक, नारंगी:
+  कम, लाल: खत्म; रेखा: दोबारा मंगाने का स्तर"); status chips spelled out; the row action icons (sell, stock in,
+  order) get their names.
+- **The chat looks like two people talking.** The assistant is named after the company (दवादार / DawaDaar) with its
+  logo as the avatar on the left; the owner is "आप / You" on the right; live words appear inside the owner's bubble
+  while speaking, with a small listening wave; the status line says "दवादार सुन रही है / बोल रही है"; "Talk" labels
+  become "दवादार से बोलिए / Talk to DawaDaar".
+- **Phone pass, screen by screen** (Home, Bill, Stock, Orders, Udhaar, Reports, Settings, Help) at 375 px: tap targets
+  at least 44 px, no cut-off text, labels under icons, the panel and bar never covering content.
+
 ## Left to the builder
 
 - The exact wording of questions, within the examples above; how many example phrases per action (3 to 6).
