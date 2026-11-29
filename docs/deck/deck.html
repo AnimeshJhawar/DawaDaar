@@ -134,6 +134,19 @@
   .strip span { font-size: 16px; font-weight: 600; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 5px 14px; }
   .strip span.hi { background: var(--green); color: #fff; border-color: var(--green); }
 
+  /* everything, by voice */
+  .grid3.all { margin-top: 22px; gap: 14px; }
+  .all .feat { padding: 14px 18px 12px; }
+  .all .feat h3 { font-size: 21px; }
+  .all .feat .say { margin-top: 7px; font-size: 16px; padding: 4px 12px; }
+  .all .chips { margin-top: 6px; gap: 6px; flex-wrap: wrap; }
+  .all .chip { font-size: 13px; padding: 1px 10px; }
+  ul.mini { list-style: none; padding: 0; margin: 8px 0 0; }
+  ul.mini li { position: relative; padding-left: 16px; font-size: 15px; line-height: 1.34; color: var(--muted); margin-bottom: 4px; }
+  ul.mini li::before { content: ''; position: absolute; left: 1px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--saffron); }
+  ul.mini li b, ul.clean li b { color: var(--ink); font-weight: 600; }
+  .key { display: inline-block; font-size: 0.8em; font-weight: 700; line-height: 1.2; padding: 1px 9px; border-radius: 7px; background: var(--card); border: 1px solid var(--line); border-bottom-width: 3px; color: var(--ink); }
+
   /* safety */
   .rule { display: flex; gap: 14px; align-items: baseline; margin-bottom: 16px; }
   .rule .k { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--green); color: #fff; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; transform: translateY(5px); }
@@ -213,7 +226,7 @@
         <div class="b d" style="background:var(--card); border-color:var(--line)"><small style="color:var(--muted)">Shop</small>नहीं है।</div>
         <div class="b c" style="align-self:center; font-size:18px; color:var(--muted)">The customer leaves. Nothing is written down.</div>
       </div>
-      <p class="lede" style="font-size:19px; margin-top:28px">The person at the counter is serving a queue with their hands full. Typing a bill, a stock entry or an udhaar note means stopping, so the small things never get recorded.</p>
+      <p class="lede" style="font-size:19px; margin-top:28px">The person at the counter is serving a queue with their hands full. Typing a bill, a stock entry or a credit entry means stopping, so the small things never get recorded.</p>
     </div>
     <div class="grow">
       <div class="card" style="padding:26px 32px">
@@ -335,7 +348,7 @@
   <div class="grid3">
     <div class="feat">
       <h3>Billing</h3>
-      <p>Strips or loose tablets. Earliest expiry first, at that batch's MRP. Cash, UPI or udhaar, bill shared on WhatsApp.</p>
+      <p>Strips or loose tablets. Earliest expiry first, at that batch's MRP. Cash, UPI or credit, bill shared on WhatsApp.</p>
       <div class="say">"five tablets of dolo"</div>
     </div>
     <div class="feat">
@@ -349,13 +362,13 @@
       <div class="say">ऑर्डर लिस्ट</div>
     </div>
     <div class="feat">
-      <h3>Udhaar ledger</h3>
+      <h3>Credit ledger</h3>
       <p>Credit and payments by voice, with running balances and WhatsApp reminders.</p>
       <div class="say">शर्मा जी का दो सौ उधार</div>
     </div>
     <div class="feat">
       <h3>The day, spoken</h3>
-      <p>Dawadar speaks first: sales, what customers asked for and did not get, what is expiring, who owes udhaar. Then it offers the order list.</p>
+      <p>Dawadar speaks first: sales, what customers asked for and did not get, what is expiring, who owes on credit. Then it offers the order list.</p>
       <div class="say">आज का हिसाब</div>
     </div>
     <div class="feat">
@@ -365,13 +378,113 @@
     </div>
   </div>
   <div class="strip">
-    <span class="hi">303 tests, 290 red-team lines</span>
+    <span class="hi">About 1,080 automated tests</span>
+    <span class="hi">Blind red-team: 139/140, 0 unsafe</span>
     <span>Installable</span>
     <span>Offline for taps</span>
     <span>Data stays on the device</span>
     <span>Runs with no API key</span>
   </div>
   <div class="foot"><span><b>Dawadar</b> दवादार</span><span>06</span></div>
+</section>
+
+<!-- 5b. Everything, by voice (1 of 2) -->
+<section class="slide">
+  <p class="kicker">Every feature · 1 of 2</p>
+  <h2>Everything it does, by voice.</h2>
+  <div class="grid3 all">
+    <div class="feat">
+      <h3>Billing</h3>
+      <div class="say">दो पत्ते डोलो, एक क्रोसिन</div>
+      <ul class="mini">
+        <li>Adds rows to an invoice-style bill, priced from stock at MRP.</li>
+        <li><b>"make a bill for Ramesh Verma with 3 strips Glycomet"</b> puts the bill in that customer's name, with their phone.</li>
+        <li>Asks "Anything else?", then payment: cash, UPI or credit.</li>
+        <li>Shares the bill on WhatsApp.</li>
+      </ul>
+    </div>
+    <div class="feat">
+      <h3>Orders</h3>
+      <div class="say">Zincovit order book में डालो</div>
+      <ul class="mini">
+        <li>Adds a row to the order book.</li>
+        <li>Sends the order to the supplier on WhatsApp.</li>
+        <li><b>"आगे कितनी गोली मंगवाई है?"</b> lists what is on order.</li>
+      </ul>
+    </div>
+    <div class="feat">
+      <h3>Stock</h3>
+      <div class="say">डोलो कितना बचा है?</div>
+      <ul class="mini">
+        <li>Stock in by voice adds batches, with batch number and expiry.</li>
+        <li>The oldest batch is sold first. Expired stock is never sold.</li>
+        <li>Lists of what is low and what is expiring.</li>
+      </ul>
+    </div>
+    <div class="feat">
+      <h3>Missed sales</h3>
+      <div class="say">नहीं है</div>
+      <ul class="mini">
+        <li>Becomes a missed-sale record.</li>
+        <li>Offers a same-salt substitute that is in stock.</li>
+        <li>Suggests it for the order book.</li>
+      </ul>
+    </div>
+    <div class="feat">
+      <h3>Credit</h3>
+      <div class="say">शर्मा जी का दो सौ उधार</div>
+      <ul class="mini">
+        <li>Credit and payments by voice, with running balances.</li>
+        <li>Credit reminders on WhatsApp, to the customer's number.</li>
+      </ul>
+    </div>
+    <div class="feat">
+      <h3>Reports and questions</h3>
+      <div class="say">पिछले 7 दिन में कितना धंधा हुआ?</div>
+      <ul class="mini">
+        <li>Also <b>"कल कितना धंधा हुआ?"</b> and <b>"सबसे ज्यादा मेरा क्या बिकता है?"</b></li>
+        <li>Answers in the chat with a table or a bar chart, and opens Reports on that date filter:</li>
+      </ul>
+      <div class="chips"><span class="chip">Today</span><span class="chip">Yesterday</span><span class="chip">7 days</span><span class="chip">30 days</span></div>
+    </div>
+  </div>
+  <div class="foot"><span><b>Dawadar</b> दवादार</span><span>07</span></div>
+</section>
+
+<!-- 5c. Everything, by voice (2 of 2) -->
+<section class="slide">
+  <p class="kicker">Every feature · 2 of 2</p>
+  <h2>Everything it does, by voice, continued.</h2>
+  <div class="row" style="margin-top:26px; gap:22px">
+    <div class="card grow" style="padding:22px 28px">
+      <h3 class="green">The voice widget</h3>
+      <ul class="clean" style="margin-top:14px">
+        <li style="font-size:19px">A floating Dawadar button on every screen.</li>
+        <li style="font-size:19px">The conversation opens in a chat widget that can be collapsed to a small bar and expanded again, not only closed.</li>
+        <li style="font-size:19px">Every voice action moves the app to the right screen and highlights the row just added, marked <span class="chip" style="font-size:14px">Just now</span></li>
+        <li style="font-size:19px">Talk over it to interrupt.</li>
+        <li style="font-size:19px">On a computer: hold <span class="key">Space</span> to talk, tap it twice to keep listening, tap once to stop.</li>
+      </ul>
+    </div>
+    <div style="width:500px; flex:none; display:flex; flex-direction:column; gap:14px">
+      <div class="card" style="padding:20px 24px">
+        <h3 class="green">Understanding and safety</h3>
+        <ul class="clean" style="margin-top:10px">
+          <li style="font-size:17px; margin-bottom:7px">A medicine name alone asks: stock, bill, order book or missed sale?</li>
+          <li style="font-size:17px; margin-bottom:7px"><b>"what does that mean?"</b> is explained, not billed.</li>
+          <li style="font-size:17px; margin-bottom:7px">Nothing about money or stock is saved without a yes.</li>
+          <li style="font-size:17px; margin-bottom:7px">A symptom is never turned into a medicine.</li>
+          <li style="font-size:17px; margin-bottom:0">Look-alike names are asked, never picked.</li>
+        </ul>
+      </div>
+      <div class="feat">
+        <h3>Customer mode</h3>
+        <p>The patient asks by voice. The shop answers है or नहीं.</p>
+        <div class="say">मुझे टेल्मा 40 चाहिए</div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span><b>Dawadar</b> दवादार</span><span>08</span></div>
 </section>
 
 <!-- 6. Safety -->
