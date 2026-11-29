@@ -43,3 +43,10 @@ describe('the screen highlights it for a few seconds', () => {
     vi.useRealTimers();
   });
 });
+
+describe('a sales question sets the Reports period', () => {
+  it('showReply keeps the period the voice asked about', () => {
+    ui.showReply({ text: 'x', buttons: [], nav: 'insights', period: 'month' });
+    expect(ui.getUI().reportPeriod).toBe('month');
+  });
+});

@@ -1,7 +1,6 @@
 // Reports as a small dashboard: pick a period, and every card follows it. Sales in numbers and by day (or by hour
 // for a single day), how people paid, what sold, what patients asked for and did not get, and the regular customers.
 // Credit due is always the current balance, since it is owed now whatever the period.
-import { useState } from 'react';
 import { ArrowDown, ArrowUp, ClipboardPlus, Mic } from 'lucide-react';
 import { balance } from '../../domain/ledger';
 import { changePct, mostMissed, previousRange, salesByDay, salesByHour, topSellers } from '../../domain/insights';
@@ -12,13 +11,15 @@ import { money } from '../format';
 import { PersonIcon, phoneText } from '../Person';
 import PeriodTabs from '../reports/PeriodTabs';
 import SalesChart, { type Bar } from '../reports/SalesChart';
-import { tap } from '../ui';
+import { setReportPeriod, tap, useUI } from '../ui';
 
 type Kpi = { label: string; value: string; sub?: string; change?: number | null };
 
 export default function Insights() {
   const s = useAppState((x) => x);
-  const [period, setPeriod] = useState<Period>('week');
+  // Shared with the voice: "पिछले 7 दिन में कितना धंधा हुआ" opens Reports on 7 days.
+  const period = useUI().reportPeriod;
+  const setPeriod = setReportPeriod;
   const lang = s.lang;
   const hi = lang === 'hi';
   const L = (h: string, e: string) => (hi ? h : e);

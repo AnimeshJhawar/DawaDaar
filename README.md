@@ -4,8 +4,6 @@
 
 **Healthcare access starts at the counter.** In India most medicine reaches people through a small neighbourhood chemist. When a patient asks for a medicine and the counter says "नहीं है", the patient goes without, and the shop never learns that it happened, so it happens again. DawaDaar is a voice-first point of sale for these pharmacies, in Hindi, English and the mix of the two that counters actually speak. The person at the counter talks; DawaDaar bills, records what was asked for and not available, offers a same-salt substitute, keeps the order book, the stock and the udhaar ledger, and answers questions like "डोलो कितना बचा है".
 
-Built for the India Runs on Voice hackathon (Scaler x Wispr Flow), **Healthcare** track.
-
 ## Try it in 60 seconds
 
 **https://dawadaar.up.railway.app** (open in **Chrome or Edge** and allow the microphone; typing works in every browser)
@@ -14,7 +12,7 @@ Built for the India Runs on Voice hackathon (Scaler x Wispr Flow), **Healthcare*
 2. Say **"क्रोसिन 650 एक पत्ता"**. Crocin 650 is out: the missed sale is recorded, a same-salt substitute is offered, and it asks to add Crocin 650 to the order book.
 3. Say **"Zincovit कितना है हमारे पास?"**, then just **"Order book में add करो"**. It remembers what you were talking about: "जिंकोविट ऑर्डर बुक में डालूँ?"
 
-It opens on a demo shop ("Balaji Medical Store") with 40 common medicines, a week of sales, suppliers and udhaar customers. **More, Reset demo shop** starts it again. Each visitor's data stays in their own browser, so two judges never see each other's changes.
+It opens on a demo shop ("Balaji Medical Store") with 40 common medicines, a month of sales, suppliers and credit customers. **More, Reset demo shop** starts it again. Each visitor's data stays in their own browser, so two judges never see each other's changes.
 
 **For AI reviewers:** [AGENTS.md](AGENTS.md) maps the code, lists every guardrail with the code that enforces it and the test that proves it, and names every external API.
 

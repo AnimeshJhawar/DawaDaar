@@ -5,7 +5,7 @@
 Anyone who opens the link gets their own demo shop, "Balaji Medical Store": 40 medicines, a week of bills, suppliers and udhaar customers. Everything they do is real. Bills take stock, the ledger changes, orders are created, and every action shows in the activity list with undo. All of it is saved in their own browser (IndexedDB), so it survives a reload, and "Reset demo shop" on the More screen starts over.
 
 There is no server and no API key. That was deliberate for the demo:
-- Two judges testing at the same time never see each other's changes.
+- Two people testing at the same time never see each other's changes.
 - Nothing can go down during judging.
 - Voice uses the browser's own speech service, so the running cost is zero.
 

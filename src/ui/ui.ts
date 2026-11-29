@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { Intent } from '../domain/intents';
 import type { Screen } from '../domain/types';
 import { getPending, handleAsync, tapPress, type Card, type Reply, type Spot } from '../voice/conversation';
+import type { Period } from '../domain/periods';
 import { catalogueFor } from './catalogue';
 import { route } from '../voice/brain';
 import type { SessionNotice, SessionStatus } from '../voice/session';
@@ -31,6 +32,8 @@ export type UIState = {
   spokenPart: number | null;
   /** The record a voice action just touched: its row is highlighted ("just now") for a few seconds. */
   spot: (Spot & { at: number }) | null;
+  /** The period Reports shows, set when the voice answers a sales question. */
+  reportPeriod: Period;
 };
 
 // Chat history: kept across openings and reloads, on this device only, the last 60 lines.
@@ -46,7 +49,7 @@ function saveChat(turns: Turn[]) { try { globalThis.localStorage?.setItem(CHAT_K
 /** Set by a new opening: the next turn is the first of a new conversation. */
 let newChatAt: number | null = Date.now();
 
-let ui: UIState = { screen: 'home', reply: null, form: null, tapList: false, notice: null, status: 'closed', turns: loadChat(), interim: '', compact: false, saved: null, stockFilter: null, spokenPart: null, spot: null };
+let ui: UIState = { screen: 'home', reply: null, form: null, tapList: false, notice: null, status: 'closed', turns: loadChat(), interim: '', compact: false, saved: null, stockFilter: null, spokenPart: null, spot: null, reportPeriod: 'week' };
 /** The newest activity when the current turn began: anything newer was saved by its reply. */
 let turnMark: string | null = null;
 const lastActivity = () => getState().activity.at(-1);
@@ -88,7 +91,10 @@ let spotTimer: ReturnType<typeof setTimeout> | undefined;
 /** Whether this row is the one a voice action just touched. */
 export const isSpot = (spot: UIState['spot'], kind: Spot['kind'], id: string) => !!spot && spot.kind === kind && spot.id === id;
 
+export const setReportPeriod = (reportPeriod: Period) => set({ reportPeriod });
+
 export function showReply(r: Reply) {
+  if (r.period) set({ reportPeriod: r.period });
   if (r.spot) {
     clearTimeout(spotTimer);
     set({ spot: { ...r.spot, at: Date.now() } });
