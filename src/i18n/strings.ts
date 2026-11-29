@@ -49,7 +49,7 @@ const S = {
   packSize: ['एक पत्ते में गोली', 'Tablets per strip'], reorderLevel: ['कम से कम स्टॉक (पत्ते)', 'Reorder level (strips)'], supplier: ['सप्लायर', 'Supplier'], none: ['कोई नहीं', 'None'],
   medicine: ['दवा', 'Medicine'], suggested: ['सुझाव', 'Suggested'], addToOrders: ['ऑर्डर में डालें', 'Add to orders'], markSent: ['भेज दी', 'Mark sent'], sent: ['भेजे गए', 'Sent'],
   noOrders: ['कोई खुला ऑर्डर नहीं', 'No open orders'], missedWeek: ['पिछले 7 दिन में मिस', 'Missed in the last 7 days'], received: ['माल आया', 'Received'],
-  outstanding: ['कुल बाकी', 'Total outstanding'], addCustomer: ['नया ग्राहक', 'New customer'], give: ['उधार दिया', 'Gave on credit'], paid: ['जमा किया', 'Paid'], amount: ['रकम', 'Amount'], remind: ['याद दिलाएं', 'Remind'],
+  outstanding: ['कुल बाकी', 'Total outstanding'], addCustomer: ['नया ग्राहक', 'New customer'], give: ['उधार दिया', 'Udhaar given'], paid: ['जमा किया', 'Paid'], amount: ['रकम', 'Amount'], remind: ['याद दिलाएं', 'Remind'],
   sales7: ['पिछले 7 दिन की सेल', 'Sales, last 7 days'], topSellers: ['सबसे ज़्यादा बिकी', 'Top sellers'], mostMissed: ['सबसे ज़्यादा मिस', 'Most missed'],
   activity: ['आज की गतिविधि', "Today's activity"], settings: ['सेटिंग', 'Settings'], resetDemo: ['डेमो दुकान फिर से', 'Reset demo shop'], startEmpty: ['खाली दुकान शुरू करें', 'Start an empty shop'], sure: ['पक्का?', 'Are you sure?'],
   customerMode: ['ग्राहक मोड', 'Customer mode'], customerSide: ['ग्राहक: दवा माँगिए', 'Customer: ask for a medicine'], holdToRecord: ['दबाकर दवा का नाम बोलिए', 'Hold and say the medicine'],

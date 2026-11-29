@@ -29,7 +29,7 @@ export default function Home() {
     { key: 'low', count: short.length, title: L('कम स्टॉक', 'Low stock'), sub: some(short), action: L('मंगवाएं', 'Reorder'), tone: 'bg-danger/10 text-danger', go: () => setScreen('stock', 'low') },
     { key: 'exp', count: expiring.length, title: L('60 दिन में एक्सपायर', 'Expiring in 60 days'), sub: L(`${expiring.length} बैच`, `${expiring.length} ${expiring.length === 1 ? 'batch' : 'batches'}`), action: L('देखें', 'Review'), tone: 'bg-amber/10 text-amber', go: () => setScreen('stock', 'expiring') },
     { key: 'missed', count: missedMeds.length, title: L('आज छूटी बिक्री', 'Missed sales today'), sub: some(missedMeds), action: L('ऑर्डर में डालें', 'Add to order'), tone: 'bg-line text-ink', go: () => setScreen('orders') },
-    { key: 'orders', count: open.length, title: L('खुले ऑर्डर', 'Open orders'), sub: L(`${suppliers} सप्लायर से`, `From ${suppliers} ${suppliers === 1 ? 'distributor' : 'distributors'}`), action: L('देखें', 'Track'), tone: 'bg-blue/10 text-blue', go: () => setScreen('orders') },
+    { key: 'orders', count: open.length, title: L('खुले ऑर्डर', 'Open orders'), sub: L(`${suppliers} सप्लायर से`, `From ${suppliers} ${suppliers === 1 ? 'supplier' : 'suppliers'}`), action: L('देखें', 'Track'), tone: 'bg-blue/10 text-blue', go: () => setScreen('orders') },
   ].filter((r) => r.count > 0);
   const [allRows, setAllRows] = useState(false);
   const examples = hi ? ['दो पत्ते डोलो, एक क्रोसिन', 'ज़िंकोविट नहीं है', 'शर्मा जी का दो सौ उधार'] : ['two strips dolo and one crocin', 'no zincovit', 'sharma owes two hundred'];

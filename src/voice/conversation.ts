@@ -551,7 +551,7 @@ function route(i: Intent): Reply {
     });
     case 'nav': return reply(GUIDE[i.screen][0], GUIDE[i.screen][1], { nav: i.screen });
     case 'refuse':
-      return reply('यह मैं बोलकर नहीं करता: सब एक साथ मिटाना जोखिम का काम है, एक गलत सुना शब्द पूरी दुकान खाली कर सकता है। एक-एक चीज़ बताइए, जैसे "डोलो खत्म हो गया"।',
+      return reply('यह मैं बोलकर नहीं करती: सब एक साथ मिटाना जोखिम का काम है, एक गलत सुना शब्द पूरी दुकान खाली कर सकता है। एक-एक चीज़ बताइए, जैसे "डोलो खत्म हो गया"।',
         'I won\'t do that by voice: clearing all at once is too risky, one misheard word could empty the shop. Tell me one item at a time, like "Dolo is out of stock".', { nav: REFUSED[i.what] });
     case 'ambiguous': {
       const then = i.then;
@@ -578,11 +578,11 @@ function route(i: Intent): Reply {
     case 'chat':
       if (i.kind === 'thanks') return reply('आपका स्वागत है!', "You're welcome!");
       if (i.kind === 'can') return reply(
-        `मैं बोलकर दुकान चलाता हूँ: बिल बनाना और व्हाट्सएप पर भेजना, जो दवा नहीं है उसे मिस नोट करना, माल आया तो स्टॉक में चढ़ाना, ऑर्डर लिस्ट बनाना, उधार लिखना, नए ग्राहक और दवा जोड़ना, और आज का हिसाब सुनाना। पैसा और माल सिर्फ़ आपकी हाँ पर बदलता है। बोलिए, जैसे ${example('hi')} या "आज का हिसाब"।`,
+        `मैं बोलकर दुकान चलाती हूँ: बिल बनाना और व्हाट्सएप पर भेजना, जो दवा नहीं है उसे मिस नोट करना, माल आया तो स्टॉक में चढ़ाना, ऑर्डर लिस्ट बनाना, उधार लिखना, नए ग्राहक और दवा जोड़ना, और आज का हिसाब सुनाना। पैसा और माल सिर्फ़ आपकी हाँ पर बदलता है। बोलिए, जैसे ${example('hi')} या "आज का हिसाब"।`,
         `I run the shop by voice: bills and sending them on WhatsApp, noting medicines you did not have, stock in, the order list, udhaar, adding customers and medicines, and reading out today's summary. Money and stock change only on your "yes". Try ${example('en')} or "today's summary".`,
         { again: true });
       if (i.kind === 'which') return reply(`कौन सी दवा? नाम बोलिए, जैसे ${example('hi')}।`, `Which medicine? Say its name, like ${example('en')}.`, { again: true });
-      if (i.kind === 'who') return reply(`मैं दवादार हूँ, आपकी दुकान का सहायक। बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालता हूँ। जैसे ${example('hi')}।`, `I'm DawaDaar, your shop assistant. I handle bills, stock, orders and udhaar by voice. Try ${example('en')}.`, { again: true });
+      if (i.kind === 'who') return reply(`मैं दवादार हूँ, आपकी दुकान की सहायक। बोलकर बिल, स्टॉक, ऑर्डर और उधार संभालती हूँ। जैसे ${example('hi')}।`, `I'm DawaDaar, your shop assistant. I handle bills, stock, orders and udhaar by voice. Try ${example('en')}.`, { again: true });
       return reply(`नमस्ते! मैं ठीक हूँ। बोलिए क्या करना है, जैसे ${example('hi')} या "स्टॉक दिखाओ"।`, `Hello! I'm good. Tell me what to do, like ${example('en')} or "show stock".`, { again: true });
     case 'unclear': {
       if (!store.getState().meds.length) {

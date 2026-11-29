@@ -28,7 +28,7 @@ const GROUPS: Group[] = [
     { hi: 'एलेग्रा दस पत्ते मंगवाने हैं', en: 'order ten strips of allegra', noteHi: 'ऑर्डर बुक में डालेगा', noteEn: 'Adds to the order book' },
     { hi: 'ऑर्डर लिस्ट', en: 'order list', noteHi: 'सप्लायर के हिसाब से पढ़ेगा, व्हाट्सऐप पर भेजेगा', noteEn: 'Reads it per supplier, sends on WhatsApp' },
   ] },
-  { titleHi: 'उधार', titleEn: 'Udhaar (credit)', items: [
+  { titleHi: 'उधार', titleEn: 'Udhaar', items: [
     { hi: 'शर्मा जी का दो सौ उधार', en: 'sharma owes two hundred', noteHi: 'हाँ पर खाते में लिखेगा', noteEn: 'Writes it to the ledger on yes' },
     { hi: 'शर्मा जी का कितना बाकी है', en: 'how much does sharma owe', noteHi: 'बाकी रकम बताएगा', noteEn: 'Tells the balance' },
   ] },

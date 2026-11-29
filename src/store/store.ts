@@ -258,7 +258,7 @@ export function addLedger(customerId: string, amount: number, billId: string | n
     s.ledger.push(e);
     const c = s.customers.find((x) => x.id === customerId);
     const n = c?.name ?? '';
-    log(s, amount >= 0 ? `${n}: ₹${amount} उधार` : `${n}: ₹${-amount} जमा`, amount >= 0 ? `${n}: ₹${amount} on credit` : `${n}: paid ₹${-amount}`, { kind: 'remove', coll: 'ledger', id: e.id });
+    log(s, amount >= 0 ? `${n}: ₹${amount} उधार` : `${n}: ₹${-amount} जमा`, amount >= 0 ? `${n}: ₹${amount} udhaar` : `${n}: paid ₹${-amount}`, { kind: 'remove', coll: 'ledger', id: e.id });
     return e;
   });
 }
