@@ -20,5 +20,8 @@ services:
       BACKUP_MODEL: ${BACKUP_MODEL:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
-      SARVAM_SPEAKER: ${SARVAM_SPEAKER:-}
+      SARVAM_SPEAKER_HI: ${SARVAM_SPEAKER_HI:-}
+      SARVAM_SPEAKER_EN: ${SARVAM_SPEAKER_EN:-}
+      VOICE_PER_DAY: ${VOICE_PER_DAY:-}
+      AI_PER_DAY: ${AI_PER_DAY:-}
     restart: unless-stopped

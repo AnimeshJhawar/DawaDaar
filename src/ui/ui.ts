@@ -107,7 +107,7 @@ export function showReply(r: Reply) {
   set({ reply: r, compact: compactAfter(r, getPending() !== null), saved, ...(r.nav ? { screen: r.nav } : {}), ...(r.openForm ? { form: r.openForm } : {}), ...(r.tapList ? { tapList: true } : {}) });
 }
 /** The open voice assistant, when there is one: taps, typed lines and any other reply become its turns, so it never talks over itself or hears itself. */
-type Bridge = { isOpen(): boolean; input(run: () => Reply | Promise<Reply>): void };
+type Bridge = { isOpen(): boolean; input(run: () => Reply | Promise<Reply>): void; start?(run: () => Reply | Promise<Reply>): void };
 let bridge: Bridge | null = null;
 
 /** A new turn through the panel (a tap, a typed line): only what it saves is offered for Undo. */
@@ -131,5 +131,8 @@ export function say(text: string) {
 export function tap(intent: Intent) {
   const run = () => { mark(); const r = tapPress(intent); showReply(r); return r; };
   if (bridge?.isOpen()) { bridge.input(run); return; }
-  applyReply(run());
+  const r = run();
+  // A tap that asks something ("how many?") opens the chat on that question, so it can be seen and answered.
+  if (bridge?.start && (r.buttons.length > 0 || getPending() !== null)) { resetTurns(); bridge.start(() => { showReply(r); return r; }); return; }
+  applyReply(r);
 }

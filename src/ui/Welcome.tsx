@@ -1,4 +1,5 @@
 // First open: one question, the person's name, so the app and the voice greet them by it.
+import { Wordmark } from './Wordmark';
 import { useState } from 'react';
 import { setOwner } from '../data/profile';
 import { setLang, useAppState } from '../store/store';
@@ -17,7 +18,7 @@ export default function Welcome() {
         <div className="flex items-center justify-between gap-3">
           <span className="flex items-center gap-3">
             <img src={theme === 'dark' ? '/brand/mark-dark.png' : '/brand/mark-light.png'} alt="" width={48} height={48} className="h-12 w-12 rounded-xl border border-line" />
-            <span className="text-2xl font-bold text-green">{L('दवादार', 'DawaDaar')}</span>
+            <Wordmark lang={lang} className="text-2xl" />
           </span>
           <div role="group" aria-label={L('भाषा', 'Language')} className="flex overflow-hidden rounded-xl border border-green text-sm font-semibold">
             <button type="button" onClick={() => setLang('hi')} aria-pressed={hi} className={`px-3 py-2 ${hi ? 'bg-green text-green-ink' : 'text-green'}`}>हिंदी</button>

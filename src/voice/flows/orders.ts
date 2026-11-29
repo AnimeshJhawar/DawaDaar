@@ -2,15 +2,19 @@
 
 import type { Medicine } from '../../domain/types';
 import * as store from '../../store/store';
-import { L, lang, name, orderQtyLabel, prefix, reply, startOfDay } from '../say';
+import { L, lang, MADE_WITH, name, orderQtyLabel, prefix, reply, startOfDay } from '../say';
 import type { Reply } from '../say';
 import { ask, askQty, clearPending, confirm } from '../conversation';
 import { list } from '../spoken';
 
 // ---------- orders ----------
 export function orderFlow(m: Medicine, qty: number | null): Reply {
-  if (qty === null) return askQty(m, (q) => orderFlow(m, q));
   const existing = store.getState().orders.find((o) => o.medicineId === m.id && o.status === 'open');
+  if (qty === null && existing) {
+    const r = askQty(m, (q) => orderFlow(m, q));
+    return { ...r, text: L(`${m.nameHi} पहले से ${orderQtyLabel(m, existing.qty)} ऑर्डर में है। कितने कर दूं?`, `${m.name} already has ${orderQtyLabel(m, existing.qty)} on order. How many should it be?`) };
+  }
+  if (qty === null) return askQty(m, (q) => orderFlow(m, q));
   if (existing) {
     if (existing.qty === qty) return reply(`${m.nameHi} पहले से ऑर्डर में है।`, `${m.name} is already on the order list.`, { nav: 'orders', spot: { kind: 'order', id: m.id } });
     return confirm(
@@ -45,7 +49,7 @@ export function orderList(): Reply {
   const said = [...groups.entries()].map(([sup, items]) => L(`${sup} से: ${list(items, lg)}।`, `From ${sup}: ${list(items, lg)}.`)).join(' ');
   const sugg = suggested.length ? L(` आज इनकी भी माँग थी: ${list(suggested.map(name), lg)}।`, ` Also asked for today: ${list(suggested.map(name), lg)}.`) : '';
   const ids = open.map((o) => o.id);
-  const message = `${s.shopName} order\n${[...groups.entries()].map(([sup, items]) => `${sup}:\n${items.map((x) => `- ${x}`).join('\n')}`).join('\n')}${suggested.length ? `\nSuggested: ${suggested.map((m) => m.name).join(', ')}` : ''}`;
+  const message = `${s.shopName} order\n${[...groups.entries()].map(([sup, items]) => `${sup}:\n${items.map((x) => `- ${x}`).join('\n')}`).join('\n')}${suggested.length ? `\nSuggested: ${suggested.map((m) => m.name).join(', ')}` : ''}${MADE_WITH}`;
   return confirm(
     () => L(`${said}${sugg} भेज दूँ?`, `${said}${sugg} Shall I send it?`),
     () => {

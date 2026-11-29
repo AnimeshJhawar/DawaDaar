@@ -6,7 +6,7 @@ const S = {
   udhaar: ['उधार', 'Credit'], insights: ['रिपोर्ट', 'Reports'], more: ['और', 'More'], customer: ['ग्राहक', 'Customer'],
   holdToTalk: ['दबाकर बोलिए', 'Hold to talk'],
   help: ['मदद', 'Help'], talk: ['बोलिए', 'Talk'], talkTo: ['दवादार से बोलिए', 'Talk to DawaDaar'], assistantName: ['दवादार', 'DawaDaar'], you: ['आप', 'You'], clearChat: ['बातचीत मिटाएं', 'Clear chat'], conversation: ['बातचीत', 'Conversation'], talkHint: ['यहाँ दबाइए और बोलिए: बिल, स्टॉक, उधार, रिपोर्ट', 'Tap here and talk: bills, stock, credit, reports'],
-  stListening: ['दवादार सुन रही है...', 'DawaDaar is listening...'], stSpeaking: ['दवादार बोल रही है...', 'DawaDaar is speaking...'], stThinking: ['दवादार सोच रही है...', 'DawaDaar is thinking...'],
+  stListening: ['दवादार सुन रहा है...', 'DawaDaar is listening...'], stSpeaking: ['दवादार बोल रहा है...', 'DawaDaar is speaking...'], stThinking: ['दवादार सोच रहा है...', 'DawaDaar is thinking...'],
   stTyping: ['लिखकर बताइए', 'Type your request'], stDone: ['हो गया', 'Done'],
   savedUndo: ['सेव हुआ · वापस लें', 'Saved · Undo'], showConversation: ['पूरी बातचीत दिखाएं', 'Show the conversation'], collapse: ['छोटा करें', 'Collapse'],
   tapToStop: ['बोल लिया? दबाइए', 'Done? Tap'], tapToSkip: ['बीच में बोलने के लिए दबाइए', 'Tap to interrupt'], tapToTalk: ['फिर बोलने के लिए दबाइए', 'Tap to talk'], write: ['लिखें', 'Type'], listening: ['सुन रहा है...', 'Listening...'], heard: ['सुना', 'Heard'],

@@ -59,6 +59,8 @@ export const orderQtyLabel = (m: Medicine, qty: number) => qtyLabel(m, m.unit ==
 
 export const cancelButton = (): Button => ({ label: L('रद्द', 'Cancel'), intent: { type: 'no' } });
 export const yesNo = (): Button[] => [{ label: L('हाँ', 'Yes'), intent: { type: 'yes' } }, { label: L('नहीं', 'No'), intent: { type: 'no' } }];
+/** The last line of an order sent on WhatsApp: the supplier sees where it was made. */
+export const MADE_WITH = '\n\nMade by voice with DawaDaar: dawadaar.up.railway.app';
 export const prefix = (text: string, r: Reply): Reply => ({ ...r, text: `${text} ${r.text}`.trim() });
 export function merge(a: Reply, b: Reply): Reply {
   return { ...a, ...b, text: `${a.text} ${b.text}`.trim(), buttons: b.buttons.length ? b.buttons : a.buttons, nav: b.nav ?? a.nav, share: b.share ?? a.share, openForm: b.openForm ?? a.openForm, card: b.card ?? a.card, spot: b.spot ?? a.spot };

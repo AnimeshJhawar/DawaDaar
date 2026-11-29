@@ -197,7 +197,7 @@ npm ci
 npm test
 ```
 
-About 1,160 tests (Vitest), including 290 red-team counter lines written blind (a second round written afterwards as a held-out check), a 2,000-line safety fuzz and the catalogue's guard against everyday words, over the domain, store and conversation: spoken-style lines in Devanagari, Latin and Hinglish, glued and hyphenated speech, look-alikes, number words, FEFO allocation, loose tablets, partial stock, undo (including refusing to undo a stock-in that has already been sold), the pending-question rules, the voice session's turn-taking (never listening while speaking, silence, stop words, taps mid-turn, mic denied), the AI's answers (unknown actions, invented numbers, names not on the list), a label on every icon button, and one word per thing in both languages ([docs/glossary.md](docs/glossary.md)).
+About 1,180 tests (Vitest), including 290 red-team counter lines written blind (a second round written afterwards as a held-out check), a 2,000-line safety fuzz and the catalogue's guard against everyday words, over the domain, store and conversation: spoken-style lines in Devanagari, Latin and Hinglish, glued and hyphenated speech, look-alikes, number words, FEFO allocation, loose tablets, partial stock, undo (including refusing to undo a stock-in that has already been sold), the pending-question rules, the voice session's turn-taking (never listening while speaking, silence, stop words, taps mid-turn, mic denied), the AI's answers (unknown actions, invented numbers, names not on the list), a label on every icon button, and one word per thing in both languages ([docs/glossary.md](docs/glossary.md)).
 
 ## Limits
 

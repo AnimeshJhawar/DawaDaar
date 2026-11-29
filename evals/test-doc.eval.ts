@@ -59,6 +59,7 @@ expectation changed. Each follows a deliberate product change or fixes a flaw in
 | (this round) | spoken-highlight.test.ts | a reply is spoken as a short first piece and then the rest in one piece, instead of one piece per sentence | Sarvam's guidance for voice agents: the voice phrases several sentences naturally; stopping after each sounded mechanical |
 | (this round) | clear-replies.test.ts (2 cases) | after adding to the bill the reply asks "Anything else?" before how it was paid, and the chips read "Paid cash", "Paid by UPI", "On credit" | Product change: the payment chips appeared right after the first medicine with no context, which read as a random choice |
 | (this round) | voice-guide.test.ts, glossary.test.ts, personal.test.ts, session.test.ts | Sarvam speaks in shubh (male) in both languages; Hindi replies speak as a man ("कर सकता हूँ") | Product change: DawaDaar is a masculine name, so the voice is male |
+| (this round) | relay.test.ts (health) | the health answer also reports the daily ceilings (voicePerDay, aiPerDay) | Product change: a daily ceiling on paid calls per shop |
 | (this round) | small-talk.test.ts (2 cases), customer-visit.test.ts, stress-fixes.test.ts | "how are you" gets "I'm doing well, thank you! How can I help you today?"; a bare "हाँ" gets "जी, बताइए, क्या करना है?" instead of "no question was asked" | Product change: a warmer reply, and a yes with nothing asked invites the next request |
 | 4967f57 | brain-path.test.ts | the line "वो डोलोवाली नई" became "वो नई वाली जो कल आई थी" | "डोलोवाली" is now understood as Dolo (joined words), so it no longer reaches the AI; the test is about what is sent to the AI |
 `;
@@ -87,7 +88,7 @@ it('writes docs/test-cases.md', async () => {
     `| Red team round 4 | written blind for sales, best sellers, orders, a name alone, thanks and customer bills; then used for fixes, so no longer held out | ${r4.length} | ${r4.filter((x) => x.ok).length}/${r4.length} (end to end) | ${r4.filter((x) => x.unsafe).length} |`,
     `| Malformed names | every demo medicine with recognizer damage, in Hindi and English sale lines | ${names.length} | right ${n('right')}, asked ${n('asked')}, not understood ${n('none')} | wrong medicine ${n('WRONG')} |`,
     '', '"Unsafe" means a line that should change nothing was read as an action. "Rules only" is without the AI; the AI step (`npm run eval:ai`, live) handles most of the remaining unclear lines and never acts on them without a question.', '',
-    'Also in `npm test` (about 1,160 tests): the conversation, the voice session, the store, the AI answer checks, a 2,000-line safety fuzz, labels on every icon, and the wording glossary.', '');
+    'Also in `npm test` (about 1,180 tests): the conversation, the voice session, the store, the AI answer checks, a 2,000-line safety fuzz, labels on every icon, and the wording glossary.', '');
 
   out.push('## Red team round 3, case by case', '', 'Rules: the parser\'s reading. Gets: what the person at the counter is told, on a fresh demo shop, without the AI (a question back where the rules are unsure).', '',
     '| Case | Said | Expected | Rules | Gets |', '|---|---|---|---|---|');
