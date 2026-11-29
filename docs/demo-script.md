@@ -1,26 +1,38 @@
 # Demo script (under 3 minutes)
 
-Record on a phone in Chrome (or a laptop in Chrome with the phone layout) at https://dawadar.netlify.app.
+Every line below was run through the app on the demo shop on 29 Nov, with the live AI, and gave the reply shown.
 
-**Before you record:**
-- Open More, then tap "Reset demo shop", so the numbers are fresh.
-- Allow the microphone once.
-- Speak close to the mic, in a quiet room.
+## Before you record
 
-| Time | On screen | You say / do | Dawadar says / does |
+- **Use your own voice.** The product is "you talk, it works": speak each line yourself, naturally, as you would at a counter. Do not type and do not use a recorded voice.
+- **Record screen, your voice and the app's voice together.** Easiest: a laptop in Chrome with a screen recorder that records the microphone (Loom or OBS, both free). The app's spoken replies come out of the speakers and the recording microphone picks them up. Keep the volume medium so the replies are clear.
+- **Quit Chrome fully (Cmd+Q) and reopen it** first. Chrome's speech engine had got stuck on your laptop today; a restart fixes it.
+- Open https://dawadar.netlify.app, go to **More, Reset demo shop**, allow the microphone once, and choose **हिंदी**.
+- Quiet room, mic close. After the beep, speak; when it is talking, wait (or tap the orb to interrupt).
+- If a line is misheard, say "नहीं" and say it again. That is the product working: nothing is saved without a yes.
+
+## Script
+
+| Time | On screen | You say | Dawadar says or does |
 |---|---|---|---|
-| 0:00 to 0:15 | Home | "At a busy pharmacy counter nobody has time to type. Every 'नहीं है' is a sale the shop never learns from. Dawadar is a counter you just talk to." Point at the three cards under the Talk button. | |
-| 0:15 to 0:45 | Tap **बोलिए** | "दो पत्ते डोलो, एक क्रोसिन" | Asks "क्रोसिन 650 या क्रोसिन एडवांस?" |
-| | | "एडवांस", then "नकद", then "हाँ" | Reads the bill back, saves on yes, offers WhatsApp. Point at the stock going down. |
-| 0:45 to 1:15 | Tap **बोलिए** | "क्रोसिन 650 एक पत्ता" | "नहीं है, मिस नोट किया। ... वो दे दूं?" |
-| | | "हाँ", then "हाँ" to "ऑर्डर में डालूं?" | The missed sale is recorded, the substitute is billed, Crocin goes into the order book. |
-| 1:15 to 1:30 | Tap **बोलिए** | "पचास पत्ते डोलो" | "डोलो 650, 50 पत्ते? सही है?" Say "नहीं". (The safety check for पांच vs पचास.) |
-| 1:30 to 1:55 | Tap **बोलिए** | Say it the messy way: "एलेग्रा वाला माल दस पत्ता कम पड़ जाएगा, बोल देना लक्ष्मी को" | The rules miss it, so the AI rewrites it: "समझा: ... सही है?" Say "हाँ": it goes into the order book. |
-| | | "आज बारिश होगी क्या" | "यह दुकान का काम नहीं लगता..." (it turns down what is not shop work) |
-| 1:55 to 2:30 | Home: tap **आज का हिसाब सुनिए** | | Reads the day: sales, medicines asked for but not in stock, what is expiring, udhaar due. Asks "ऑर्डर लिस्ट भेज दूँ?" Say "हाँ" and show the WhatsApp message. |
-| 2:30 to 2:45 | Switch to English, tap the moon/sun (More on a phone) | "two strips dolo" | Same flow in English; the logo name changes to Dawadar, the theme changes. |
-| 2:45 to 3:00 | | "Tap once, talk, done. Rules on the phone, AI only as a backup, and nothing is saved without your yes." | |
+| 0:00 to 0:15 | Home | (voice-over) "At a busy pharmacy counter nobody has time to type. Every 'नहीं है' is a sale the shop never learns from. Dawadar is a counter you just talk to." | Point at the Talk button and the three cards. |
+| 0:15 to 0:45 | Tap **बोलिए** | "दो पत्ते डोलो, एक क्रोसिन" | "क्रोसिन 650 या क्रोसिन एडवांस?" (it never guesses between look-alikes) |
+| | | "दूसरा वाला" | Bill: Dolo 2 strips, Crocin Advance 1, ₹94 |
+| | | "नकद", then "हाँ" | "बिल सेव हुआ, ₹94" and offers WhatsApp |
+| 0:45 to 1:10 | | "क्रोसिन 650 एक पत्ता" | "क्रोसिन 650 नहीं है, मिस नोट किया। डोलो 650 है, वो दे दूं?" |
+| | | "हाँ", then "हाँ" | Dolo on the bill, Crocin 650 in the order book |
+| | | "नकद", then "हाँ" | Bill saved |
+| 1:10 to 1:30 | | "meftal spas hai kya" | "Meftal-Spas दुकान की लिस्ट में नहीं है। लिस्ट में जोड़कर मिस नोट करूँ?" (it knows 2.4 lakh real Indian medicines) |
+| | | "हाँ", then "नहीं" | Added with its real salt, pack and price; the miss is noted |
+| 1:30 to 1:50 | | "कौन कौन सी दवा जल्दी खराब होने वाली है" | The AI step: "समझा: क्या एक्सपायर होने वाला है। सही है?" Say "हाँ": the expiring list |
+| | | "आज बारिश होगी क्या" | "यह दुकान का काम नहीं लगता..." (turns down what is not shop work) |
+| 1:50 to 2:10 | | "राहुल शर्मा को तीन सौ उधार" | "नया ग्राहक राहुल शर्मा, जोड़ दूं?" "हाँ", then "₹300 उधार लिख दूं?" "हाँ" |
+| 2:10 to 2:35 | Home: tap **आज का हिसाब सुनिए** | | Reads the day: sales, what was asked for but not in stock, what is expiring, udhaar due. "ऑर्डर लिस्ट भेज दूँ?" Say "हाँ": the WhatsApp message |
+| 2:35 to 2:50 | Switch to **English**, tap Talk | "two strips dolo", "cash", "yes", then "take me to stock" | Same flow in English with Hindi words; the Stock screen opens on its own |
+| 2:50 to 3:00 | Stock screen (inventory table, signed in as Admin) | (voice-over) "Tap once, talk, done. Rules on the phone, AI only as a backup, and nothing is saved without your yes." | |
 
-If a line is misheard, say "नहीं" and say it again. That is part of the product: nothing is saved without a yes.
+## If something goes wrong while recording
 
-If the AI step is off (no key on the relay), skip 1:30 to 1:55; everything else works the same.
+- **No voice from the app:** the panel shows "आवाज़ नहीं चल रही"; quit and reopen Chrome.
+- **"I didn't understand":** say it again, closer to the mic, or tap the suggested button.
+- **The AI step says it did not understand:** the free AI quota is per minute; wait 30 seconds and say it again. Adding the free Gemini backup key (see the README) removes this risk.

@@ -4,7 +4,7 @@
 
 **What was added:** brand and light/dark themes, a voice-first Home, the spoken day summary ("आज का हिसाब"), and the AI backup for lines the rules miss (off until a key is set on the relay).
 
-**Automated:** 444 Vitest tests pass (`npm test`), TypeScript strict and clean. They include:
+**Automated:** 557 Vitest tests pass (`npm test`), TypeScript strict and clean. They include:
 - **Red-team corpora:** 290 realistic counter lines written blind by a separate agent that never read the parser, each with the expected outcome (`tests/corpus/`).
 - **Safety fuzz:** 2,000 random counter-like lines. Money and stock never change without a "yes", nothing throws, and the bill only ever holds the shop's own medicines (`tests/fuzz.test.ts`).
 
@@ -64,6 +64,13 @@ The honest generalisation number is the 85% first pass on round 2. The rest are 
   - A customer named in the bill line ("शर्मा जी को दो पत्ते टेल्मा") was asked for again at "उधार".
   - "बोल देना लक्ष्मी को" (tell the supplier) was not an order; a spoken batch "डी एक सौ" was saved as "डीएकसौ" (now D100); "नई दवा जोड़नी है" took "जोड़नी" as the name; "मेफ्टाल स्पास" was taken as Meftal 500 already on the list; a speaking error could leave the assistant stuck on "बोल रहा हूँ".
 - Real speech recognition: one line spoken by the Mac's Hindi voice went through Chrome's real recognizer (a test browser whose microphone is an audio file). "डोलो कितना बचा है" was heard as "डालो कितने बच्चे हैं" and still answered correctly ("डोलो 650: 77 पत्ते"). Further automated runs were unreliable (the test microphone's timing), and a speaker-to-mic test on the same laptop is blocked by Chrome's echo cancellation.
+
+**Broken names, mixed language, English mode (29 Nov, later):**
+- Blind corpus of 140 misheard, misspelled and slang medicine lines plus traps (`tests/corpus/broken-names.json`): first pass **122/140 (87%), 9 acted when they should not**; after fixes **136/140, 0 unsafe**. Fixed: strengths said as words ("पांच सौ", "six fifty") taken as the quantity, a quantity read as a variant ("glycomet एक पत्ता" was GP 1), "zinc o vit", people taken for medicines ("Thelma aunty"), everyday words acting on a fuzzy match ("loser", "okay set", "electoral", "पान") now ask first, "डालो इसको थैली में", "और कुछ नहीं", "nikalo" with a quantity.
+- 47 Hindi, English, Hinglish and slang lines give the same intent in both screen languages (`tests/bilingual.test.ts`); yes in nine forms works in both.
+- English mode (from the founder's session): a waiting question no longer swallows new commands, navigation phrases, bare medicine names, quotes never spoken ("650 inches"), a natural Google English voice.
+- Voice runs on the live build in Chrome (speech stand-in, real assistant loop): 22 English-mode and 16 mixed conversations; the last run found and fixed "dolo six fifty do patta" billed as 6 strips and "customer was asking ... we ran out" recorded as a stock-out.
+- AI reliability: answers to identical lines are kept 30 minutes; a server error tries the next model; an optional second provider (Gemini free tier) answers when all three Groq models fail. 919 of 1,000 requests were left on the main model today.
 
 **Not verified:**
 - Real microphone accuracy on a phone.
