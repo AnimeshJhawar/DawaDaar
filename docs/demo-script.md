@@ -21,13 +21,13 @@ line is misheard, say "नहीं" and say it again: that is the product worki
 ## Narration
 
 **Opening (over the Home screen, about 15 s):**
-"At India's small chemists, stock lives in a notebook and the owner's memory. Medicines run out, a patient hears
-'नहीं है', and nobody writes it down. Software exists, but typing in the whole shelf first is a wall. DawaDaar is a
-counter you just talk to, in Hindi, English or both."
+"In a small town, the nearest chemist is often the only one. Its stock lives in a notebook, so when a medicine runs
+out, nobody saw it coming, and the patient hears 'नहीं है'. Software exists, but typing in the whole shelf first is a
+wall. DawaDaar is a counter you just talk to, in Hindi, English or both."
 
 **Closing (over Reports, about 20 s):**
 "No setup: the shelf fills itself from a catalogue of 2.4 lakh medicines as stock arrives. Everyday lines are understood
-on the phone, free; only an unclear line goes to an open AI model, and the shop's data never leaves the device. Nothing
+on the phone, free; only an unclear line goes to an open-weight AI model, and the shop's data never leaves the device. Nothing
 about money or stock is saved without a yes, and each shop's voice cost has a daily ceiling. DawaDaar is live at
 dawadaar.up.railway.app."
 
@@ -52,12 +52,25 @@ dawadaar.up.railway.app."
 | | "मार्च 2028" | "Meftal-Spas, 10 पत्ते, एक्सपायरी 03/2028, MRP ₹50, Lakshmi Traders से। सही है?" |
 | | "हाँ" | Opens Stock: "स्टॉक में जोड़ा। अब 10 पत्ते।" |
 | 1:50 | "पिछले 7 दिन में कितना धंधा हुआ?" | Opens Reports on 7 days: "यह रिपोर्ट है: पिछले 7 दिन में ₹16,941 की सेल, 76 बिल।" with a chart in the chat |
-| | "सबसे ज्यादा मेरा क्या बिकता है?" | "यह रिपोर्ट है: सबसे ज़्यादा बिकती हैं मोंटेयर एलसी, पैंटोसिड 40 और टेल्मा 40।" with a bar chart |
+| | "सबसे ज्यादा मेरा क्या बिकता है?" | "यह रिपोर्ट है: सबसे ज़्यादा बिकती हैं …" and three names with a bar chart (the demo shop's sales move with the date, so the names can differ) |
 | 2:10 | "Electral Powder 5 add करो" | "इलेक्ट्रॉल पाउडर 5 ट्यूब: बिल में, ऑर्डर बुक में, या दोनों में?" ("add" alone could mean either: it asks) |
 | | "दोनों" | "इलेक्ट्रॉल पाउडर, 5 ट्यूब ऑर्डर में डाले। बिल किसके नाम पर बनाऊँ? …" with बिना नाम and recent customers |
 | | "रमेश वर्मा" | "रमेश वर्मा के बिल में जोड़ा: इलेक्ट्रॉल पाउडर 5 ट्यूब। कुल ₹110। …" (then "नकद", "हाँ" if you want to save it) |
 | 2:30 | "कितनी उधारी है" | Opens Credit: "यह उधार है। कुल ₹5,172 बाकी है, 3 ग्राहकों का। सबसे ज़्यादा रमेश वर्मा का, ₹2,335।" |
 | 2:38 | "शुक्रिया" | "आपका स्वागत है! और कुछ मदद चाहिए?" then say "बस" to end |
+
+## Recording, for the edit
+
+- Record the browser at full screen (1920 × 1080 if you can). Keep the pointer still while DawaDaar talks.
+- After each reply, wait a second before the next line: the pauses are cut in the edit, so do not rush.
+- A misheard line is fine: say "नहीं" and say it again. The edit can keep it (it shows the safety) or cut it.
+- Narration: record each block in one take as a phone voice memo in a quiet room, about 20 cm from the phone. Noise
+  and level are cleaned in the edit.
+- Send both files (or their paths on this Mac).
+
+The edit adds a title card, a short chapter tag for each moment (customer request, bill, missed sale, setup by voice,
+reports, the add question, credit), an English caption under every Hindi line, a zoom on the chat or the row that
+changes, two or three figures from the deck as on-screen callouts, and an end card with the links. It stays under 3:00.
 
 Amounts after the first bill depend on what was saved before, so small differences in totals are expected. If time is
 short, the Electral block (2:10) is the one to drop. Also verified, if you prefer it there: "Zincovit कितना है हमारे पास?"
