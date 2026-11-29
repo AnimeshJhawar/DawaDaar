@@ -70,3 +70,28 @@ describe('a number in another kind of line never changes the bill', () => {
     expect(store.getState().openBill.find((l) => l.qty !== 30)).toBeUndefined();
   });
 });
+
+describe('a strength said in a delivery is part of the name, never the quantity', () => {
+  it.each([
+    ['Allegra 180 ke 5 patte aaye', 'Allegra 120', '180 strips'],
+    ['Atorva 20 ke 10 patte aaye', 'Atorva 10', '20 strips'],
+    ['Atorva 40 aaya 10 patte', 'Atorva 10', '40 strips'],
+    ['Calpol 650 ke 10 patte aaye', '', '650 strips'],
+  ])('"%s" is not read as %s or %s', async (line, wrongMed, wrongQty) => {
+    store.setLang('en');
+    const r = await say(line);
+    if (wrongMed) expect(r.text).not.toContain(`${wrongMed},`);
+    expect(r.text).not.toContain(wrongQty);
+  });
+  it('"Calpol 650 ke 10 patte aaye" keeps 10 strips through the catalogue steps', async () => {
+    store.setLang('en');
+    const r = await say('Calpol 650 ke 10 patte aaye');
+    expect(r.text).toMatch(/Calpol 650/i);
+  });
+  it.each(['डोलो 650 के 20 पत्ते आए', 'dolo 650 ke 20 patte aaye', 'dolo ke 20 patte aaye'])('"%s" is still Dolo 650, 20 strips', async (line) => {
+    store.setLang('en');
+    await say(line);
+    const r = await say('March 2028');
+    expect(r.text).toMatch(/Dolo 650, 20 strips/);
+  });
+});

@@ -257,10 +257,23 @@ function stockIn(line: Line, meds: Medicine[]): Intent {
   }
   const visible = t.map((x, i) => (mask.has(i) ? '·' : x));
   const match = findMedicine(visible, meds);
-  const medicine = match.status === 'one' ? match.medicine : null;
+  let medicine = match.status === 'one' ? match.medicine : null;
   const skip = new Set([...mask, ...(match.status === 'one' ? match.used : [])]);
-  const qty = firstNumber(line, skip);
+  // The quantity is the number with a unit ("5 पत्ते"); a bare number before it is the strength said
+  // ("Allegra 180 के 5 पत्ते"), part of the name. A strength the shop's medicine does not have is another medicine.
+  const numbers: NonNullable<ReturnType<typeof firstNumber>>[] = [];
+  for (const seen = new Set(skip); ;) {
+    const n = firstNumber(line, seen);
+    if (!n) break;
+    numbers.push(n);
+    for (let k = n.at; k < n.end; k++) seen.add(k);
+  }
+  const qty = numbers.find((n) => n.unit) ?? numbers[0] ?? null;
+  const strength = qty?.unit ? numbers.find((n) => !n.unit && n.at < qty.at) ?? null : null;
+  const own = medicine ? (medicine.name.match(/\d+/g) ?? []).map(Number) : [];
+  if (medicine && strength && own.length && !own.includes(strength.value)) medicine = null;
   const nameWords = visible.filter((x, i) => x !== '·' && !(qty && i >= qty.at && i < qty.end) && !W.arrived.includes(x) && !W.numFiller.includes(x) && !W.stockNoise.includes(x) && !W.filler.includes(x) && !unitOf(x) && !readNumber([x], 0));
+  if (strength) nameWords.push(String(strength.value));
   return {
     type: 'stockin',
     medicine,
