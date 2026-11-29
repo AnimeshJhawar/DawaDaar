@@ -5,7 +5,7 @@ export { canon } from './vocabulary';
 export { numbersSaid } from './line';
 import type { Period } from './periods';
 import type { Medicine, SaleUnit, Screen } from './types';
-import { ASKED, BARE_WORDS, CAN_DO, GENERIC, GENERIC_SUPPLIER, GIVE, HAVE, HONORIFIC_WORDS, LETTERS, GO_AHEAD, LYING, MAKE_BILL, MEANING, MONTHS, N, NOT_A_PERSON, NAME_JOIN, NEGATION, PERSON_JUNK, NEW_CUSTOMER, NEW_MEDICINE, NEW_SUPPLIER, NOT_A_NAME, NOT_SALE, OPTION_WORDS, RECORD_WORDS, TELL, UDHAAR, W, WHATSAPP } from './vocabulary';
+import { ASKED, BARE_WORDS, CAN_DO, GENERIC, GENERIC_SUPPLIER, GIVE, HAVE, HONORIFIC_WORDS, LETTERS, GO_AHEAD, LYING, MAKE_BILL, MEANING, MONTHS, N, NOT_A_PERSON, NAME_JOIN, NEGATION, PERSON_JUNK, BOX, NEW_CUSTOMER, NEW_MEDICINE, NEW_SUPPLIER, NOT_A_NAME, NOT_SALE, OPTION_WORDS, RECORD_WORDS, TELL, UDHAAR, W, WHATSAPP } from './vocabulary';
 import { defaultUnit, firstNumber, Line, one, unitOf, verbDo } from './line';
 import { askedIfArrived, bulkWipe, creditQuestion, customerIn, recordsQuestion, stockAll } from './questions';
 
@@ -43,6 +43,8 @@ export type Intent =
   | { type: 'stockin'; medicine: Medicine | null; spokenName: string | null; qty: number | null; unit: SaleUnit | null; supplierName: string | null; batchNo: string | null; expiry: string | null; mrp: number | null }
   | { type: 'order.add'; medicine: Medicine; qty: number | null; readBack?: boolean }
   | { type: 'order.list' }
+  /** "ज़िंकोविट ऑर्डर से हटाओ", "zincovit ka order cancel karo": off the order book (asked first). */
+  | { type: 'order.remove'; medicine: Medicine }
   /** Customers' messages asking whether a medicine is in stock: answered one by one. */
   | { type: 'requests' }
   | { type: 'ask.stock'; medicine: Medicine }
@@ -274,13 +276,15 @@ function stockIn(line: Line, meds: Medicine[]): Intent {
     numbers.push(n);
     for (let k = n.at; k < n.end; k++) seen.add(k);
   }
-  const qty = numbers.find((n) => n.unit) ?? numbers[0] ?? null;
-  const strength = qty?.unit ? numbers.find((n) => !n.unit && n.at < qty.at) ?? null : null;
+  const said = numbers.find((n) => n.unit) ?? numbers[0] ?? null;
+  // "2 डिब्बे": how many strips is asked in the next step.
+  const qty = said && BOX.includes(line.tokens[said.end - 1]) && medicine?.unit === 'strip' ? null : said;
+  const strength = said?.unit ? numbers.find((n) => !n.unit && n.at < said.at) ?? null : null;
   const own = medicine ? (medicine.name.match(/\d+/g) ?? []).map(Number) : [];
   if (medicine && strength && own.length && !own.includes(strength.value)) medicine = null;
-  const nameWords = visible.filter((x, i) => x !== '·' && !(qty && i >= qty.at && i < qty.end) && !W.arrived.includes(x) && !W.numFiller.includes(x) && !W.stockNoise.includes(x) && !W.arrivedAux.includes(x) && !W.filler.includes(x) && !unitOf(x) && !readNumber([x], 0));
+  const nameWords = visible.filter((x, i) => x !== '·' && !(said && i >= said.at && i < said.end) && !W.arrived.includes(x) && !W.numFiller.includes(x) && !W.stockNoise.includes(x) && !W.arrivedAux.includes(x) && !W.filler.includes(x) && !unitOf(x) && !readNumber([x], 0));
   if (strength) nameWords.push(String(strength.value));
-  return {
+  const intent: Extract<Intent, { type: 'stockin' }> = {
     type: 'stockin',
     medicine,
     spokenName: medicine ? null : nameWords.join(' ') || null,
@@ -289,9 +293,12 @@ function stockIn(line: Line, meds: Medicine[]): Intent {
     supplierName,
     batchNo: batchTokens && batchTokens.length ? batchLetters(spokenDigits(batchTokens).join('')).toUpperCase() : null,
     // "अप्रैल 2027 एक्सपायरी": the word can come after the date; a month name with a year anywhere also counts.
-    expiry: (expiryTokens ? parseExpiry(expiryTokens) : null) ?? (t.some((x) => MONTHS[x]) ? parseExpiry(t.filter((_, i) => !(qty && i >= qty.at && i < qty.end) && !(match.status === 'one' && match.used.has(i)))) : null),
+    expiry: (expiryTokens ? parseExpiry(expiryTokens) : null) ?? (t.some((x) => MONTHS[x]) ? parseExpiry(t.filter((_, i) => !(said && i >= said.at && i < said.end) && !(match.status === 'one' && match.used.has(i)))) : null),
     mrp: mrpTokens ? readNumber(mrpTokens, 0)?.value ?? null : null,
   };
+  // "ग्लाइकोमेट के 10 पत्ते आए" with Glycomet 500, GP 1 and GP 2 on the list: which one is asked, never a new medicine.
+  if (match.status === 'ambiguous' && !strength) return { type: 'ambiguous', candidates: match.candidates, then: { ...intent, medicine: match.candidates[0], spokenName: null } };
+  return intent;
 }
 
 const JUST_YES = new Set([...W.yes, ...W.send, ...W.filler, ...N(['कर', 'करो', 'करें', 'करिए', 'दो', 'दे', 'दें', 'दीजिए', 'do', 'de', 'karo', 'kar', 'kardo', 'save', 'सेव', 'बिल', 'bill',
@@ -314,6 +321,9 @@ function yesNo(line: Line, ctx: ParseCtx): Intent | null {
 }
 
 function payment(line: Line): Intent | null {
+  // "आज कितना cash आया" asks; "रमेश ने उधार चुका दिया" is money that came in. Neither settles the open bill.
+  if (line.has(W.howMuch)) return line.has(W.cashW) || line.has(W.upiW) ? { type: 'ask.sales', period: 'today' } : null;
+  if (line.has(W.account) && line.has(W.paid) && !line.has(W.payLater)) return null;
   if (line.has(W.cashW)) return { type: 'bill.pay', payment: 'cash', customerName: null };
   if (line.has(W.upiW)) return { type: 'bill.pay', payment: 'upi', customerName: null };
   if (line.has(W.account)) return { type: 'bill.pay', payment: 'udhaar', customerName: customerName(line) };
@@ -368,6 +378,8 @@ function answer(line: Line, p: Pending, ctx: ParseCtx): Intent {
     case 'payment':
       return payment(line) ?? unclear;
     case 'pick': {
+      // "आखिरी वाला हटाओ", "कितना UPI आया": a command or a question, not a tap on a chip.
+      if (line.has(W.remove) || line.has(W.howMuch)) return unclear;
       const at = ordinal(line, p.labels.length);
       if (at !== null) return { type: 'pick', index: at, ordinal: true };
       const by = byLabel(line, p.labels);
@@ -432,6 +444,8 @@ function withMedicine(line: Line, match: MedMatch, supplierSaid = false): Intent
   }
   // "एक पत्ता निकालो" (take one out for the customer) is a sale; "निकालो" with no quantity removes it from the bill.
   const nikalSale = line.has(N(['निकालो', 'nikalo', 'निकाल', 'nikal'])) && !line.has(N(['हटाओ', 'hatao', 'हटा', 'hata', 'remove', 'delete', 'बिल से', 'bill se'])) && !!firstNumber(line, match.status === 'none' ? new Set() : match.used);
+  // "ऑर्डर से हटाओ", "remove from order", "order cancel karo": the order book, never the bill.
+  if (line.has(W.orderW) && (line.has(W.remove) || line.has(W.cancel))) return each((m) => ({ type: 'order.remove', medicine: m }));
   if (line.has(W.remove) && !nikalSale) return each((m) => ({ type: 'bill.remove', medicine: m }));
   if (line.has(W.subst)) return each((m) => ({ type: 'ask.substitute', medicine: m }));
   // "customer was asking for allegra but we ran out": someone asked and did not get it, a missed sale.

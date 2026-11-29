@@ -18,7 +18,8 @@ export function stockout(m: Medicine): Reply {
   return confirm(
     () => L(`स्टॉक में ${qtyLabel(m, q)} दिख रहे हैं, शून्य कर दूं?`, `Stock shows ${qtyLabel(m, q)}. Set it to zero?`),
     () => { store.recordStockout(m.id, true); return done(); },
-    () => { store.recordStockout(m.id, false); return done(); },
+    // "नहीं": the count stays and nothing is noted, and it says so.
+    () => reply(`ठीक है, स्टॉक ${qtyLabel(m, q)} ही रहने दिया।`, `OK, stock left at ${qtyLabel(m, q)}.`),
   );
 }
 

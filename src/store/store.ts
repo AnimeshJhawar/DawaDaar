@@ -197,11 +197,18 @@ export function stockIn(input: { medicineId: string; qtyBase: number; batchNo: s
     const batch: Batch = { id: id(), medicineId: m.id, batchNo: input.batchNo, expiry: input.expiry, qty: input.qtyBase, mrp: input.mrp, supplierId: input.supplierId, receivedAt: now() };
     s.batches.push(batch);
     const reopened: string[] = [];
-    for (const o of s.orders) if (o.medicineId === m.id && o.status !== 'received') { reopened.push(o.id); o.status = 'received'; }
+    const trimmed: { id: string; qty: number }[] = [];
+    // What came in fills the order; a part delivery leaves the rest on order.
+    let came = m.unit === 'strip' ? input.qtyBase / m.packSize : input.qtyBase;
+    for (const o of s.orders) {
+      if (o.medicineId !== m.id || o.status === 'received') continue;
+      if (came >= o.qty) { came -= o.qty; reopened.push(o.id); o.status = 'received'; continue; }
+      if (came > 0) { trimmed.push({ id: o.id, qty: o.qty }); o.qty = Math.ceil(o.qty - came); came = 0; }
+    }
     const prevMrp = m.mrp;
     m.mrp = input.mrp;
     const q = qtyText(m, input.qtyBase);
-    log(s, `${m.nameHi}: ${q.hi} आए`, `${m.name}: ${q.en} received`, { kind: 'stockin', batchId: batch.id, qty: input.qtyBase, reopened, prevMrp });
+    log(s, `${m.nameHi}: ${q.hi} आए`, `${m.name}: ${q.en} received`, { kind: 'stockin', batchId: batch.id, qty: input.qtyBase, reopened, prevMrp, trimmed });
     return batch;
   });
 }
@@ -359,6 +366,7 @@ export function undo(activityId: string): { ok: boolean; reasonKey?: string } {
         const b = s.batches.find((x) => x.id === op.batchId)!;
         s.batches = s.batches.filter((x) => x.id !== op.batchId);
         for (const o of s.orders) if (op.reopened.includes(o.id)) o.status = 'open';
+        for (const t of op.trimmed ?? []) { const o = s.orders.find((x) => x.id === t.id); if (o) o.qty = t.qty; }
         const m = s.meds.find((x) => x.id === b.medicineId);
         if (m) m.mrp = op.prevMrp;
         break;

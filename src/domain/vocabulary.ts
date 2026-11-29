@@ -45,7 +45,7 @@ export const W = {
   filler: N(['है', 'hai', 'जी', 'ji', 'please', 'भैया', 'bhaiya', 'bhai', 'भाई', 'तो', 'to', 'yaar', 'यार', 'sir', 'madam', 'is', 'it', 'that', 'वाला', 'वाली', 'wala', 'wali']),
   unitStrip: N(['strip', 'strips', 'पत्ता', 'पत्ते', 'पत्ती', 'patta', 'patte', 'स्ट्रिप', 'स्ट्रिप्स', 'पत्तों', 'परते', 'पत्तें', 'पत्तियां', 'पत्तियाँ']),
   unitTablet: N(['गोली', 'गोलियां', 'गोलियाँ', 'goli', 'goliyan', 'tablet', 'tablets', 'tab', 'tabs', 'टेबलेट', 'टैबलेट', 'कैप्सूल', 'capsule', 'capsules', 'kapsul']),
-  unitPiece: N(['unit', 'units', 'pcs', 'nos', 'bottle', 'bottles', 'बोतल', 'botal', 'shishi', 'शीशी', 'piece', 'pieces', 'पीस', 'tube', 'tubes', 'ट्यूब', 'डिब्बा', 'dibba', 'box', 'पैकेट', 'packet', 'packets', 'sachet', 'पाउच', 'pouch']),
+  unitPiece: N(['unit', 'units', 'pcs', 'nos', 'bottle', 'bottles', 'बोतल', 'botal', 'shishi', 'शीशी', 'piece', 'pieces', 'पीस', 'tube', 'tubes', 'ट्यूब', 'डिब्बा', 'डिब्बे', 'dibba', 'dibbe', 'dabba', 'dabbe', 'डब्बा', 'डब्बे', 'box', 'boxes', 'पैकेट', 'packet', 'packets', 'sachet', 'पाउच', 'pouch']),
   numFiller: N(['of', 'का', 'की', 'के', 'wali', 'वाली', 'wala', 'वाला', 'quantity', 'qty', 'क्वांटिटी', 'item', 'items']),
   requestsW: N(['customer request', 'customer requests', 'customer ki request', 'customer message', 'customer messages', 'ग्राहक का सवाल', 'ग्राहक के सवाल', 'ग्राहक का संदेश', 'ग्राहक की रिक्वेस्ट', 'grahak ka sawal', 'grahak ke sawal', 'कस्टमर रिक्वेस्ट', 'कस्टमर का सवाल']),
   // Money still to come: "has to pay 500" is owed, not paid.
@@ -63,7 +63,7 @@ export const W = {
   upiW: N(['upi', 'यूपीआई', 'यू पी आई', 'online', 'ऑनलाइन', 'gpay', 'google pay', 'google pe', 'गूगल पे', 'phonepe', 'phone pe', 'फोनपे', 'फोन पे', 'paytm', 'पेटीएम']),
   account: N(['खाते', 'खाता', 'khate', 'khata', 'account', 'उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'udhaari', 'credit']),
   owe: N(['उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'udhaari', 'owe', 'owes', 'credit', 'लिखो', 'likho', 'लिख लो', 'likh lo', 'बकाया', 'चढ़ा', 'चढा', 'chadha', 'chadhao', 'baki likh', 'बाकी लिख']),
-  paid: N(['दिए', 'दिये', 'diye', 'जमा', 'jama', 'paid', 'pays', 'pay', 'चुकाए', 'लौटाए', 'lautaye', 'gave', 'दे गए', 'दे गये', 'de gaye', 'दे दिए', 'दिया', 'returned', 'return कर दिए', 'return kar diye', 'return कर दिया', 'return kiye', 'return किए']),
+  paid: N(['दिए', 'दिये', 'diye', 'जमा', 'jama', 'paid', 'pays', 'pay', 'चुकाए', 'चुका दिया', 'चुका दिए', 'चुकाया', 'chuka diya', 'chukaya', 'लौटाए', 'lautaye', 'gave', 'दे गए', 'दे गये', 'de gaye', 'दे दिए', 'दिया', 'returned', 'return कर दिए', 'return kar diye', 'return कर दिया', 'return kiye', 'return किए']),
   howMuch: N(['कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'kitni', 'how much', 'how many', 'बाकी', 'baki', 'baaki', 'balance']),
   total: N(['कुल', 'kul', 'total', 'टोटल', 'कितना हुआ', 'kitna hua']),
   bill: N(['बिल', 'bill']),
@@ -167,6 +167,8 @@ export const NOT_A_PERSON = N(['में', 'mein', 'me', 'mai', 'पे', 'pe',
 export const PERSON_JUNK = new Set(N(['उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'credit', 'खाते', 'खाता', 'khate', 'khata', 'account', 'नकद', 'नगद', 'कैश', 'cash', 'naqad', 'nakad', 'upi', 'यूपीआई',
   'बनाओ', 'बनाना', 'बना', 'banao', 'bana', 'रखो', 'रख', 'rakho', 'rakh', 'लो', 'lo', 'डालो', 'डाल', 'daalo', 'dalo', 'daal', 'लिखो', 'लिख', 'likho', 'likh', 'करो', 'कर', 'karo', 'kar', 'दीजिए', 'दो', 'do',
   'के', 'का', 'की', 'ke', 'ka', 'ki', 'नाम', 'naam', 'nam', 'name', 'पर', 'par', 'पे', 'pe', 'से', 'se', 'में', 'mein', 'me', 'for', 'बिल', 'bill', 'दोनों', 'दोनो', 'both', 'वाला', 'वाले', 'wala', 'wale']));
+/** A box or packet holds an unknown number of strips: the quantity is asked, never guessed as tablets. */
+export const BOX = N(['box', 'boxes', 'डिब्बा', 'डिब्बे', 'dibba', 'dibbe', 'dabba', 'dabbe', 'डब्बा', 'डब्बे', 'पैकेट', 'packet', 'packets']);
 export const NEGATION = N(['नहीं', 'नही', 'nahi', 'nahin', 'मत', 'mat', 'not', 'no', "don't", 'dont']);
 export const GIVE = N(['दे दो', 'दे दीजिए', 'दो', 'दे', 'de do', 'de', 'give', 'dena', 'देना', 'chahiye', 'चाहिए']);
 export const SALE_W = N(['सेल', 'sale', 'sales', 'बिक्री', 'bikri', 'कमाई', 'kamai', 'धंधा', 'धन्धा', 'dhandha', 'dhanda', 'collection', 'कलेक्शन', 'गल्ला', 'galla', 'बिका', 'bika', 'बिकी', 'biki', 'बिके', 'bike', 'बिकता', 'bikta', 'बिकती', 'bikti', 'sold', 'sell', 'sells', 'selling', 'business', 'बिज़नेस', 'पैसे आए', 'पैसे आये', 'paise aaye', 'paisa aaya', 'earning', 'earnings', 'कमाया', 'kamaya', 'गल्ले', 'galle', 'बिक', 'bik', 'बिकने', 'bikne']);

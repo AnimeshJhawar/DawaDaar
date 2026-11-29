@@ -3,6 +3,7 @@ import { ACTION_LINES, ADD_WORDS, AMBIGUOUS_PLACE, CLEAR_PLACE, actionById, matc
 import { canon, interpret, numbersSaid, type BillItem, type Intent, type Pending } from '../domain/intents';
 import { nearExpiry, stockSummary, substitutes, toBase } from '../domain/inventory';
 import { firstNumber, Line } from '../domain/line';
+import { W } from '../domain/vocabulary';
 import { customerIn, customersIn } from '../domain/questions';
 import { todayNumbers } from '../domain/today';
 import { balance } from '../domain/ledger';
@@ -15,7 +16,7 @@ import { list, monthWords } from './spoken';
 import { addMedicineByVoice, addPerson, Find, newMedicineForm, offerAdd, offerAddOnly, offerAddStock, onListAs, realNotStocked, stockFromCatalogue, swap, within } from './flows/catalogue';
 import { addItems, billSummary, meaningAnswer, pay, sendLastBill, setBillFor, withCustomer } from './flows/billing';
 import { stockInFlow, stockout } from './flows/stock';
-import { orderFlow, orderList } from './flows/orders';
+import { orderFlow, orderList, orderRemove } from './flows/orders';
 import { brief, salesAnswer, stockAnswer, topAnswer } from './flows/records';
 import { L, cancelButton, example, lang, merge, money, name, prefix, qtyLabel, reminderLink, reply, startOfDay, yesNo } from './say';
 import type { Button, Card, Reply } from './say';
@@ -162,11 +163,12 @@ function parseLine(raw: string): Intent {
 }
 /** Intents that are a new command in their own right, never an answer to a question. */
 // 'bill.pay' too: "शर्मा जी के खाते में" or "नकद" while "ऑर्डर में डालूं?" waits settles the bill (seen on the Railway run).
-const COMMANDS = new Set<Intent['type']>(['nav', 'bill.add', 'bill.remove', 'bill.total', 'bill.cancel', 'bill.pay', 'demand', 'stockout', 'stockin', 'order.add', 'order.list',
+const COMMANDS = new Set<Intent['type']>(['nav', 'bill.add', 'bill.remove', 'bill.total', 'bill.cancel', 'bill.pay', 'demand', 'stockout', 'stockin', 'order.add', 'order.remove', 'order.list',
   'ask.stock', 'ask.sales', 'ask.expiry', 'ask.substitute', 'ask.udhaar', 'ask.udhaarAll', 'ask.top', 'ask.stockAll', 'ask.meaning', 'chat',
   'udhaar.give', 'udhaar.pay', 'ambiguous', 'many', 'brief', 'customer.add', 'supplier.add', 'medicine.add']);
 
 // "make it 3", "तीन कर दो", "नहीं, तीन पत्ते": the quantity of what is on the bill is changed, never added to.
+const LAST_WORDS = new Set(['आखिरी', 'आखरी', 'aakhri', 'akhri', 'last', 'पिछला', 'पिछली', 'pichla'].map(canon));
 const SET_QTY = new Set(['kar', 'कर', 'karo', 'करो', 'make', 'change', 'बदल', 'बदलो', 'badal', 'badlo', 'set', 'instead'].map(canon));
 const NOT_SET = new Set(['और', 'aur', 'more', 'extra', 'add', 'ऐड', 'plus', 'जोड़', 'जोड़ो', 'jod', 'jodo', 'another'].map(canon));
 const NO_FIRST = new Set(['नहीं', 'नही', 'nahi', 'nahin', 'no', 'not'].map(canon));
@@ -208,6 +210,17 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   if (intent.type === 'medicine.add' && intent.spokenName) return addMedicineByVoice(intent.spokenName, find);
   const changed = changeQty(text, intent);
   if (changed) return changed;
+  // "आखिरी वाला हटाओ", "remove the last one": the line added last comes off the bill.
+  if (s.openBill.length && intent.type !== 'bill.remove' && (!pending || pending.parse.kind === 'pick')) {
+    const w = canon(text).split(' ');
+    if (w.some((x) => LAST_WORDS.has(x)) && new Line(text).has(W.remove)) {
+      const last = s.openBill.at(-1)!;
+      const m = s.meds.find((x) => x.id === last.medicineId)!;
+      store.removeFromBill(m.id);
+      pending = null;
+      return pickable(prefix(L(`${m.nameHi} हटा दी।`, `Removed ${m.name}.`), billSummary()));
+    }
+  }
   // "रमेश वर्मा के नाम बिल बनाओ" with the medicines still to come: the bill is opened in that name.
   if (!pending && intent.type === 'nav' && intent.screen === 'bill') {
     const who = customerIn(new Line(text), s.customers);
@@ -613,6 +626,7 @@ function routeOnce(i: Intent): Reply {
     case 'stockout': return ifSure(i.medicine, i.sure, () => stockout(i.medicine));
     case 'stockin': return stockInFlow(i);
     case 'order.add': return orderFlow(i.medicine, i.qty, i.readBack);
+    case 'order.remove': return orderRemove(i.medicine);
     case 'order.list': return orderList();
     case 'requests': return startRequests();
     case 'ask.stock': return stockAnswer(i.medicine);

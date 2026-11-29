@@ -99,7 +99,7 @@ export type UndoOp =
   | { kind: 'remove'; coll: 'demand' | 'orders' | 'ledger' | 'customers' | 'suppliers' | 'meds' | 'requests'; id: string }
   | { kind: 'bill'; billId: string }
   | { kind: 'stockout'; id: string; zeroed: { batchId: string; qty: number }[] }
-  | { kind: 'stockin'; batchId: string; qty: number; reopened: string[]; prevMrp: number }
+  | { kind: 'stockin'; batchId: string; qty: number; reopened: string[]; prevMrp: number; trimmed?: { id: string; qty: number }[] }
   | { kind: 'orderQty'; id: string; prevQty: number }
   | { kind: 'sent'; ids: string[] }
   | { kind: 'restoreOrder'; line: OrderLine }

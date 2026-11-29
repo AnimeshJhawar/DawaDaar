@@ -219,3 +219,65 @@ describe('money and reports said the everyday way', () => {
     expect((await say(line)).text).toMatch(/₹[\d,]+ की सेल/);
   });
 });
+
+describe('with a bill open, questions and past payments are not "save this bill?"', () => {
+  it.each(['आज कितना cash आया', 'कितना UPI आया आज', 'रमेश वर्मा ने पूरा उधार चुका दिया', 'रमेश वर्मा ने उधार चुका दिया'])('"%s" does not ask to save the bill', async (line) => {
+    await say('डोलो दो पत्ते');
+    const r = await say(line);
+    expect(r.text).not.toMatch(/बिल सेव कर दूं/);
+  });
+  it.each(['नकद', 'कैश दिया', 'उधार में', 'रमेश वर्मा के खाते में'])('"%s" still settles the bill', async (line) => {
+    await say('डोलो दो पत्ते');
+    expect((await say(line)).text).toMatch(/बिल सेव कर दूं|किसके खाते में/);
+  });
+});
+
+describe('orders, units and stockouts', () => {
+  const zincOrder = () => store.getState().orders.find((o) => store.getState().meds.find((m) => m.id === o.medicineId)?.name === 'Zincovit' && o.status !== 'received');
+  it.each(['zincovit order se hatao', 'ऑर्डर बुक से जिंकोविट हटाओ', 'remove zincovit from order'])('"%s" asks, then removes it from the order book, never from the bill', async (line) => {
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    await say('डोलो दो पत्ते');
+    const r = await say(line);
+    expect(r.text).not.toMatch(/बिल खाली|हटा दी।/);
+    await say('हाँ');
+    expect(zincOrder()).toBeUndefined();
+    expect(store.getState().openBill).toHaveLength(1);
+  });
+  it('"zincovit order se hatao" then "नहीं" keeps the order', async () => {
+    await say('zincovit order se hatao'); await say('नहीं');
+    expect(zincOrder()).toBeDefined();
+  });
+  it.each(['dolo ki 2 box aayi', 'डोलो के 2 डिब्बे आए', 'dolo 1 dabba aaya'])('"%s" is never read as tablets', async (line) => {
+    store.setLang('en');
+    let r = await say(line);
+    if (/expiry/i.test(r.text)) r = await say('March 2028');
+    expect(r.text).not.toMatch(/\d+ tablets?|\d+ गोली/);
+  });
+  it('"पैन 40 खत्म हो गया" then "नहीं" says the stock was left as it is', async () => {
+    await say('पैन 40 खत्म हो गया');
+    const r = await say('नहीं');
+    expect(r.text).not.toMatch(/खत्म नोट किया/);
+  });
+  it('a delivery of 2 strips against an order of 10 keeps the rest on order', async () => {
+    store.setLang('en');
+    await say('zincovit ke 2 patte aaye'); await say('march 2028'); await say('yes');
+    expect(zincOrder()?.qty).toBe(8);
+  });
+  it('"glycomet ke 10 patte aaye" asks which of the shop\'s Glycomets, and never adds a new Glycomet', async () => {
+    store.setLang('en');
+    const n = store.getState().meds.length;
+    const r = await say('glycomet ke 10 patte aaye');
+    expect(r.text).not.toMatch(/not on the shop's list/);
+    await say('yes');
+    expect(store.getState().meds.length).toBe(n);
+  });
+});
+
+describe('bill edits said in passing', () => {
+  it.each(['आखिरी वाला हटाओ', 'remove the last one'])('"%s" takes the last line off the bill', async (line) => {
+    await say('डोलो दो पत्ते'); await say('पैन 40 एक पत्ता');
+    const r = await say(line);
+    expect(r.text).not.toMatch(/किसके खाते|Whose account/);
+    expect(store.getState().openBill).toHaveLength(1);
+  });
+});

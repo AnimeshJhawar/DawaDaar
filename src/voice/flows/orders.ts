@@ -8,6 +8,16 @@ import { ask, askQty, clearPending, confirm } from '../conversation';
 import { list } from '../spoken';
 
 // ---------- orders ----------
+export function orderRemove(m: Medicine): Reply {
+  const line = store.getState().orders.find((o) => o.medicineId === m.id && o.status !== 'received');
+  if (!line) return reply(`${m.nameHi} ऑर्डर बुक में नहीं है।`, `${m.name} is not in the order book.`, { nav: 'orders' });
+  return confirm(
+    () => L(`${m.nameHi}, ${orderQtyLabel(m, line.qty)}, ऑर्डर बुक से हटा दूं?`, `Remove ${m.name}, ${orderQtyLabel(m, line.qty)}, from the order book?`),
+    () => { store.removeOrder(line.id); return reply('ऑर्डर बुक से हटा दिया।', 'Removed from the order book.', { nav: 'orders' }); },
+    () => reply('ठीक है, ऑर्डर में रहने दिया।', 'OK, it stays on order.', { nav: 'orders' }),
+  );
+}
+
 export function orderFlow(m: Medicine, qty: number | null, readBack = false): Reply {
   const existing = store.getState().orders.find((o) => o.medicineId === m.id && o.status === 'open');
   if (qty === null && existing) {
