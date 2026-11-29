@@ -1,3 +1,4 @@
+import { Wordmark } from './Wordmark';
 import { ChartColumn, CircleHelp, ClipboardList, House, Mic, Moon, Package, Receipt, Search, Sun, Wallet } from 'lucide-react';
 import { Component, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { useOwner } from './owner';
@@ -180,7 +181,7 @@ function Brand({ lang, shop }: { lang: 'hi' | 'en'; shop?: string }) {
     <button type="button" onClick={() => setScreen('home')} aria-label={t('home', lang)} className="flex min-w-0 items-center gap-2.5 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-green">
       <img src={theme === 'dark' ? '/brand/mark-dark.png' : '/brand/mark-light.png'} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-xl border border-line" />
       <div className="min-w-0">
-        <p className="truncate text-xl font-bold leading-tight text-green lg:text-2xl">{lang === 'hi' ? 'दवादार' : 'DawaDaar'}</p>
+        <p className="truncate text-xl leading-tight lg:text-2xl"><Wordmark lang={lang} /></p>
         {shop && <p className="truncate text-xs text-muted">{shop}</p>}
       </div>
     </button>

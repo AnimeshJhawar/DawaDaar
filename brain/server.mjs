@@ -35,6 +35,23 @@ function timeout(ms) {
 // Whisper writes mixed speech the way its hint is written: English words in English letters, Hindi in Devanagari.
 const MIXED_HINT = 'Dolo 650 के two strips bill में add करो। Sharma ji का 200 udhaar लिख दो। Stock कितना है?';
 
+/** A daily ceiling of paid calls per shop (visitor): past it the free path takes over (the browser's own voice and
+ *  ears, or a question back instead of the AI), so one shop's cost a day can never pass a known number. */
+export const VOICE_PER_DAY = 400;
+export const AI_PER_DAY = 150;
+function makeDailyCap(now, perDay) {
+  let day = -1;
+  const used = new Map();
+  return {
+    full(ip) {
+      const d = Math.floor(now() / 86_400_000);
+      if (d !== day) { day = d; used.clear(); }
+      return (used.get(ip) || 0) >= perDay;
+    },
+    spend(ip) { used.set(ip, (used.get(ip) || 0) + 1); while (used.size > 20_000) used.delete(used.keys().next().value); },
+  };
+}
+
 /** Requests per visitor and for all visitors together, in the last minute. */
 function makeLimiter(now, perVisitor, all) {
   const seen = new Map();
@@ -115,6 +132,10 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
   };
   const limited = makeLimiter(now, PER_MINUTE, ALL_PER_MINUTE);
   const voiceLimited = makeLimiter(now, VOICE_PER_MINUTE, VOICE_ALL_PER_MINUTE);
+  const voicePerDay = Number(env.VOICE_PER_DAY) > 0 ? Number(env.VOICE_PER_DAY) : VOICE_PER_DAY;
+  const aiPerDay = Number(env.AI_PER_DAY) > 0 ? Number(env.AI_PER_DAY) : AI_PER_DAY;
+  const voiceToday = makeDailyCap(now, voicePerDay);
+  const aiToday = makeDailyCap(now, aiPerDay);
   const sarvamKey = env.SARVAM_API_KEY || '';
   const voices = new Map();
   // Answers to identical lines (same words, language and shop names) are kept 30 minutes: a rehearsed demo costs the
@@ -128,6 +149,8 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     if (raw.length > MAX_AUDIO) return json(413, { error: 'audio over 2 MB' });
     if (!AUDIO_TYPES.test(String(type || 'audio/webm').split(';')[0].trim())) return json(415, { error: 'not audio' });
     if (voiceLimited(ip)) return json(429, { error: 'too many lines, wait a minute' });
+    if (voiceToday.full(ip)) return json(503, { error: 'daily voice ceiling reached' });
+    voiceToday.spend(ip);
     const deadline = now() + STT_BUDGET_MS;
     let listed = '';
     try { listed = decodeURIComponent(termsHeader || ''); } catch { listed = ''; }
@@ -193,6 +216,8 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     const kept = voices.get(cacheKey);
     if (kept) return audioOut(kept);
     if (voiceLimited(ip)) return json(429, { error: 'too many lines, wait a minute' });
+    if (voiceToday.full(ip)) return json(503, { error: 'daily voice ceiling reached' });
+    voiceToday.spend(ip);
     const voice = { model: 'bulbul:v3', speaker: (lang === 'hi' ? env.SARVAM_SPEAKER_HI : env.SARVAM_SPEAKER_EN) || 'shubh', pace: 1.0, output_audio_codec: 'mp3' };
     const keep = (buf) => { voices.set(cacheKey, buf); while (voices.size > 200) voices.delete(voices.keys().next().value); };
     // Streamed: the audio is passed on as Sarvam makes it, so playback starts before the clip is finished.
@@ -239,7 +264,7 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
 
   return async function handle({ method, path, ip, body, raw, query = '', type = '', terms = '' }) {
     if (method === 'GET' && (path === '/health' || path === '/api/health')) {
-      return json(200, { ok: true, ai: !!key, model, backup, ...(backup ? { backupModels } : {}), stt: sarvamKey ? 'sarvam' : key ? 'whisper' : null, tts: !!sarvamKey });
+      return json(200, { ok: true, ai: !!key, model, backup, ...(backup ? { backupModels } : {}), stt: sarvamKey ? 'sarvam' : key ? 'whisper' : null, tts: !!sarvamKey, voicePerDay, aiPerDay });
     }
     if (method === 'POST' && path === '/api/transcribe') return transcribe(raw, query, type, ip, terms);
     if (method === 'POST' && path === '/api/speak') return speak(body, ip);
@@ -262,6 +287,8 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     if (kept && now() - kept.at < ANSWER_MS) return json(200, kept.out);
     answers.delete(cacheKey);
     while (answers.size > 500) answers.delete(answers.keys().next().value);
+    if (aiToday.full(ip)) return json(200, none);
+    aiToday.spend(ip);
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
     try {

@@ -25,7 +25,7 @@ describe('one word per thing', () => {
     expect(bad).toEqual([]);
   });
   it('DawaDaar speaks as a man in Hindi (the voice is male)', () => {
-    const female = /(चलाती|संभालती|करती|सकती|देती|बताती|रखती|रही) हूँ|नहीं करती[:\s।,]|(ूँ|ऊँ)गी[।?!,\s'"]|दुकान की सहायक/;
+    const female = /(चलाती|संभालती|करती|सकती|देती|बताती|रखती|रही) हूँ|दवादार \S+ रही है|नहीं करती[:\s।,]|(ूँ|ऊँ)गी[।?!,\s'"]|दुकान की सहायक/;
     const bad = VISIBLE.flatMap((f) => code(f).split('\n').filter((l) => female.test(l)).map((l) => `${f}: ${l.trim().slice(0, 120)}`));
     expect(bad).toEqual([]);
   });

@@ -162,6 +162,21 @@ export function createSession(d: SessionDeps) {
     set('closed');
   }
 
+  /** Opens on a reply instead of a greeting: a tap elsewhere asked a question ("how many?"), so it is shown and answered here. */
+  async function start(run: () => Reply | Promise<Reply>) {
+    if (status !== 'closed') return input(run);
+    gen++;
+    const g = gen;
+    turns = 0;
+    silences = 0;
+    mode = d.canListen() ? 'voice' : 'typing';
+    d.onNotice(mode === 'typing' ? 'noMic' : null);
+    set('thinking');
+    const r = await run();
+    if (!alive(g) || r.stale) return;
+    await respond(g, r);
+  }
+
   /** A tap or typed line while the panel is open: it replaces whatever was being heard and becomes this turn. */
   async function input(run: () => Reply | Promise<Reply>) {
     if (status === 'closed') return;
@@ -217,5 +232,5 @@ export function createSession(d: SessionDeps) {
   function release() {
     if (status === 'listening') mic?.stop();
   }
-  return { open, close, input, typing, talk, hold, release, status: () => status };
+  return { open, start, close, input, typing, talk, hold, release, status: () => status };
 }

@@ -60,7 +60,7 @@ export const assistant = createSession({
 // Chrome's speech can get stuck until the browser restarts: say so instead of sitting on "speaking".
 onVoiceStuck(() => setNotice('noVoice'));
 
-connectAssistant({ isOpen: () => assistant.status() !== 'closed', input: (run) => { void assistant.input(run); } });
+connectAssistant({ isOpen: () => assistant.status() !== 'closed', input: (run) => { void assistant.input(run); }, start: (run) => { greeted = true; void assistant.start(run); } });
 
 export function openAssistant() {
   if (assistant.status() !== 'closed') return;
