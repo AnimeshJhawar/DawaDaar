@@ -338,6 +338,7 @@
   .hiline .hi { margin: 0; line-height: 1; }
   .hiline .rule { width: 3px; height: 34px; border-radius: 2px; background: var(--saffron); }
   .hiline .gloss { font-size: 23px; font-weight: 600; color: var(--muted); letter-spacing: 0.01em; }
+  .ourtag { display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; background: var(--green); border-radius: 999px; padding: 1px 9px; }
   /* the mic drawn as one centred icon, at any size */
   .mic .dot { display: grid; place-items: center; flex: none; }
   .mic .dot::before, .mic .dot::after { content: none !important; }
@@ -393,21 +394,21 @@
 <section class="slide">
   <p class="kicker">The problem</p>
   <h2 style="font-size:40px">Stock lives in a notebook. Medicines run out, and nobody notices until a patient is turned away.</h2>
-  <div class="row" style="margin-top:24px; gap:36px; align-items:flex-start">
+  <div class="row" style="margin-top:18px; gap:36px; align-items:flex-start">
     <div style="width:360px; flex:none">
-      <div class="card" style="padding:16px 18px">
+      <div class="card" style="padding:12px 18px">
         <p class="ex lab" style="font-size:13px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin-bottom:10px">At the counter, today</p>
         <div class="chat">
           <div class="b p"><small>Patient</small>मोंटेयर एलसी है?</div>
           <div class="b d" style="background:#F3F1EC; border-color:var(--line)"><small style="color:var(--muted)">Shop</small>नहीं है।</div>
         </div>
-        <p style="font-size:16px; color:var(--muted); margin-top:10px; line-height:1.4">The patient leaves. Nothing is written down, so it runs out again next week.</p>
+        <p style="font-size:15px; color:var(--muted); margin-top:8px; line-height:1.35">The patient leaves. Nothing is written down, so it runs out again next week.</p>
       </div>
-      <p class="quote" style="font-size:19px">"5 to 6 times a week", unrecorded.<br><span class="muted" style="font-size:14px">Owners in Bengaluru, Bhopal, Gurgaon and Sehore, in our Round 1 interviews. [9]</span></p>
+      <div class="card big3 ours" style="margin-top:12px; padding:12px 18px; display:block"><span class="ourtag">Our research</span><div class="n s" style="font-size:34px; font-weight:700; line-height:1; color:#C2650C; margin-top:6px">5 to 6 a week</div><div class="l" style="font-size:15.5px; line-height:1.38; margin-top:5px">a customer asks for a medicine the shop does not have, and <b>nobody writes it down</b>.</div><p class="src" style="margin-top:5px">Round 1 interviews with 40+ owners in Bengaluru, Bhopal, Gurgaon and Sehore. [9]</p></div>
     </div>
     <div class="grow big3 tight2" style="grid-template-columns:1fr 1fr; gap:14px">
-      <div class="card"><div class="n">80%</div><div class="l">of the 40+ owners we interviewed run stock and sales on <b>books</b>.</div><p class="src">Our Round 1 interviews in Bengaluru, Bhopal, Gurgaon and Sehore. [9]</p></div>
-      <div class="card"><div class="n s">66.1%</div><div class="l">of pharmacies in Ujjain have <b>no billing or inventory software</b>; as many run short every month.</div><p class="src">JPPCM 2026, 56 pharmacies. [1]</p></div>
+      <div class="card"><span class="ourtag">Our research</span><div class="n" style="margin-top:6px">80%</div><div class="l">of the 40+ owners we interviewed run stock and sales on <b>books</b>.</div><p class="src">Round 1 interviews in Bengaluru, Bhopal, Gurgaon and Sehore. [9]</p></div>
+      <div class="card"><div class="n s">66.1%</div><div class="l">of pharmacies in a separate published survey in Ujjain have <b>no billing or inventory software</b>; as many run short every month.</div><p class="src">JPPCM 2026, 56 pharmacies. [1]</p></div>
       <div class="card"><div class="n">58%</div><div class="l">availability of essential medicines in private pharmacies, against <b>WHO's 80%</b>.</div><p class="src">Meher 2025 [2]; Kotwani 2013 [3].</p></div>
       <div class="card"><div class="n s">2,000 to 6,000</div><div class="l">medicines on one shop's shelves: too many to track from memory.</div><p class="src">Technopak 2021. [4]</p></div>
     </div>
