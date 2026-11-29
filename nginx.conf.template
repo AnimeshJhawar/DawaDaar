@@ -21,7 +21,10 @@ server {
     resolver_timeout 2s;
     proxy_connect_timeout 2s;
     proxy_pass $brain;
-    proxy_set_header X-Forwarded-For $remote_addr;
+    # An https relay (e.g. on Railway) needs its name sent in the TLS handshake to be found.
+    proxy_ssl_server_name on;
+    # Keep the visitor's address from the host's edge proxy, so the relay's per-visitor limit sees real visitors.
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_read_timeout 10s;
   }
   location / {

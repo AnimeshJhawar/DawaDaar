@@ -34,14 +34,21 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
   const models = env.LLM_MODEL ? [model] : [model, 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
   // A second provider (any OpenAI-compatible API, e.g. Google Gemini's free tier) answers when every model above fails.
   const backupKey = env.BACKUP_API_KEY || '';
-  const backup = backupKey ? { base: (env.BACKUP_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/$/, ''), key: backupKey, model: env.BACKUP_MODEL || 'gemini-2.5-flash-lite' } : null;
-  const attempts = [...models.map((m) => ({ base, key, model: m })), ...(backup ? [backup] : [])];
-  const settings = (m) => {
+  // BACKUP_MODEL may list several models, comma separated (e.g. OpenRouter free models), tried in that order.
+  const backupBase = (env.BACKUP_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/$/, '');
+  const backupModels = backupKey ? String(env.BACKUP_MODEL || 'gemini-2.5-flash-lite').split(',').map((s) => s.trim()).filter(Boolean) : [];
+  const backup = backupModels.length > 0;
+  const attempts = [
+    ...models.map((m) => ({ provider: 'main', base, key, model: m })),
+    ...backupModels.map((m) => ({ provider: 'backup', base: backupBase, key: backupKey, model: m })),
+  ];
+  const settings = (m, url) => {
     const reasoning = m.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : m.startsWith('qwen/') ? { reasoning_effort: 'none' }
       : m.startsWith('gemini-2.5') ? { reasoning_effort: 'none' } : m.startsWith('gemini') ? { reasoning_effort: 'minimal' } : {};
     // Thinking tokens count against the limit, so a reasoning model needs room or its answer is cut off.
-    // Reasoning models need room for their thinking; others (Llama, Nemotron, Gemma via a backup) 200 is plenty for the JSON.
-    return { model: m, max_tokens: 'reasoning_effort' in reasoning ? 600 : 200, ...reasoning };
+    // OpenRouter's free Nemotron and Gemma can think before the JSON, so they get the same room.
+    const room = 'reasoning_effort' in reasoning || url.includes('openrouter.ai');
+    return { model: m, max_tokens: room ? 600 : 200, ...reasoning };
   };
   const seen = new Map();
   let all = [];
@@ -65,7 +72,7 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
   }
 
   return async function handle({ method, path, ip, body }) {
-    if (method === 'GET' && (path === '/health' || path === '/api/health')) return json(200, { ok: true, ai: !!key, model, backup: !!backup });
+    if (method === 'GET' && (path === '/health' || path === '/api/health')) return json(200, { ok: true, ai: !!key, model, backup, ...(backup ? { backupModels } : {}) });
     if (method !== 'POST' || path !== '/api/understand') return json(404, { error: 'not found' });
     let req;
     try { req = JSON.parse(body); } catch { return json(400, { error: 'bad json' }); }
@@ -83,14 +90,16 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
     try {
       const msgs = messages({ text, lang, medicines: strings(req.medicines, 300, 80), customers: strings(req.customers, 100, 40) });
+      let skip = '';
       for (const a of attempts) {
+        if (a.provider === skip) continue;
         const m = a.model;
         let res;
         try {
           res = await fetchImpl(`${a.base}/chat/completions`, {
             method: 'POST',
             headers: { 'content-type': 'application/json', authorization: `Bearer ${a.key}` },
-            body: JSON.stringify({ ...settings(m), temperature: 0, response_format: { type: 'json_object' }, messages: msgs }),
+            body: JSON.stringify({ ...settings(m, a.base), temperature: 0, response_format: { type: 'json_object' }, messages: msgs }),
             signal: ctl.signal,
           });
         } catch (e) {
@@ -99,12 +108,15 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
           continue;
         }
         // Throttled (429) or the provider's own failure (5xx): the next model or provider may answer.
-        if (res.status === 429 || res.status >= 500) { log(`model ${m} ${res.status}, trying the next`); continue; }
+        // A model that is gone (404, e.g. dropped from a free list) is skipped too.
+        if (res.status === 429 || res.status === 404 || res.status >= 500) { log(`model ${m} ${res.status}, trying the next`); continue; }
         if (!res.ok) {
           // Only the status and the provider's error code: its message can echo the line or customer names.
           const err = await res.json().catch(() => null);
           log(`model ${m} ${res.status} ${String(err?.error?.code ?? err?.error?.type ?? '').replace(/[^a-z_0-9]/gi, '').slice(0, 40)}`);
-          return json(200, UNSURE);
+          // A bad request is wrong for this provider's API, so its other models are not asked; another provider may still answer.
+          skip = a.provider;
+          continue;
         }
         const data = await res.json();
         const out = check(data?.choices?.[0]?.message?.content ?? '');

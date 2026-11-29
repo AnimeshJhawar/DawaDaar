@@ -201,3 +201,44 @@ describe('backup provider (Gemini free tier) when every Groq model fails', () =>
     expect(JSON.parse(r.body)).toMatchObject({ backup: true });
   });
 });
+
+describe('OpenRouter free models as the backup, several in order (30 Nov)', () => {
+  const orEnv = { LLM_API_KEY: 'k', BACKUP_API_KEY: 'or', BACKUP_BASE_URL: 'https://openrouter.ai/api/v1', BACKUP_MODEL: 'a/one:free, b/two:free' };
+  const route = (answers: Record<string, [number, string]>) => {
+    const calls: { url: string; model: string; auth: string; body: Record<string, unknown> }[] = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      const b = JSON.parse(String(init.body));
+      calls.push({ url, model: b.model, auth: String((init.headers as Record<string, string>).authorization), body: b });
+      const [status, content] = answers[b.model] ?? [429, ''];
+      return new Response(status === 200 ? JSON.stringify({ choices: [{ message: { content } }] }) : '{}', { status });
+    }) as unknown as typeof fetch;
+    return { fetchImpl, calls };
+  };
+  it('BACKUP_MODEL can list several models; each is tried in order with the backup URL and key', async () => {
+    const m = route({ 'b/two:free': [200, '{"kind":"not_shop"}'] });
+    const r = await post(createHandler({ fetchImpl: m.fetchImpl, env: orEnv }), body(good));
+    expect(JSON.parse(r.body)).toEqual({ kind: 'not_shop' });
+    expect(m.calls.map((c) => c.model).slice(3)).toEqual(['a/one:free', 'b/two:free']);
+    for (const c of m.calls.slice(3)) expect(c).toMatchObject({ url: 'https://openrouter.ai/api/v1/chat/completions', auth: 'Bearer or' });
+  });
+  it('a model that is gone (404) moves on to the next one', async () => {
+    const m = route({ 'a/one:free': [404, ''], 'b/two:free': [200, '{"kind":"not_shop"}'] });
+    const r = await post(createHandler({ fetchImpl: m.fetchImpl, env: orEnv }), body(good));
+    expect(JSON.parse(r.body)).toEqual({ kind: 'not_shop' });
+  });
+  it("a bad request (400) skips that provider's other models but still asks the next provider", async () => {
+    const m = route({ 'openai/gpt-oss-120b': [400, ''], 'a/one:free': [200, '{"kind":"not_shop"}'] });
+    const r = await post(createHandler({ fetchImpl: m.fetchImpl, env: orEnv }), body(good));
+    expect(JSON.parse(r.body)).toEqual({ kind: 'not_shop' });
+    expect(m.calls.map((c) => c.model)).toEqual(['openai/gpt-oss-120b', 'a/one:free']);
+  });
+  it('OpenRouter models get room to think (free Nemotron and Gemma can reason before the JSON)', async () => {
+    const m = route({ 'a/one:free': [200, '{"kind":"not_shop"}'] });
+    await post(createHandler({ fetchImpl: m.fetchImpl, env: orEnv }), body(good));
+    expect(m.calls[3].body.max_tokens).toBeGreaterThanOrEqual(400);
+  });
+  it('health lists the backup models in order', async () => {
+    const r = await createHandler({ env: orEnv })({ method: 'GET', path: '/health', ip: '', body: '' });
+    expect(JSON.parse(r.body)).toMatchObject({ backup: true, backupModels: ['a/one:free', 'b/two:free'] });
+  });
+});
