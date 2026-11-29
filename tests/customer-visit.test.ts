@@ -78,3 +78,32 @@ describe('odd single words', () => {
     expect((await say('हाँ हाँ हाँ')).text).toContain('सवाल');
   });
 });
+
+describe('paying while a question waits (found on the Railway run, 30 Nov)', () => {
+  it('"शर्मा जी के खाते में" during "ऑर्डर में डालूं?" settles the bill on udhaar and drops the question', async () => {
+    await say('दो पत्ते डोलो');
+    let r = await say('एक पत्ता क्रोसिन 650');
+    for (let i = 0; i < 3 && !/ऑर्डर में डालूं/.test(r.text); i++) r = await say('नहीं');
+    expect(r.text).toMatch(/ऑर्डर में डालूं/);
+    r = await say('शर्मा जी के खाते में');
+    expect(r.text).not.toMatch(/समझ नहीं/);
+    expect(r.text).toMatch(/शर्मा जी के खाते में/);
+    expect(r.text).toMatch(/बिल सेव कर दूं/);
+    r = await say('हाँ');
+    expect(store.getState().openBill).toEqual([]);
+  });
+  it('"नकद" during a yes/no question pays cash', async () => {
+    await say('दो पत्ते डोलो');
+    let r = await say('एक पत्ता क्रोसिन 650');
+    for (let i = 0; i < 3 && !/ऑर्डर में डालूं/.test(r.text); i++) r = await say('नहीं');
+    r = await say('नकद');
+    expect(r.text).toMatch(/नकद/);
+    expect(r.text).toMatch(/बिल सेव कर दूं/);
+  });
+  it('a name question still takes the words as a name', async () => {
+    await say('दो पत्ते डोलो');
+    await say('उधार');
+    const r = await say('सुनीता दीदी');
+    expect(r.text).toContain('सुनीता दीदी');
+  });
+});
