@@ -31,6 +31,20 @@ Every line below was run through the app on the demo shop on 29 Nov, with the li
 | 2:35 to 2:50 | Switch to **English**, tap Talk | "two strips dolo", "cash", "yes", then "take me to stock" | Same flow in English with Hindi words; the Stock screen opens on its own |
 | 2:50 to 3:00 | Stock screen (inventory table, signed in as Admin) | (voice-over) "Tap once, talk, done. Rules on the phone, AI only as a backup, and nothing is saved without your yes." | |
 
+## A whole counter visit by voice (checked 29 Nov on the live build)
+
+One customer, said in one breath, then everything by voice:
+
+1. "दो पत्ते डोलो, एक क्रोसिन 650, एक ज़िंकोविट और एक meftal"
+   - "meftal" दुकान की लिस्ट में नहीं है। (never silently dropped)
+   - क्रोसिन 650 नहीं है, मिस नोट किया। डोलो 650 है, वो दे दूं? "हाँ"
+   - क्रोसिन 650 ऑर्डर में डालूं? "हाँ"
+   - जिंकोविट नहीं है, मिस नोट किया। बिल: डोलो 650 3 पत्ते, ₹99
+2. "शर्मा जी के खाते में", "हाँ": saved on Sharma ji's udhaar
+3. "बिल भेज दो": the bill as a WhatsApp message; one tap sends it (browsers only open WhatsApp on a tap)
+
+Also by voice: "तुम क्या क्या कर सकते हो" lists everything it does; "दवा" alone asks which medicine; anything that is not shop work is turned down politely.
+
 ## If something goes wrong while recording
 
 - **No voice from the app:** the panel shows "आवाज़ नहीं चल रही"; quit and reopen Chrome.

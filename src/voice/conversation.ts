@@ -274,7 +274,8 @@ function route(i: Intent): Reply {
       const r = addItems(i.items, 0);
       if (!i.unknown?.length) return r;
       const names = i.unknown.join(', ');
-      return { ...r, text: `${r.text} ${L(`"${names}" दुकान की लिस्ट में नहीं है, पूछने के लिए "${names} है क्या" बोलिए।`, `"${names}" is not on the shop's list; say "${names} hai kya" to check it.`)}` };
+      // Said first, so a question in the reply ("वो दे दूं?") is still the last thing heard.
+      return prefix(L(`"${names}" दुकान की लिस्ट में नहीं है।`, `"${names}" is not on the shop's list.`), r);
     }
     case 'bill.send': return sendLastBill();
     case 'bill.remove': store.removeFromBill(i.medicine.id); return prefix(L(`${name(i.medicine)} हटा दी।`, `Removed ${name(i.medicine)}.`), billSummary());
