@@ -1,6 +1,7 @@
 // Real Indian medicines (A-Z Medicine Dataset of India, CC BY-SA 4.0; prices as of Nov 2022), split into files by
 // the first two letters of each brand's sound skeleton (scripts/catalogue.py). Used to tell a real medicine the shop
 // does not stock from a word that is not a medicine, and to check names typed into the new-medicine form.
+import { COMMON_BRANDS } from './commonBrands';
 import { isKnownWord, medicineTalk } from './intents';
 import { asLatin, isNeverMedicine, isPersonWord, normalize, skeleton, wordScore } from './match';
 
@@ -117,12 +118,45 @@ export function findInCatalogue(tokens: string[], get: Get, makers: string[] = [
   });
   if (!hit) return null;
   const { brand, at } = hit as { brand: string; score: number; at: number[] };
+  if (!plausible(tokens, brand, at, named)) return null;
   const products = get(catalogueKey(brand)!)![brand].map((r) => product(r, makers));
   const end = Math.max(...at);
   const after = tokens.slice(end + 1, end + 4);
   const picked = pick(products, brand, after);
   const num = after.find((t) => /^\d+$/.test(t));
   return { brand, products, picked, said: [...at.map((i) => tokens[i]), ...(num ? [num] : [])].join(' ') };
+}
+
+// Words that may stand beside a medicine's name in a line that is only the name ("Meftal Spas ji", "Calpol 500 tablet").
+const NAME_EXTRA = new Set(['ji', 'जी', 'bhaiya', 'भैया', 'please', 'प्लीज़', 'प्लीज', 'wala', 'wali', 'वाला', 'वाली'].map(normalize));
+// "दो" / "do" / "de do" ask for something, but alone they are not enough to make an everyday word a medicine ("change do").
+const GIVE = new Set(['do', 'दो', 'de', 'दे', 'dena', 'देना', 'dijiye', 'दीजिए'].map(normalize));
+// Everyday English heard at a counter or in an app: never fuzzy-matched to a brand (29 Nov: "profile" was Profol).
+const EVERYDAY = new Set(['profile', 'delivery', 'settings', 'setting', 'menu', 'home', 'back', 'next', 'logout', 'login', 'password', 'payment', 'receipt',
+  'charger', 'mobile', 'phone', 'battery', 'online', 'offline', 'discount', 'offer', 'price', 'total', 'counter', 'customer', 'shutter', 'light',
+  'power', 'scan', 'card', 'change', 'lunch', 'dinner', 'breakfast', 'morning', 'evening', 'night', 'time', 'sugar', 'check', 'courier', 'parcel']);
+
+/**
+ * Whether a catalogue hit is believable, given the line around it (29 Nov: 21 of 136 short everyday phrases matched a
+ * brand, e.g. "light chali gayi" was Alight).
+ * - A line taken as a name with no medicine talk must be only that name, plus a number, form or polite word.
+ * - A brand that is an ordinary English word (Card, Change, Sugar) needs real medicine talk, not just "दो".
+ * - A fuzzy match keeps the first letter ("रसीद" is not Arasid), and an everyday English word is never fuzzy-matched.
+ */
+function plausible(tokens: string[], brand: string, at: number[], named: boolean): boolean {
+  const said = at.map((i) => tokens[i]);
+  const spoken = asLatin(said.join(''));
+  // The first sound, not the first letter: Hindi spelling writes Augmentin as "ogamentin" and Crocin as "krosin".
+  const vowel = (w: string) => /^[aeiou]/.test(w);
+  const sameStart = vowel(spoken) === vowel(brand) && skeleton(spoken)[0] === skeleton(brand)[0];
+  if (spoken !== brand && (!sameStart || said.some((w) => EVERYDAY.has(asLatin(w))))) return false;
+  const rest = tokens.filter((_, i) => !at.includes(i));
+  const talk = medicineTalk(tokens.join(' '));
+  if (named && !talk && !rest.every((t) => /^\d+$/.test(t) || FORM_WORDS.has(t) || NAME_EXTRA.has(t))) return false;
+  // "change nahi hai" is about coins: an everyday word is a brand only with a strength, unit or form ("Change 500 tablet").
+  if (EVERYDAY.has(brand)) return rest.some((t) => /^\d+$/.test(t) || FORM_WORDS.has(t) || ['strip', 'strips', 'पत्ते', 'पत्ता', 'goli', 'गोली'].map(normalize).includes(t));
+  if (COMMON_BRANDS.has(brand)) return medicineTalk(tokens.filter((t) => !GIVE.has(t)).join(' '));
+  return true;
 }
 
 /** Strengths the brand comes in: numbers in its names, or the one salt's strength when the name has none. */

@@ -79,7 +79,7 @@ describe('odd single words', () => {
   });
 });
 
-describe('paying while a question waits (found on the Railway run, 30 Nov)', () => {
+describe('paying while a question waits (found on the Railway run, 29 Nov)', () => {
   it('"शर्मा जी के खाते में" during "ऑर्डर में डालूं?" settles the bill on udhaar and drops the question', async () => {
     await say('दो पत्ते डोलो');
     let r = await say('एक पत्ता क्रोसिन 650');

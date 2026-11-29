@@ -62,9 +62,31 @@ export type Intent =
   /** ordinal: chosen by position ("दूसरा वाला"), not by saying the option's own words. */
   | { type: 'pick'; index: number; ordinal: boolean }
   | { type: 'customer.add' | 'supplier.add'; name: string | null }
-  | { type: 'medicine.add'; spokenName: string | null };
+  | { type: 'medicine.add'; spokenName: string | null }
+  /** The whole stock ("क्या क्या स्टॉक पड़ा है") or what is low or out ("low stock dikhao"). */
+  | { type: 'ask.stockAll'; kind: 'all' | 'low' };
 
-const N = (list: string[]) => list.map(normalize);
+// Chrome's Hindi recognizer writes English words in Devanagari ("टू स्ट्रिप्स", "ऐड करो", "आज की सेल्स"): read them as the
+// English words the rules know (29 Nov: 8 of 52 mixed lines did the wrong thing without this). Only words that are not
+// everyday Hindi: "लो" (take), "इस" (this) and "इन" (these) stay Hindi.
+const DEVANAGARI_ENGLISH = new Map<string, string>(([
+  ['वन', 'one'], ['टू', 'two'], ['टु', 'two'], ['थ्री', 'three'], ['फोर', 'four'], ['फ़ोर', 'four'], ['फाइव', 'five'], ['फ़ाइव', 'five'], ['सिक्स', 'six'],
+  ['सेवन', 'seven'], ['एट', 'eight'], ['नाइन', 'nine'], ['टेन', 'ten'], ['इलेवन', 'eleven'], ['ट्वेल्व', 'twelve'], ['फिफ्टीन', 'fifteen'], ['ट्वेंटी', 'twenty'],
+  ['ट्वेन्टी', 'twenty'], ['थर्टी', 'thirty'], ['फोर्टी', 'forty'], ['फ़ोर्टी', 'forty'], ['फिफ्टी', 'fifty'], ['फ़िफ़्टी', 'fifty'], ['फिफ़्टी', 'fifty'],
+  ['सिक्सटी', 'sixty'], ['सेवेंटी', 'seventy'], ['एटी', 'eighty'], ['नाइंटी', 'ninety'], ['हंड्रेड', 'hundred'], ['हन्ड्रेड', 'hundred'],
+  ['थाउजेंड', 'thousand'], ['थाउज़ेंड', 'thousand'], ['ऐड', 'add'], ['एड', 'add'], ['रिमूव', 'remove'], ['डिलीट', 'delete'], ['न्यू', 'new'],
+  ['सेल्स', 'sales'], ['समरी', 'summary'], ['पेमेंट', 'payment'], ['कस्टमर', 'customer'], ['मेडिसिन', 'medicine'], ['मेडिसीन', 'medicine'],
+  ['मेडिसिन्स', 'medicines'], ['मेडिसिंस', 'medicines'], ['रिटर्न', 'return'], ['रुपीस', 'rupees'], ['रुपीज', 'rupees'], ['रुपीज़', 'rupees'],
+  ['बैलेंस', 'balance'], ['ऑल', 'all'], ['शो', 'show'], ['ओपन', 'open'], ['सेंड', 'send'], ['चेक', 'check'], ['फुल', 'full'], ['व्हाट', 'what'],
+  ['वॉट', 'what'], ['इन्वेंटरी', 'inventory'], ['अवेलेबल', 'available'], ['स्टोर', 'store'], ['मेडिकल', 'medical'], ['लाइंग', 'lying'],
+  ['हाउ', 'how'], ['मच', 'much'], ['सप्लायर', 'supplier'], ['डीलर', 'dealer'], ['लो स्टॉक', 'low stock'],
+] as [string, string][]).map(([h, e]) => [normalize(h), e]));
+const LOW_STOCK_HI = normalize('लो स्टॉक');
+function english(text: string): string {
+  return text.split(LOW_STOCK_HI).join('low stock').split(' ').map((t) => DEVANAGARI_ENGLISH.get(t) ?? t).join(' ');
+}
+// Every phrase list goes through the same mapping as the line, so "नया सप्लायर" still matches "नया supplier".
+const N = (list: string[]) => list.map((w) => english(normalize(w)));
 // Everyday verbs and fillers that must never fuzzy-match a medicine ("डाल" is not डोलो).
 neverMedicine(['पान', 'ना', 'ने', 'नी', 'अपन', 'apan', 'आपो', 'aapo', 'दीजिए', 'dijiye', 'डाल', 'डालो', 'दे', 'देना', 'दीजिए', 'दिया', 'दिए', 'कर', 'करो', 'करना', 'निकाल', 'निकालो', 'भेजो', 'रख', 'रखो', 'लिख', 'लिखो', 'लो', 'ले', 'है', 'हैं', 'था', 'जी', 'भैया', 'दीदी', 'वाली', 'वाला', 'खाते', 'में', 'पे', 'pe', 'dal', 'daal', 'karo', 'kar', 'diya', 'de', 'do', 'lo', 'hai']);
 const W = {
@@ -82,7 +104,7 @@ const W = {
   upiW: N(['upi', 'यूपीआई', 'यू पी आई', 'online', 'ऑनलाइन', 'gpay', 'google pay', 'google pe', 'गूगल पे', 'phonepe', 'phone pe', 'फोनपे', 'फोन पे', 'paytm', 'पेटीएम']),
   account: N(['खाते', 'खाता', 'khate', 'khata', 'account', 'उधार', 'udhaar', 'udhar', 'credit']),
   owe: N(['उधार', 'udhaar', 'udhar', 'owe', 'owes', 'credit', 'लिखो', 'likho', 'लिख लो', 'likh lo', 'बकाया', 'चढ़ा', 'चढा', 'chadha', 'chadhao', 'baki likh', 'बाकी लिख']),
-  paid: N(['दिए', 'दिये', 'diye', 'जमा', 'jama', 'paid', 'pays', 'pay', 'चुकाए', 'लौटाए', 'lautaye', 'gave', 'दे गए', 'दे गये', 'de gaye', 'दे दिए', 'दिया']),
+  paid: N(['दिए', 'दिये', 'diye', 'जमा', 'jama', 'paid', 'pays', 'pay', 'चुकाए', 'लौटाए', 'lautaye', 'gave', 'दे गए', 'दे गये', 'de gaye', 'दे दिए', 'दिया', 'returned', 'return कर दिए', 'return kar diye', 'return कर दिया', 'return kiye', 'return किए']),
   howMuch: N(['कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'kitni', 'how much', 'how many', 'बाकी', 'baki', 'baaki', 'balance']),
   total: N(['कुल', 'kul', 'total', 'टोटल', 'कितना हुआ', 'kitna hua']),
   bill: N(['बिल', 'bill']),
@@ -93,7 +115,7 @@ const W = {
   remove: N(['हटाओ', 'hatao', 'हटा', 'hata', 'remove', 'delete', 'निकालो', 'nikalo']),
   subst: N(['कोई और', 'koi aur', 'substitute', 'alternative', 'दूसरी', 'doosri', 'dusri', 'बदले में', 'badle me', 'generic']),
   stockQ: N(['कितना', 'kitna', 'कितने', 'kitne', 'कितनी', 'बचा', 'bacha', 'बचे', 'बची', 'how much', 'how many', 'left', 'है क्या', 'hai kya', 'milega', 'मिलेगा', 'in stock', 'available', 'is there', 'do you have', 'have you got', 'hai ki nahi', 'है कि नहीं', 'mil jayega', 'मिल जाएगा']),
-  arrived: N(['आए', 'आये', 'aaye', 'aaya', 'आया', 'आई', 'aayi', 'received', 'came', 'arrived', 'मिले', 'mile', 'माल', 'स्टॉक में डालो', 'स्टॉक में डाल', 'स्टॉक में जोड़', 'stock me dalo', 'stock mein dalo', 'add to stock']),
+  arrived: N(['आए', 'आये', 'aaye', 'aaya', 'आया', 'आई', 'aayi', 'received', 'came', 'arrived', 'मिले', 'mile', 'माल', 'स्टॉक में डालो', 'स्टॉक में डाल', 'स्टॉक में जोड़', 'stock me dalo', 'stock mein dalo', 'add to stock', 'maal', 'स्टॉक आ गया', 'स्टॉक आ गए', 'स्टॉक आया', 'stock aa gaya', 'stock aa gaye', 'stock aaya', 'stock arrived']),
   // Not an arrival: a phone call, or something that will come later.
   notArrived: N(['कम पड़', 'कम पड', 'kam pad', 'जाएगा', 'जाएगी', 'जाएंगे', 'jayega', 'jayegi', 'मांगने', 'माँगने', 'mangne', 'मिला नहीं', 'mila nahi', 'फोन', 'phone', 'call', 'कॉल', 'आएगी', 'आएगा', 'आएंगे', 'aayega', 'aayegi', 'कल', 'kal', 'tomorrow', 'will']),
   batch: N(['बैच', 'batch']),
@@ -115,7 +137,8 @@ const W = {
   enNameEnd: N(['owes', 'owe', 'paid', 'pays', 'gave', 'has']),
   // The spoken day summary. Bare "हिसाब" is left alone: "शर्मा जी का हिसाब" is a person's account.
   orderListQ: N(['क्या क्या मंगाना', 'क्या क्या मंगवाना', 'kya kya mangana', 'kya kya mangwana', 'what to order', 'what all to order']),
-  brief: N(['दिन भर का', 'पूरा हिसाब', 'pura hisab', 'poora hisab', 'हिसाब किताब', 'hisab kitab', 'आज का हिसाब', 'हिसाब सुनाओ', 'हिसाब बताओ', 'दिन कैसा रहा', 'आज कैसा रहा', 'aaj ka hisab', 'aaj ka hisaab', 'hisab sunao', 'hisaab sunao', "today's summary", 'todays summary', 'day summary', 'daily summary', 'how was today']),
+  brief: N(['दिन भर का', 'पूरा हिसाब', 'pura hisab', 'poora hisab', 'हिसाब किताब', 'hisab kitab', 'आज का हिसाब', 'हिसाब सुनाओ', 'हिसाब बताओ', 'दिन कैसा रहा', 'आज कैसा रहा', 'aaj ka hisab', 'aaj ka hisaab', 'hisab sunao', 'hisaab sunao', "today's summary", 'todays summary', 'day summary', 'daily summary', 'how was today', 'summary sunao', 'summary batao', 'summary bolo',
+    'aaj ka summary', 'aaj ki summary', 'din ka summary', 'समरी सुनाओ', 'समरी बताओ', 'आज का समरी', 'आज की समरी', 'दिन का समरी']),
   hisab: N(['हिसाब', 'hisab', 'hisaab']),
   dayWords: N(['आज', 'aaj', 'today', 'दिन', 'din', 'भर', 'bhar', 'पूरा', 'पूरे', 'pura', 'poora', 'भाई', 'bhai', 'भैया', 'bhaiya', 'यार', 'yaar', 'whole', 'the', 'day']),
   // Small talk: answered politely, never treated as a failed command.
@@ -148,7 +171,7 @@ class Line {
   private readonly text: string;
   constructor(raw: string) {
     // "और कुछ नहीं" / "aur kuch nahi" is "nothing else", not "we don't have it".
-    const clean = normalize(raw).replace(/(^| )((aur|और) )?(kuch|कुछ) (nahi|nahin|नहीं)( (chahiye|चाहिए))?(?= |$)/g, ' ');
+    const clean = english(normalize(raw)).replace(/(^| )((aur|और) )?(kuch|कुछ) (nahi|nahin|नहीं)( (chahiye|चाहिए))?(?= |$)/g, ' ');
     this.tokens = clean.split(' ').filter(Boolean);
     // A line that opens with "आई" is English "I" ("आई एम ..."); Hindi says "आई" (arrived) after the thing.
     if (this.tokens.length > 1 && ENGLISH_I.has(this.tokens[0])) this.tokens.shift();
@@ -566,6 +589,8 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
     const made = newRecord(line);
     if (made) return made;
   }
+  const shelf = stockAll(line, ctx);
+  if (shelf) return shelf;
   if (line.has(W.bill) && line.has(W.cancel) && !line.has(N(['मत', 'mat', "don't", 'dont']))) return { type: 'bill.cancel' };
   if (line.has(W.navTrigger)) {
     const screen = SCREENS.find(([, words]) => line.has(words));
@@ -611,14 +636,14 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
     }
     const pay = payment(line);
     if (pay) return pay;
-    if ((line.has(W.arrived) && !line.has(W.notArrived) && !askedIfArrived(line)) || line.has(W.batch)) return stockIn(line, ctx.meds);
+    if (arrivalSaid(line) || line.has(W.batch)) return stockIn(line, ctx.meds);
     if (line.has(W.who)) return { type: 'chat', kind: 'who' };
     if (line.has(W.thanks)) return { type: 'chat', kind: 'thanks' };
     if (line.has(W.greet)) return { type: 'chat', kind: 'greet' };
     if (match.other) return { type: 'unclear', guesses: match.guesses, notStocked: match.other };
     return { type: 'unclear', guesses: match.guesses };
   }
-  if ((line.has(W.arrived) && !line.has(W.notArrived) && !askedIfArrived(line)) || line.has(W.batch) || (line.has(W.expiry) && firstNumber(line, match.used))) return stockIn(line, ctx.meds);
+  if (arrivalSaid(line) || line.has(W.batch) || (line.has(W.expiry) && firstNumber(line, match.used))) return stockIn(line, ctx.meds);
   // A supplier named in a line with a medicine (and nothing arriving) is an order: "श्री फार्मा को बोलना है 5 बोतल डाइजीन".
   const rest = line.tokens.filter((_, i) => !match.used.has(i)).join(' ');
   // A customer is spoken of with जी / दीदी / भैया ("शर्मा जी को दो पत्ते दे दो" is a sale to Sharma ji, not an order).
@@ -702,6 +727,27 @@ function honorificName(line: Line, customers: { id: string; name: string }[]): s
   // A name-like word before the one-word match is part of the name ("राहुल शर्मा"): then it is someone else.
   if (before && !/^\d+$/.test(before) && !readNumber([before], 0) && !isKnownWord(before) && before.length > 2) return null;
   return matchName(line.tokens[at - 1], customers)?.id ?? null;
+}
+
+// "कितना माल पड़ा है", "dolo kitna bacha": stock lying on the shelf is asked about, not arriving.
+const LYING = N(['पड़ा', 'पडा', 'पड़ी', 'पडी', 'पड़े', 'पडे', 'pada', 'padi', 'pade', 'बचा', 'बचे', 'बची', 'bacha', 'bache', 'lying']);
+/** Stock arriving: "माल आया", "dolo ka maal aa gaya 50 strips", not a question about it. */
+function arrivalSaid(line: Line): boolean {
+  return line.has(W.arrived) && !line.has(W.notArrived) && !askedIfArrived(line) && !line.has(LYING);
+}
+
+const STOCK_WORDS = N(['stock', 'स्टॉक', 'माल', 'maal', 'inventory', 'medicine', 'medicines', 'दवा', 'दवाएं', 'दवाइयां', 'दवाइयाँ', 'दवाई', 'dawa', 'dawai', 'dawaiyan', 'सामान', 'saman', 'samaan']);
+const SHOP_WORDS = N(['दुकान', 'dukaan', 'dukan', 'shop', 'store', 'medical']);
+const ALL_WORDS = N(['क्या क्या', 'kya kya', 'सारा', 'सारी', 'सारे', 'saara', 'sara', 'sari', 'पूरा', 'पूरी', 'poora', 'pura', 'puri', 'full', 'all', 'total', 'सब', 'sab',
+  'what all', 'which all', 'what medicines', 'which medicines', 'कितना माल', 'kitna maal', 'कितना स्टॉक', 'kitna stock', 'check', 'do we have', 'have we got', 'कौन कौन', 'kaun kaun']);
+const LOW_WORDS = N(['low stock', 'कम स्टॉक', 'स्टॉक कम', 'stock kam', 'कम है', 'कम हैं', 'kam hai', 'kam hain', 'कम बचा', 'kam bacha', 'कम बची', 'खत्म होने', 'khatam hone', 'running low', 'running out', 'low']);
+/** "क्या क्या स्टॉक पड़ा है", "full stock", "low stock dikhao": the whole shelf, with no one medicine named. */
+function stockAll(line: Line, ctx: ParseCtx): Intent | null {
+  if (line.has(W.expiry) || line.has(W.sales) || findMedicine(line.tokens, ctx.meds).status !== 'none') return null;
+  const about = line.has(STOCK_WORDS) || line.has(SHOP_WORDS);
+  if (line.has(LOW_WORDS) && (about || line.has(W.question))) return { type: 'ask.stockAll', kind: 'low' };
+  if (about && (line.has(ALL_WORDS) || (line.has(LYING) && line.has(W.question)))) return { type: 'ask.stockAll', kind: 'all' };
+  return null;
 }
 
 /** "आई थी क्या?", "aaya kya": asking whether something came, not saying it arrived. */

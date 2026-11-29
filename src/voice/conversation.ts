@@ -1,6 +1,6 @@
 import { distinct, strengthsOf, type CatalogueHit, type Product } from '../domain/catalogue';
 import { interpret, parseExpiry, type BillItem, type Intent, type Payment, type Pending } from '../domain/intents';
-import { expiryProblem, nearExpiry, stockOf, substitutes, toBase } from '../domain/inventory';
+import { expiryProblem, nearExpiry, stockOf, stockSummary, substitutes, toBase } from '../domain/inventory';
 import { mostMissed } from '../domain/insights';
 import { balance } from '../domain/ledger';
 import { findMedicine, matchName, normalize, SURE, wordScore } from '../domain/match';
@@ -218,10 +218,17 @@ export async function handleAsync(text: string, ask?: (r: UnderstandReq) => Prom
   }
   if (u.kind === 'command') {
     const cmd = u.text.replace(/["“”]/g, '');
+    // Showing a screen or answering a question changes nothing: run it at once. Anything that saves is read back first.
+    const st = store.getState();
+    const seen = interpret(cmd, { pending: null, meds: st.meds, customers: st.customers, suppliers: st.suppliers });
+    if (READ_ONLY.has(seen.type)) { fails = 0; return press(seen); }
     return confirm(() => L(`समझा: "${cmd}"। सही है?`, `Understood: "${cmd}". Is that right?`), () => handle(cmd), () => reply('ठीक है, दोबारा बोलिए।', 'OK, please say it again.', { again: true }));
   }
   return press(intent);
 }
+
+/** Intents that only show or tell: an AI reading of one of these runs without "सही है?". */
+const READ_ONLY = new Set<Intent['type']>(['nav', 'ask.stock', 'ask.stockAll', 'ask.sales', 'ask.expiry', 'ask.substitute', 'ask.udhaar', 'brief', 'bill.total', 'chat']);
 
 export function press(intent: Intent): Reply {
   turn++;
@@ -299,6 +306,21 @@ function route(i: Intent): Reply {
       const today = store.getState().bills.filter((b) => b.at >= startOfDay());
       const total = today.reduce((n, b) => n + b.total, 0);
       return reply(`आज ${money(total)} की सेल, ${today.length} बिल।`, `Today's sales: ${money(total)} from ${today.length} bills.`);
+    }
+    case 'ask.stockAll': {
+      const s = store.getState();
+      const sum = stockSummary(s.meds, s.batches);
+      if (i.kind === 'low') {
+        const few = (list: Medicine[]) => list.slice(0, 6).map(name).join(', ');
+        if (!sum.low.length && !sum.out.length) return reply('कोई दवा कम नहीं है।', 'Nothing is running low.', { nav: 'stock' });
+        const hi = [sum.out.length ? `खत्म: ${few(sum.out)}।` : '', sum.low.length ? `कम: ${few(sum.low)}।` : ''].filter(Boolean).join(' ');
+        const en = [sum.out.length ? `Out: ${few(sum.out)}.` : '', sum.low.length ? `Low: ${few(sum.low)}.` : ''].filter(Boolean).join(' ');
+        return reply(hi, en, { nav: 'stock' });
+      }
+      return reply(
+        `दुकान में ${sum.all} दवाएं हैं: ${sum.low.length} कम, ${sum.out.length} खत्म, ${sum.expiring} जल्दी एक्सपायर होने वाली। कुल माल ${money(sum.value)} का।`,
+        `${sum.all} medicines in stock: ${sum.low.length} low, ${sum.out.length} out, ${sum.expiring} expiring soon. Stock worth ${money(sum.value)}.`,
+        { nav: 'stock' });
     }
     case 'ask.expiry': {
       const s = store.getState();

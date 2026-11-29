@@ -44,6 +44,21 @@ export function lowStock(meds: Medicine[], batches: Batch[], today: Date = new D
   return meds.filter((m) => stockOf(m.id, batches, today) < m.reorderLevel * m.packSize);
 }
 
+export type StockStatus = 'out' | 'low' | 'expiring' | 'ok';
+/** Each medicine's stock, status and value at MRP, and the totals the Stock screen and the voice reply both show. */
+export function stockSummary(meds: Medicine[], batches: Batch[], today: Date = new Date()) {
+  const low = new Set(lowStock(meds, batches, today).map((m) => m.id));
+  const soon = new Set(nearExpiry(batches, today).map((b) => b.medicineId));
+  const each = new Map(meds.map((m) => {
+    const qty = stockOf(m.id, batches, today);
+    const status: StockStatus = qty === 0 ? 'out' : low.has(m.id) ? 'low' : soon.has(m.id) ? 'expiring' : 'ok';
+    const value = m.unit === 'strip' ? (qty / m.packSize) * m.mrp : qty * m.mrp;
+    return [m.id, { qty, status, value }] as const;
+  }));
+  const withStatus = (st: StockStatus) => meds.filter((m) => each.get(m.id)!.status === st);
+  return { each, soon, all: meds.length, low: withStatus('low'), out: withStatus('out'), expiring: soon.size, value: [...each.values()].reduce((n, x) => n + x.value, 0) };
+}
+
 /** Batches with stock whose expiry month starts within `days` days. */
 export function nearExpiry(batches: Batch[], today: Date = new Date(), days = 60): Batch[] {
   const limit = today.getTime() + days * 86400000;

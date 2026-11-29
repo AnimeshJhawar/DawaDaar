@@ -1,6 +1,6 @@
 import { ArrowDownUp, ChevronDown, ChevronUp, ClipboardPlus, PackagePlus, Plus, ShoppingCart } from 'lucide-react';
 import { useState } from 'react';
-import { isExpired, lowStock, nearExpiry, stockOf } from '../../domain/inventory';
+import { isExpired, stockSummary } from '../../domain/inventory';
 import type { Medicine } from '../../domain/types';
 import { t, type Key } from '../../i18n/strings';
 import { useAppState } from '../../store/store';
@@ -41,22 +41,14 @@ export default function Stock() {
   const [sort, setSort] = useState<{ by: Sort; up: boolean }>({ by: 'name', up: true });
   const [open, setOpen] = useState<string | null>(null);
 
-  const low = new Set(lowStock(s.meds, s.batches).map((m) => m.id));
-  const soonIds = new Set(nearExpiry(s.batches).map((b) => b.medicineId));
+  const sum = stockSummary(s.meds, s.batches);
+  const soonIds = sum.soon;
   const info = new Map(s.meds.map((m) => {
-    const qty = stockOf(m.id, s.batches);
     const batches = s.batches.filter((b) => b.medicineId === m.id && b.qty > 0).sort((a, b) => a.expiry.localeCompare(b.expiry));
-    const status: Status = qty === 0 ? 'out' : low.has(m.id) ? 'low' : soonIds.has(m.id) ? 'expiring' : 'ok';
-    const value = m.unit === 'strip' ? (qty / m.packSize) * m.mrp : qty * m.mrp;
-    return [m.id, { qty, batches, status, value, reorderAt: m.reorderLevel * (m.unit === 'strip' ? m.packSize : 1) }];
+    return [m.id, { ...sum.each.get(m.id)!, status: sum.each.get(m.id)!.status as Status, batches, reorderAt: m.reorderLevel * (m.unit === 'strip' ? m.packSize : 1) }];
   }));
-  const counts = {
-    all: s.meds.length,
-    low: s.meds.filter((m) => info.get(m.id)!.status === 'low').length,
-    out: s.meds.filter((m) => info.get(m.id)!.status === 'out').length,
-    expiring: soonIds.size,
-  };
-  const totalValue = [...info.values()].reduce((n, x) => n + x.value, 0);
+  const counts = { all: sum.all, low: sum.low.length, out: sum.out.length, expiring: sum.expiring };
+  const totalValue = sum.value;
 
   const query = q.trim().toLowerCase();
   const name = (m: Medicine) => (lang === 'hi' ? m.nameHi : m.name);

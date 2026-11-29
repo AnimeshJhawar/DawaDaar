@@ -202,7 +202,7 @@ describe('backup provider (Gemini free tier) when every Groq model fails', () =>
   });
 });
 
-describe('OpenRouter free models as the backup, several in order (30 Nov)', () => {
+describe('OpenRouter free models as the backup, several in order (29 Nov)', () => {
   const orEnv = { LLM_API_KEY: 'k', BACKUP_API_KEY: 'or', BACKUP_BASE_URL: 'https://openrouter.ai/api/v1', BACKUP_MODEL: 'a/one:free, b/two:free' };
   const route = (answers: Record<string, [number, string]>) => {
     const calls: { url: string; model: string; auth: string; body: Record<string, unknown> }[] = [];
