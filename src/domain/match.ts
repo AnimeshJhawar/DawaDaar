@@ -12,6 +12,8 @@ export function normalize(text: string): string {
   t = t.replace(/[०-९]/g, (d) => String(DEV_DIGITS.indexOf(d)));
   t = t.replace(/़/g, '').replace(/ॉ/g, 'ो').replace(/ॅ/g, 'े').replace(/ँ/g, 'ं');
   t = t.replace(/([a-zऀ-ॿ])(\d)/g, '$1 $2').replace(/(\d)([a-zऀ-ॿ])/g, '$1 $2');
+  // "1,200", "1,00,000": speech writes thousands with commas; the number stays one number.
+  t = t.replace(/(\d),(?=\d{2,3}(?!\d))/g, '$1');
   t = t.replace(/[.,!?।"'()\-_/:;]/g, ' ');
   return t.replace(/\s+/g, ' ').trim();
 }

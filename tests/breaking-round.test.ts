@@ -188,3 +188,34 @@ describe('the demo script, said the ways speech really hears it', () => {
     expect(r.text).toMatch(/डोलो 650 2 पत्ते, क्रोसिन एडवांस 1 पत्ता। कुल ₹94/);
   });
 });
+
+describe('money and reports said the everyday way', () => {
+  it.each([['शर्मा जी को 1,200 उधार दिया', '₹1,200'], ['gupta ji paid 1,000', '₹1,000'], ['Sharma ji ne 2,500 jama kiye', '₹2,500']])('"%s" asks about %s', async (line, amount) => {
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    expect((await say(line)).text).toContain(amount);
+  });
+  it.each(['सुनीता दीदी का उधार हटा दो', 'शर्मा जी का उधार हटा दो', 'रमेश का उधार चुका दो'])('"%s" never offers ₹2 of credit', async (line) => {
+    const r = await say(line);
+    expect(r.text).not.toMatch(/₹2(?![\d,])/);
+  });
+  it.each(['credit list', 'udhaar list', 'उधार की लिस्ट'])('"%s" shows the credit, not the supplier order list', async (line) => {
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    const r = await say(line);
+    expect(r.nav).toBe('udhaar');
+    expect(r.text).not.toMatch(/भेज दूँ|send it/i);
+  });
+  it.each(['उधार बताओ', 'उधारी बताओ', 'कितना पैसा बाकी है'])('"%s" answers the credit', async (line) => {
+    const r = await say(line);
+    expect(r.text).toMatch(/उधार|बाकी/);
+    expect(r.text).not.toMatch(/बिल खाली/);
+  });
+  it.each(['परसों की सेल', '2 दिन पहले की सेल', 'last 3 days sales', 'पिछले 15 दिन की सेल', 'सोमवार की सेल', 'this year sales', 'पिछले 14 दिन में कितना धंधा हुआ'])('"%s" is not answered with today\'s figure', async (line) => {
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    const r = await say(line);
+    expect(r.text).not.toMatch(/^यह रिपोर्ट है: आज|^This is Reports: .*today/);
+    expect(r.buttons.length).toBeGreaterThan(0);
+  });
+  it.each(['आज की सेल', 'कल की सेल', 'पिछले 7 दिन में कितना धंधा हुआ?', 'इस महीने की सेल'])('"%s" still answers', async (line) => {
+    expect((await say(line)).text).toMatch(/₹[\d,]+ की सेल/);
+  });
+});

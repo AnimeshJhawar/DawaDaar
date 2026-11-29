@@ -69,10 +69,30 @@ export function recordsQuestion(line: Line, ctx: ParseCtx): Intent | null {
   if (line.has(TOP_W) && noMedicine()) return { type: 'ask.top' };
   const period: Period | null = line.has(MONTH) ? 'month' : line.has(WEEK) ? 'week' : line.has(YESTERDAY) && !line.has(FUTURE) ? 'yesterday' : null;
   if (!noMedicine()) return null;
+  if (otherPeriod(line)) return { type: 'ask.sales', unsure: true };
   if (period) return { type: 'ask.sales', period };
   // "धंधा कैसा रहा", "how was business": asked how it went, not how much.
   if (line.has(W.howMuch) || line.has(N(['कैसा', 'कैसी', 'kaisa', 'kaisi', 'how was', 'how is'])) || line.has(N(['आज', 'aaj', 'today', 'आज की', 'aaj ki', 'आज का', 'aaj ka']))) return { type: 'ask.sales', period: 'today' };
   return null;
+}
+
+// "परसों", "2 दिन पहले", "last 3 days", "सोमवार", "this year": a period the reports cannot show. Saying today's
+// figure for it would be a confident wrong answer.
+const OTHER_PERIOD = N(['परसों', 'parson', 'parso', 'day before', 'दिन पहले', 'din pehle', 'days ago', 'ago', 'साल', 'saal', 'year', 'वर्ष',
+  'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार', 'रविवार', 'somvar', 'mangalvar', 'budhvar', 'guruvar', 'shukravar', 'shanivar', 'ravivar',
+  'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'जनवरी', 'फरवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर',
+  'january', 'february', 'march', 'april', 'june', 'july', 'august', 'september', 'october', 'november', 'december']);
+const DAYS = N(['दिन', 'din', 'days', 'day', 'दिनों', 'dinon', 'हफ्ते', 'हफ़्ते', 'hafte', 'weeks', 'महीने', 'mahine', 'months']);
+function otherPeriod(line: Line): boolean {
+  if (line.has(OTHER_PERIOD)) return true;
+  // "पिछले 15 दिन", "last 3 days": a count of days other than 7 or 30 (or of weeks or months above one).
+  return line.tokens.some((t, i) => {
+    if (!DAYS.includes(t) || i === 0) return false;
+    const n = Number(line.tokens[i - 1]);
+    if (!Number.isFinite(n) || !/^\d+$/.test(line.tokens[i - 1])) return false;
+    const unit = ['दिन', 'din', 'days', 'day', 'दिनों', 'dinon'].map(normalize).includes(t) ? 'day' : 'other';
+    return unit === 'day' ? n !== 7 && n !== 30 : n > 1;
+  });
 }
 
 /** A customer on the list whose name appears anywhere in the line, in either script. */

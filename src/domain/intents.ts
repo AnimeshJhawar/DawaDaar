@@ -46,7 +46,8 @@ export type Intent =
   /** Customers' messages asking whether a medicine is in stock: answered one by one. */
   | { type: 'requests' }
   | { type: 'ask.stock'; medicine: Medicine }
-  | { type: 'ask.sales'; period?: Period }
+  /** unsure: a period the shop's reports do not have ("परसों", "last 3 days"): the ones they have are offered. */
+  | { type: 'ask.sales'; period?: Period; unsure?: boolean }
   /** What sells most (top sellers by amount). */
   | { type: 'ask.top' }
   | { type: 'ask.expiry' }
@@ -515,6 +516,13 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
   if (line.has(N(['नहीं चाहिए', 'नही चाहिए', 'nahi chahiye', 'nahin chahiye', 'nai chahiye', "don't want", 'not needed', 'no need']))) return { type: 'unclear', guesses: [] };
   // Credit asked about, in any of the ways people ask: one customer's, or the whole shop's.
   if (line.has(W.remind)) return { type: 'udhaar.remind', customerName: customerIn(line, ctx.customers) ?? customerName(line) };
+  // "credit list", "उधार की लिस्ट", "उधार बताओ", "कितना पैसा बाकी है": the credit, never the supplier list or the bill.
+  const owedAsk = ((line.has(UDHAAR) || line.has(N(['credit']))) && (line.has(W.list) || line.has(TELL) || line.has(N(['दिखाओ', 'dikhao', 'show']))))
+    || (line.has(N(['पैसा', 'पैसे', 'paisa', 'paise', 'money'])) && line.has(N(['बाकी', 'baaki', 'baki', 'pending', 'due', 'लेना', 'lena'])));
+  if (owedAsk && !firstNumber(line) && findMedicine(line.tokens, ctx.meds).status === 'none') {
+    const who = customerIn(line, ctx.customers);
+    return who ? { type: 'ask.udhaar', customerName: who } : { type: 'ask.udhaarAll' };
+  }
   const credit = creditQuestion(line, ctx);
   if (credit) return credit;
   const records = recordsQuestion(line, ctx);

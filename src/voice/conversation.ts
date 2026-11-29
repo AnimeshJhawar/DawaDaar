@@ -598,7 +598,13 @@ function routeOnce(i: Intent): Reply {
     case 'bill.cancel':
       if (!store.getState().openBill.length) return reply('बिल खाली है।', 'The bill is empty.');
       return confirm(() => L('बिल रद्द कर दूं?', 'Cancel this bill?'), () => { store.cancelBill(); return reply('बिल रद्द कर दिया।', 'Bill cancelled.'); }, () => reply('ठीक है, बिल चालू है।', 'OK, the bill stays open.'));
-    case 'bill.pay': return pay(i.payment, i.customerName);
+    case 'bill.pay':
+      // "सुनीता दीदी का उधार हटा दो", "उधार" with no bill open: about the credit, not a bill to settle.
+      if (!store.getState().openBill.length && i.payment === 'udhaar') {
+        const c = i.customerName ? matchName(i.customerName, store.getState().customers) : null;
+        return route(c ? { type: 'ask.udhaar', customerName: store.getState().customers.find((x) => x.id === c.id)!.name } : { type: 'ask.udhaarAll' });
+      }
+      return pay(i.payment, i.customerName);
     case 'demand': return ifSure(i.medicine, i.sure, () => {
       store.recordDemand(i.medicine.id, i.medicine.packSize, 'counter');
       const n = store.getState().demand.filter((d) => d.medicineId === i.medicine.id && d.at >= startOfDay()).length;
@@ -610,7 +616,13 @@ function routeOnce(i: Intent): Reply {
     case 'order.list': return orderList();
     case 'requests': return startRequests();
     case 'ask.stock': return stockAnswer(i.medicine);
-    case 'ask.sales': return salesAnswer(i.period ?? 'today');
+    case 'ask.sales':
+      if (i.unsure) {
+        const at = (period: 'today' | 'yesterday' | 'week' | 'month', hi: string, en: string) => ({ label: L(hi, en), intent: { type: 'ask.sales', period } as Intent });
+        return reply('रिपोर्ट में आज, कल, पिछले 7 दिन और पिछले 30 दिन की सेल है। कौन सी बताऊँ?', 'Reports have today, yesterday, the last 7 days and the last 30 days. Which one?',
+          { buttons: [at('today', 'आज', 'Today'), at('yesterday', 'कल', 'Yesterday'), at('week', 'पिछले 7 दिन', 'Last 7 days'), at('month', 'पिछले 30 दिन', 'Last 30 days')] });
+      }
+      return salesAnswer(i.period ?? 'today');
     case 'ask.top': return topAnswer();
     case 'ask.meaning': return meaningAnswer(i.item);
     case 'ask.stockAll': {
