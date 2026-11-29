@@ -72,7 +72,8 @@ example phrases), the flow in `src/voice/flows/`, and a test in `tests/` that fa
 | Red team round 3: written blind by a tester who never read the parser | 179 | rules alone 157/179, **0 unsafe**; of the 43 lines the rules leave unclear, the live AI places 41, and the other 2 end in a question or a harmless read |
 | Red team round 4: sales by period, best sellers, the order book, a name alone, thanks, customer bills (end to end) | 140 | 139/140, **0 unsafe** |
 | Red team rounds 1 and 2 | 290 | 98% each, 0 unsafe |
-| Messy speech: misheard English, Hinglish, wrong pronunciations, everyday talk that sounds like a brand (end to end, with the catalogue) | 34 | 34/34 |
+
+`tests/messy-speech.test.ts` holds 34 lines from real use (misheard English, Hinglish, everyday talk that sounds like a brand). They were written after the bugs they found were fixed, so they guard against those bugs coming back; they are not a measure of accuracy.
 
 "Unsafe" means a line that should change nothing changed something. Every case is in
 [docs/test-cases.md](docs/test-cases.md), with a log of every existing test whose expectation was changed and why.

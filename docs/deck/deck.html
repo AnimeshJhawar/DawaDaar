@@ -327,6 +327,7 @@
   .langs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
   .langs span { font-size: 16px; font-weight: 600; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 5px 14px; }
 
+  .catx .stage { min-height: 230px; } .catx .stage h3 { font-size: 22px; } .catx .m { font-size: 17px; }
   /* screen view, for the commentable copy: each slide fits the width and sits on a desk */
   @media screen {
     html, body { background: #E6E1D6; }
@@ -350,11 +351,11 @@
       <p class="meaning" style="font-size:19px; margin-top:14px">दवादार: "keeper of medicines", once the court official who kept the inkstand and wrote everything down.</p>
       <div class="teamrow">
         <div><div class="lab">Team</div><div class="val">J.O.A.T</div></div>
-        <div><div class="lab">Participant</div><div class="val">Animesh Jhawar</div></div>
-        <div><div class="lab">Live</div><div class="val" style="font-weight:600">dawadaar.up.railway.app</div></div>
+        <div><div class="lab">Participants</div><div class="val">Animesh Jhawar and Ritwija</div></div>
       </div>
     </div>
-    <div class="panel lg">
+    <div style="display:flex; flex-direction:column; gap:22px; align-items:flex-end">
+    <div class="panel lg" style="align-self:stretch">
       <div class="hd"><img src="shots/mark-light.png" alt=""><div><b>DawaDaar</b><span><i></i>DawaDaar is listening...</span></div></div>
       <div class="bd">
         <div class="who r">You</div>
@@ -367,6 +368,11 @@
         <div class="m app">कुल ₹66, रमेश वर्मा के खाते में। बिल सेव कर दूं?</div>
         <div class="pchips"><span class="pchip on">हाँ</span><span class="pchip">नहीं</span></div>
       </div>
+    </div>
+    <div style="display:flex; align-items:center; gap:18px">
+      <span style="font-size:17px; font-weight:600; color:var(--muted)">dawadaar.up.railway.app</span>
+      <div class="mic" style="position:static; font-size:32px; padding:12px 30px 12px 14px"><span class="dot" style="width:50px;height:50px"></span>बोलिए</div>
+    </div>
     </div>
   </div>
   <div class="band"></div>
@@ -616,7 +622,28 @@
   <div class="foot"><span class="wm"><span class="dg">Dawa</span><span class="ds">Daar</span> <span class="dg">दवा</span><span class="ds">दार</span></span><span>11</span></div>
 </section>
 
-<!-- 12. Dependencies and cost -->
+<!-- 12. The catalogue at work -->
+<section class="slide">
+  <p class="kicker">The medicine catalogue, in every line</p>
+  <h2 style="font-size:38px">Every medicine name said is checked against 2.4 lakh real medicines.</h2>
+  <div class="big3" style="grid-template-columns:repeat(4,1fr); gap:14px; margin-top:22px">
+    <div class="card"><div class="n">2.4 lakh</div><div class="l">real Indian medicines, with salt, pack and MRP, inside the app. [14]</div></div>
+    <div class="card"><div class="n s">1.3 lakh</div><div class="l">brand names, matched by how they sound, in Devanagari or Latin.</div></div>
+    <div class="card"><div class="n">22,141</div><div class="l">everyday English words that only sound like a brand ("amount", "minute", "rent"), never taken as a medicine.</div></div>
+    <div class="card"><div class="n s">0 typing</div><div class="l">to add a medicine the shop has never stocked.</div></div>
+  </div>
+  <div class="grid3 catx" style="margin-top:26px; gap:16px">
+    <div class="stage"><h3>A real medicine, not stocked yet</h3>
+      <div class="ex"><div class="m me">Meftal Spas ke 10 patte aaye</div><div class="m app">Meftal-Spas (₹50, 10 per strip) is not on the shop's list. Add it and take the stock?</div></div></div>
+    <div class="stage"><h3>A strength that does not exist</h3>
+      <div class="ex"><div class="m me">pantocid 50 hai kya</div><div class="m app">"pantocid 50" does not exist (it comes in 20, 40, 80). We have Pantocid 40. Give one strip?</div></div></div>
+    <div class="stage"><h3>Sounds like a medicine, is not one</h3>
+      <div class="ex"><div class="m me">Sunita has amount due of 500</div><div class="m app">Add ₹500 to सुनीता दीदी's credit?</div></div></div>
+  </div>
+  <div class="foot"><span class="wm"><span class="dg">Dawa</span><span class="ds">Daar</span> <span class="dg">दवा</span><span class="ds">दार</span></span><span>12</span></div>
+</section>
+
+<!-- 13. Dependencies and cost -->
 <section class="slide" style="padding-top:44px">
   <p class="kicker">What it depends on</p>
   <h2 style="font-size:34px">What it relies on, what it costs, and what if that gets costly or stops.</h2>
@@ -634,10 +661,10 @@
     <div class="card"><div class="n">Free</div><div class="l">past the ceiling: the browser's voice and ears take over. Nothing stops working.</div></div>
     <div class="card"><div class="n">0 keys</div><div class="l">needed to run the shop: bills, stock, orders and credit work with every outside service off.</div></div>
   </div>
-  <div class="foot"><span class="wm"><span class="dg">Dawa</span><span class="ds">Daar</span> <span class="dg">दवा</span><span class="ds">दार</span></span><span>12</span></div>
+  <div class="foot"><span class="wm"><span class="dg">Dawa</span><span class="ds">Daar</span> <span class="dg">दवा</span><span class="ds">दार</span></span><span>13</span></div>
 </section>
 
-<!-- 13. Launch plan -->
+<!-- 14. Launch plan -->
 <section class="slide">
   <p class="kicker">Launch plan</p>
   <h2 style="font-size:40px">Start at one counter, prove it, then ride the distributor's route.</h2>
@@ -653,10 +680,10 @@
     <div class="card"><div class="lab">Business model</div><p>Free with taps and the phone's own voice. A monthly plan adds the natural Sarvam voice, cloud backup, more devices and GST invoices, priced above its capped voice cost.</p></div>
     <div class="card"><div class="lab">Growth loop</div><p>Every order a shop sends its distributor on WhatsApp ends "Made by voice with DawaDaar", and each distributor serves hundreds of other chemists.</p></div>
   </div>
-  <div class="foot"><span class="wm"><span class="dg">Dawa</span><span class="ds">Daar</span> <span class="dg">दवा</span><span class="ds">दार</span></span><span>13</span></div>
+  <div class="foot"><span class="wm"><span class="dg">Dawa</span><span class="ds">Daar</span> <span class="dg">दवा</span><span class="ds">दार</span></span><span>14</span></div>
 </section>
 
-<!-- 14. Sources -->
+<!-- 15. Sources -->
 <section class="slide" style="padding-top:44px">
   <p class="kicker">Sources</p>
   <h2 style="font-size:32px">Where the numbers come from (all accessed 29 Nov 2026).</h2>
@@ -674,22 +701,23 @@
     <li style="font-size:13px; margin-bottom:7px">Pharmarack, Changing Dynamics of Indian Pharma Supply Chain, 2024: standalone 54%, chains 11.6%, online 2.5%, 60,000+ distributors.<span class="u" style="font-size:11px">ipa-india.org/wp-content/uploads/2024/09/ChangingDynamics-of-Indian-PharmaSupplychain-1.pdf</span></li>
     <li style="font-size:13px; margin-bottom:7px">Sarvam AI API pricing: speech to text ₹0.49/min; Bulbul v3 ₹3 per 1,000 characters (excl. GST).<span class="u" style="font-size:11px">sarvam.ai/api-pricing</span></li>
     <li style="font-size:13px; margin-bottom:7px">Groq models and pricing: gpt-oss-120b $0.15/$0.60 per 1M tokens; Whisper large v3 turbo $0.04 an hour (₹85 to the dollar).<span class="u" style="font-size:11px">console.groq.com/docs/models</span></li>
+    <li style="font-size:13px; margin-bottom:7px">A-Z Medicine Dataset of India (Kaggle, CC BY-SA 4.0): about 2.4 lakh medicines with salt, pack and MRP; the app's built-in catalogue.<span class="u" style="font-size:11px">kaggle.com/datasets/shudhanshusingh/az-medicine-dataset-of-india</span></li>
   </ol>
   <p class="caveat" style="font-size:13px; margin-top:4px">Not found: a national survey of software use among chemists, and a count of chemists by town tier. Cost per turn uses the 50-character average of the demo replies and a 4-second spoken line.</p>
-  <div class="foot"><span class="wm"><span class="dg">Dawa</span><span class="ds">Daar</span> <span class="dg">दवा</span><span class="ds">दार</span></span><span>14</span></div>
+  <div class="foot"><span class="wm"><span class="dg">Dawa</span><span class="ds">Daar</span> <span class="dg">दवा</span><span class="ds">दार</span></span><span>15</span></div>
 </section>
 
-<!-- 15. Close -->
+<!-- 16. Close -->
 <section class="slide close">
   <p class="kicker">Try it</p>
   <p class="big">बोलिए।<br><span style="color:var(--ink); font-size:56px">DawaDaar writes it down.</span></p>
   <div class="links">
     <span class="k">Live demo</span><span class="v"><a href="https://dawadaar.up.railway.app">https://dawadaar.up.railway.app</a></span>
     <span class="k">Code</span><span class="v"><a href="https://github.com/AnimeshJhawar/DawaDaar">https://github.com/AnimeshJhawar/DawaDaar</a></span>
-    <span class="k">Team</span><span class="v">J.O.A.T, Animesh Jhawar</span>
+    <span class="k">Team</span><span class="v">J.O.A.T: Animesh Jhawar and Ritwija</span>
   </div>
   <div class="mic" style="position:absolute; right:96px; bottom:110px; font-size:40px; padding:18px 44px 18px 22px"><span class="dot" style="width:62px;height:62px"></span>बोलिए</div>
-  <div class="foot" style="bottom:34px"><span>Scaler x Wispr Flow: India Runs on Voice</span><span>15</span></div>
+  <div class="foot" style="bottom:34px"><span>Scaler x Wispr Flow: India Runs on Voice</span><span>16</span></div>
   <div class="band"></div>
 </section>
 
