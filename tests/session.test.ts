@@ -14,7 +14,7 @@ let sess: Sess;
 const month = (n: number) => { const d = new Date(); d.setMonth(d.getMonth() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const heard = (text: string): ListenResult => ({ text, error: null });
 const silence: ListenResult = { text: '', error: 'no-speech' };
-const settle = async () => { for (let i = 0; i < 200; i++) await Promise.resolve(); };
+const settle = async () => { for (let i = 0; i < 3000; i++) await Promise.resolve(); };
 
 beforeEach(async () => {
   globalThis.indexedDB = new IDBFactory();
@@ -66,6 +66,14 @@ function harness(script: ListenResult[], canListen = true) {
 }
 
 describe('turn-taking voice session', () => {
+  it('a long counter session (the demo is about 25 turns) keeps listening: nine bills in a row, no tap', async () => {
+    const lines = Array.from({ length: 9 }, () => [heard('दो पत्ते डोलो'), heard('नकद'), heard('हाँ')]).flat();
+    const h = harness(lines);
+    h.session.open();
+    await settle();
+    expect(store.getState().bills).toHaveLength(9);
+    expect(h.session.status()).toBe('listening');
+  });
   it('opens with the greeting, then listens, never while speaking', async () => {
     const h = harness([]);
     h.session.open();
@@ -174,12 +182,12 @@ describe('turn-taking voice session', () => {
   });
 
   // A whole counter visit by voice takes more turns now that the mic stays open.
-  it('closes after 20 turns', async () => {
+  it('closes after MAX_TURNS turns', async () => {
     store.addToBill(store.getState().meds[0].id, 10, 'strip');
-    const h = harness(Array.from({ length: 30 }, () => heard('कुल कितना हुआ')));
+    const h = harness(Array.from({ length: sess.MAX_TURNS + 10 }, () => heard('कुल कितना हुआ')));
     h.session.open();
     await settle();
-    expect(h.listens()).toBe(20);
+    expect(h.listens()).toBe(sess.MAX_TURNS);
     expect(h.session.status()).toBe('closed');
   });
 

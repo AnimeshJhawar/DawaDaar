@@ -15,7 +15,7 @@ let ui: UI;
 
 const month = (n: number) => { const d = new Date(); d.setMonth(d.getMonth() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const heard = (text: string): ListenResult => ({ text, error: null });
-const settle = async () => { for (let i = 0; i < 300; i++) await Promise.resolve(); };
+const settle = async () => { for (let i = 0; i < 3000; i++) await Promise.resolve(); };
 
 beforeEach(async () => {
   globalThis.indexedDB = new IDBFactory();

@@ -29,7 +29,8 @@ export type SessionDeps = {
   wait(ms: number): Promise<void>;
 };
 
-export const MAX_TURNS = 20;
+// A safety stop for a session left running, far beyond a long counter session (the demo alone is about 25 turns).
+export const MAX_TURNS = 80;
 /** A conversation is going on (a bill saved now is "by voice"); 'done' waits only for a WhatsApp tap. */
 export const voiceActive = (s: SessionStatus) => s !== 'closed' && s !== 'done';
 const CLOSE_AFTER_MS = 2500;
