@@ -339,6 +339,18 @@
   .hiline .rule { width: 3px; height: 34px; border-radius: 2px; background: var(--saffron); }
   .hiline .gloss { font-size: 23px; font-weight: 600; color: var(--muted); letter-spacing: 0.01em; }
   .ourtag { display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; background: var(--green); border-radius: 999px; padding: 1px 9px; }
+  .chain { display: grid; grid-template-columns: 1fr 34px 1fr 34px 1fr; margin-top: 26px; align-items: stretch; }
+  .chain .link { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; }
+  .chain .link.root { border: 2px solid var(--saffron); }
+  .chain .step-lab { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .chain .big { font-size: 56px; font-weight: 700; line-height: 1; color: var(--green); margin-top: 10px; }
+  .chain .big.s { color: #C2650C; }
+  .chain .what { font-size: 17px; line-height: 1.38; margin-top: 8px; }
+  .chain .sub { font-size: 15px; line-height: 1.4; color: var(--muted); margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
+  .chain .sub b { color: var(--ink); }
+  .chain .ourtag { vertical-align: 2px; }
+  .chainnote { font-size: 17px; line-height: 1.45; color: var(--muted); margin-top: 18px; }
+  .chainnote b { color: var(--ink); }
   /* the mic drawn as one centred icon, at any size */
   .mic .dot { display: grid; place-items: center; flex: none; }
   .mic .dot::before, .mic .dot::after { content: none !important; }
@@ -393,26 +405,30 @@
 <!-- 2. Problem -->
 <section class="slide">
   <p class="kicker">The problem</p>
-  <h2 style="font-size:40px">Stock lives in a notebook. Medicines run out, and nobody notices until a patient is turned away.</h2>
-  <div class="row" style="margin-top:18px; gap:36px; align-items:flex-start">
-    <div style="width:360px; flex:none">
-      <div class="card" style="padding:12px 18px">
-        <p class="ex lab" style="font-size:13px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin-bottom:10px">At the counter, today</p>
-        <div class="chat">
-          <div class="b p"><small>Patient</small>मोंटेयर एलसी है?</div>
-          <div class="b d" style="background:#F3F1EC; border-color:var(--line)"><small style="color:var(--muted)">Shop</small>नहीं है।</div>
-        </div>
-        <p style="font-size:15px; color:var(--muted); margin-top:8px; line-height:1.35">The patient leaves. Nothing is written down, so it runs out again next week.</p>
-      </div>
-      <div class="card big3 ours" style="margin-top:12px; padding:12px 18px; display:block"><span class="ourtag">Our research</span><div class="n s" style="font-size:34px; font-weight:700; line-height:1; color:#C2650C; margin-top:6px">5 to 6 a week</div><div class="l" style="font-size:15.5px; line-height:1.38; margin-top:5px">a customer asks for a medicine the shop does not have, and <b>nobody writes it down</b>.</div><p class="src" style="margin-top:5px">Round 1 interviews with 40+ owners in Bengaluru, Bhopal, Gurgaon and Sehore. [9]</p></div>
+  <h2 style="font-size:36px">In a small town the nearest chemist is often the only one. When it runs out, nobody saw it coming, because the stock lives in a notebook.</h2>
+  <div class="chain">
+    <div class="link">
+      <p class="step-lab">1. Few chemists nearby</p>
+      <div class="big">48%</div>
+      <p class="what">of rural people in a national survey have <b>no pharmacy within 5 km</b>. [15]</p>
+      <div class="sub"><b>15%</b> have a clinic within 5 km, so the chemist is the first stop. [15]</div>
     </div>
-    <div class="grow big3 tight2" style="grid-template-columns:1fr 1fr; gap:14px">
-      <div class="card"><span class="ourtag">Our research</span><div class="n" style="margin-top:6px">80%</div><div class="l">of the 40+ owners we interviewed run stock and sales on <b>books</b>.</div><p class="src">Round 1 interviews in Bengaluru, Bhopal, Gurgaon and Sehore. [9]</p></div>
-      <div class="card"><div class="n s">66.1%</div><div class="l">of pharmacies in a separate published survey in Ujjain have <b>no billing or inventory software</b>; as many run short every month.</div><p class="src">JPPCM 2026, 56 pharmacies. [1]</p></div>
-      <div class="card"><div class="n">58%</div><div class="l">availability of essential medicines in private pharmacies, against <b>WHO's 80%</b>.</div><p class="src">Meher 2025 [2]; Kotwani 2013 [3].</p></div>
-      <div class="card"><div class="n s">2,000 to 6,000</div><div class="l">medicines on one shop's shelves: too many to track from memory.</div><p class="src">Technopak 2021. [4]</p></div>
+    <div class="arrow"><i></i></div>
+    <div class="link">
+      <p class="step-lab">2. Stockouts are routine</p>
+      <div class="big s">66.1%</div>
+      <p class="what">of pharmacies <b>run short at least once or twice a month</b>. [1]</p>
+      <div class="sub"><span class="ourtag">Our research</span> <b>5 to 6 times a week</b> a medicine is asked for and not there, and nobody writes it down. [9]</div>
+    </div>
+    <div class="arrow"><i></i></div>
+    <div class="link root">
+      <p class="step-lab">3. The root cause: stock kept by memory</p>
+      <div class="big">80%</div>
+      <p class="what"><span class="ourtag">Our research</span> of the 40+ owners we interviewed run stock on <b>books</b>, across 2,000 to 6,000 medicines. [9, 4]</p>
+      <div class="sub"><b>46.4%</b> lose ₹5,000 to ₹20,000 a month to stock and expiry losses. [1]</div>
     </div>
   </div>
+  <p class="chainnote">Essential medicines are available only <b>58%</b> of the time in private pharmacies, against WHO's 80% benchmark [2, 3]. Fix the record and the stockout can be seen before it happens.</p>
   <div class="foot"><span class="wm"><span class="dg">Dawa</span><span class="ds">Daar</span> <span class="dg">दवा</span><span class="ds">दार</span></span><span>Scaler X Wispr Flow | 02</span></div>
 </section>
 
@@ -705,12 +721,13 @@
     <li style="font-size:13px; margin-bottom:7px">IAMAI and Kantar, Internet in India 2024 (Jan 2025): 98% use Indic languages online, 57% urban prefer them, 140M voice users; rural 55% (Business Standard).<span class="u" style="font-size:11px">iamai.in/sites/default/files/research/Kantar_%20IAMAI%20report_2024_.pdf</span></li>
     <li style="font-size:13px; margin-bottom:7px">Pharmabiz, Nov 2026: Marg ERP connects over 175,000 retail chemist shops.<span class="u" style="font-size:11px">pharmabiz.com/NewsDetails.aspx?aid=191778&amp;sid=1</span></li>
     <li style="font-size:13px; margin-bottom:7px">The Federal, Sep 2026, AIOCD: 12.5 lakh chemists, 9.8 lakh of them retailers.<span class="u" style="font-size:11px">thefederal.com/category/business/cctv-chemist-shops-rajiv-singhal-aiocd-256909</span></li>
-    <li style="font-size:13px; margin-bottom:7px">Team J.O.A.T, Round 1 interviews with 40+ pharmacy owners in Bengaluru, Bhopal, Gurgaon and Sehore (primary research): 80% manage on books; 5 to 6 missed requests a week, unrecorded.</li>
+    <li style="font-size:13px; margin-bottom:7px">Team J.O.A.T, Round 1 interviews with 40+ pharmacy owners in Bengaluru, Bhopal, Gurgaon and Sehore, and A. Jhawar, MediTally research report (Indian Network for Impact): 80% manage on books; 5 to 6 missed requests a week, unrecorded.<span class="u" style="font-size:11px">docs.google.com/document/d/1DIbu2gsxtWd40EFaZcxnNR24zcvx9j-rEXa9x6tMpPo</span></li>
     <li style="font-size:13px; margin-bottom:7px">Competition Commission of India, market study of the pharmaceutical sector, 2021: about 9 lakh private retail chemists.<span class="u" style="font-size:11px">cci.gov.in (market study on the pharmaceutical sector in India)</span></li>
     <li style="font-size:13px; margin-bottom:7px">Pharmarack, Changing Dynamics of Indian Pharma Supply Chain, 2024: standalone 54%, chains 11.6%, online 2.5%, 60,000+ distributors.<span class="u" style="font-size:11px">ipa-india.org/wp-content/uploads/2024/09/ChangingDynamics-of-Indian-PharmaSupplychain-1.pdf</span></li>
     <li style="font-size:13px; margin-bottom:7px">Sarvam AI API pricing: speech to text ₹0.49/min; Bulbul v3 ₹3 per 1,000 characters (excl. GST).<span class="u" style="font-size:11px">sarvam.ai/api-pricing</span></li>
     <li style="font-size:13px; margin-bottom:7px">Groq models and pricing: gpt-oss-120b $0.15/$0.60 per 1M tokens; Whisper large v3 turbo $0.04 an hour (₹85 to the dollar).<span class="u" style="font-size:11px">console.groq.com/docs/models</span></li>
     <li style="font-size:13px; margin-bottom:7px">A-Z Medicine Dataset of India (Kaggle, CC BY-SA 4.0): about 2.4 lakh medicines with salt, pack and MRP; the app's built-in catalogue.<span class="u" style="font-size:11px">kaggle.com/datasets/shudhanshusingh/az-medicine-dataset-of-india</span></li>
+    <li style="font-size:13px; margin-bottom:7px">PayNearby Bharat Health Index, via ET HealthWorld, Aug 2023: 52% of rural respondents have a pharmacy within 5 km; 15% a clinic.<span class="u" style="font-size:11px">health.economictimes.indiatimes.com/news/industry/only-10-per-cent-rural-populace-has-access-to-healthcare-within-10km-radius-paynearby-survey/102641030</span></li>
   </ol>
   <div class="foot"><span class="wm"><span class="dg">Dawa</span><span class="ds">Daar</span> <span class="dg">दवा</span><span class="ds">दार</span></span><span>Scaler X Wispr Flow | 15</span></div>
 </section>
