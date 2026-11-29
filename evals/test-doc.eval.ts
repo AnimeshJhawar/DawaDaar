@@ -84,7 +84,7 @@ it('writes docs/test-cases.md', async () => {
     `| Red team round 4 | written blind for sales, best sellers, orders, a name alone, thanks and customer bills; then used for fixes, so no longer held out | ${r4.length} | ${r4.filter((x) => x.ok).length}/${r4.length} (end to end) | ${r4.filter((x) => x.unsafe).length} |`,
     `| Malformed names | every demo medicine with recognizer damage, in Hindi and English sale lines | ${names.length} | right ${n('right')}, asked ${n('asked')}, not understood ${n('none')} | wrong medicine ${n('WRONG')} |`,
     '', '"Unsafe" means a line that should change nothing was read as an action. "Rules only" is without the AI; the AI step (`npm run eval:ai`, live) handles most of the remaining unclear lines and never acts on them without a question.', '',
-    'Also in `npm test` (about 1,090 tests): the conversation, the voice session, the store, the AI answer checks, a 2,000-line safety fuzz, labels on every icon, and the wording glossary.', '');
+    'Also in `npm test` (about 1,080 tests): the conversation, the voice session, the store, the AI answer checks, a 2,000-line safety fuzz, labels on every icon, and the wording glossary.', '');
 
   out.push('## Red team round 3, case by case', '', 'Rules: the parser\'s reading. Gets: what the person at the counter is told, on a fresh demo shop, without the AI (a question back where the rules are unsure).', '',
     '| Case | Said | Expected | Rules | Gets |', '|---|---|---|---|---|');

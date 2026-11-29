@@ -280,7 +280,10 @@ function fromAI(u: Extract<Routed, { kind: 'action' }>, text: string): Reply | n
     if (!who) return reply('किस ग्राहक का? नाम बोलिए।', 'Which customer? Say the name.', { again: true });
     if (a.id === 'ask.udhaar') return route({ type: 'ask.udhaar', customerName: who });
     const amount = num('amount');
-    if (amount === null) return reply(`कितने रुपये? जैसे "${who} का दो सौ उधार"।`, `How much? Like "${who} owes two hundred".`, { again: true });
+    if (amount === null) {
+      if (a.id === 'udhaar.pay') return reply(`कितने रुपये दिए? जैसे "${who} ने दो सौ दिए"।`, `How much was paid? Like "${who} paid two hundred".`, { again: true });
+      return reply(`कितने रुपये? जैसे "${who} का दो सौ उधार"।`, `How much? Like "${who} owes two hundred".`, { again: true });
+    }
     const intent: Intent = a.id === 'udhaar.pay' ? { type: 'udhaar.pay', customerName: who, amount } : { type: 'udhaar.give', customerName: who, amount };
     // The udhaar flow reads the entry back itself: that is the one yes.
     return route(intent);
@@ -297,7 +300,7 @@ function whichAction(ids: string[]): Reply | null {
   return reply(`${name(m!)}: ${labels.join(' या ')}?`, `${name(m!)}: ${labels.join(' or ')}?`, { buttons: options.map((o, i) => ({ label: labels[i], intent: o.intent })) });
 }
 
-// ---------- memory, pronouns and the action list (understanding v2) ----------
+// ---------- memory, pronouns and the action list ----------
 /** An action asked about with no medicine ("किस दवा को ऑर्डर बुक में डालूँ?"): the next medicine named fills it. */
 let wanted: string | null = null;
 
@@ -607,7 +610,7 @@ function routeOnce(i: Intent): Reply {
         // Buttons keep the conversation open and sit inside the panel, where the owner is looking.
         return reply(`किस बारे में है? बिल, स्टॉक, ऑर्डर या उधार चुनिए, या दवा का नाम बोलिए, जैसे ${example('hi')}। दवा लिस्ट में न हो तो स्टॉक में "नई दवा" से जोड़िए।`, `Which is it about? Pick bill, stock, orders or credit, or say a medicine, like ${example('en')}. If a medicine is not on the list, add it under Stock, New medicine.`, { buttons: guided(), again: true });
       }
-      // A question back, not "didn't understand" (spec: understanding v2, goal 4).
+      // A question back, not "didn't understand".
       return reply('दवा, बिल, स्टॉक, ऑर्डर या उधार, किस बारे में?', 'Medicines, bills, stock, orders or credit: which one?', { buttons: guided(), again: true });
     }
     default: return reply('अभी कोई सवाल नहीं पूछा है। बोलिए क्या करना है।', "There's no question to answer right now. Tell me what to do.", { again: true });

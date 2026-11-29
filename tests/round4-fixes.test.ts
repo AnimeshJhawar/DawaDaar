@@ -75,3 +75,18 @@ describe('numbers said', () => {
     expect(numbersSaid('शर्मा जी का दो सौ उधार')).toEqual([200]);
   });
 });
+
+describe('a payment the AI found without an amount', () => {
+  it('asks how much was paid, with a payment example, not a credit one', async () => {
+    globalThis.indexedDB = new IDBFactory();
+    vi.resetModules();
+    const store = await import('../src/store/store');
+    const conv = await import('../src/voice/conversation');
+    await store.init();
+    store.setLang('en');
+    const ask = async () => ({ kind: 'action', action: 'udhaar.pay', details: { customer: 'शर्मा जी' }, sure: true }) as never;
+    const r = await conv.handleAsync('शर्मा जी का बकाया क्लियर हो गया पूरा', ask);
+    expect(r.text).toContain('paid');
+    expect(r.text).not.toContain('owes');
+  });
+});
