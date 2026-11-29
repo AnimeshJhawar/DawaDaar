@@ -37,7 +37,7 @@ export default function Stock() {
   const ui = useUI();
   const lang = s.lang;
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter>(() => ui.stockFilter ?? 'all');
   const [sort, setSort] = useState<{ by: Sort; up: boolean }>({ by: 'name', up: true });
   const [open, setOpen] = useState<string | null>(null);
 

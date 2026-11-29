@@ -51,6 +51,8 @@ export function createSession(d: SessionDeps) {
   let silences = 0;
   /** Set when the orb is tapped while DawaDaar is talking: cut the speech short and listen. */
   let listenNext = false;
+  /** This turn was a Space hold: saying nothing before letting go just ends it, quietly. */
+  let held = false;
   const L = (hi: string, en: string) => (d.lang() === 'hi' ? hi : en);
 
   const set = (s: SessionStatus) => { status = s; d.onStatus(s); };
@@ -109,13 +111,14 @@ export function createSession(d: SessionDeps) {
     if (r.error === 'unsupported' || r.error === 'language-not-supported' || r.error === 'start-failed') return toTyping(g, 'noMic');
     const text = r.text.trim();
     if (!text) {
-      if (open) return finish(g, { text: '', buttons: [] });
+      if (open || held) { held = false; return finish(g, { text: '', buttons: [] }); }
       silences++;
       if (silences >= 2) return close();
       await say(g, L('कुछ सुनाई नहीं दिया, फिर से बोलिए।', "I didn't hear anything, please say it again."));
       return listenLoop(g);
     }
     silences = 0;
+    held = false;
     d.onTurn('me', text);
     if (isStop(text)) return close();
     set('thinking');
@@ -195,6 +198,7 @@ export function createSession(d: SessionDeps) {
 
   /** Space held down: listen now, from any state (closed: open with no greeting; speaking: cut it short). */
   function hold() {
+    held = true;
     if (status === 'closed') return open({ greet: false });
     if (status === 'listening') return;
     // Still working out the answer: listen once it has been said.

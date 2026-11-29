@@ -265,3 +265,14 @@ describe('push-to-talk and hands-free (Space bar, 29 Nov)', () => {
     expect(h.log).toContain('stop');
   });
 });
+
+describe('letting go of Space without saying anything', () => {
+  it('ends quietly: no "कुछ सुनाई नहीं दिया", no second listen', async () => {
+    const h = harness([silence]);
+    h.session.hold();
+    await settle();
+    expect(h.log.some((l) => l.startsWith('speak:कुछ सुनाई नहीं दिया'))).toBe(false);
+    expect(h.listens()).toBe(1);
+    expect(['done', 'closed']).toContain(h.session.status());
+  });
+});

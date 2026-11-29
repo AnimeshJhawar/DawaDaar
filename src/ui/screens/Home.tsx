@@ -1,87 +1,139 @@
-import { ClipboardList, Mic, PackagePlus, Receipt, Volume2, X } from 'lucide-react';
+// Home v3 (Claude Design "DawaDaar Home v3", frames in docs/design/home-v3/): white first, orange only for voice,
+// the day's numbers, what needs attention, and recent bills with the ones made by voice marked.
+import { ChevronRight, Mic, Plus, Receipt, Volume2 } from 'lucide-react';
 import { useState } from 'react';
-import { lowStock, nearExpiry } from '../../domain/inventory';
-import { t } from '../../i18n/strings';
-import { undo, useAppState } from '../../store/store';
-import { applyReply, openForm, setScreen } from '../ui';
+import { nearExpiry, stockSummary } from '../../domain/inventory';
+import { todayNumbers } from '../../domain/today';
+import type { Medicine } from '../../domain/types';
+import { useAppState } from '../../store/store';
+import { money, startOfDay } from '../format';
+import { setScreen } from '../ui';
 import { openAssistant, tryLine } from '../voiceSession';
-import WhyStrip from '../WhyStrip';
 
-const BANNER_KEY = 'dawadar-demo-banner-closed';
-import { money, startOfDay, undoReasonReply } from '../format';
+type Row = { key: string; count: number; title: string; sub: string; action: string; tone: string; go: () => void };
 
 export default function Home() {
   const s = useAppState((x) => x);
-  const lang = s.lang;
-  const today = s.bills.filter((b) => b.at >= startOfDay());
-  const total = today.reduce((n, b) => n + b.total, 0);
-  const cards: [string, string | number, () => void][] = [
-    [t('todaySales', lang), `${money(total)} · ${today.length} ${t('bills', lang)}`, () => setScreen('insights')],
-    [t('missedToday', lang), s.demand.filter((d) => d.at >= startOfDay()).length, () => setScreen('orders')],
-    [t('lowStock', lang), lowStock(s.meds, s.batches).length, () => setScreen('stock')],
-    [t('nearExpiry', lang), nearExpiry(s.batches).length, () => setScreen('stock')],
-    [t('openOrders', lang), s.orders.filter((o) => o.status === 'open').length, () => setScreen('orders')],
-    [t('requests', lang), s.requests.reduce((n, r) => n + r.items.filter((i) => i.status === 'pending').length, 0), () => setScreen('customer')],
-  ];
-  const recent = s.activity.slice(-5).reverse();
-  const [banner, setBanner] = useState(() => { try { return !localStorage.getItem(BANNER_KEY); } catch { return true; } });
-  const hideBanner = () => { setBanner(false); try { localStorage.setItem(BANNER_KEY, '1'); } catch { /* private mode */ } };
-  const hi = lang === 'hi';
+  const hi = s.lang === 'hi';
+  const L = (h: string, e: string) => (hi ? h : e);
+  const name = (m: Medicine) => (hi ? m.nameHi : m.name);
+  const n = todayNumbers(s);
+  const sum = stockSummary(s.meds, s.batches);
+  const short = [...sum.out, ...sum.low];
+  const expiring = nearExpiry(s.batches);
+  const missedMeds = [...new Set(s.demand.filter((d) => d.at >= startOfDay()).map((d) => d.medicineId))].map((id) => s.meds.find((m) => m.id === id)).filter((m): m is Medicine => !!m);
+  const open = s.orders.filter((o) => o.status === 'open');
+  const suppliers = new Set(open.map((o) => o.supplierId)).size;
+  const some = (list: Medicine[]) => (list.length > 2 ? L(`${list.slice(0, 2).map(name).join(', ')} और ${list.length - 2} और`, `${list.slice(0, 2).map(name).join(', ')} and ${list.length - 2} more`) : list.map(name).join(', '));
+  const rows: Row[] = [
+    { key: 'low', count: short.length, title: L('कम स्टॉक', 'Low stock'), sub: some(short), action: L('मंगवाएं', 'Reorder'), tone: 'bg-danger/10 text-danger', go: () => setScreen('stock', 'low') },
+    { key: 'exp', count: expiring.length, title: L('60 दिन में एक्सपायर', 'Expiring in 60 days'), sub: L(`${expiring.length} बैच`, `${expiring.length} ${expiring.length === 1 ? 'batch' : 'batches'}`), action: L('देखें', 'Review'), tone: 'bg-amber/10 text-amber', go: () => setScreen('stock', 'expiring') },
+    { key: 'missed', count: missedMeds.length, title: L('आज छूटी बिक्री', 'Missed sales today'), sub: some(missedMeds), action: L('ऑर्डर में डालें', 'Add to order'), tone: 'bg-line text-ink', go: () => setScreen('orders') },
+    { key: 'orders', count: open.length, title: L('खुले ऑर्डर', 'Open orders'), sub: L(`${suppliers} सप्लायर से`, `From ${suppliers} ${suppliers === 1 ? 'distributor' : 'distributors'}`), action: L('देखें', 'Track'), tone: 'bg-blue/10 text-blue', go: () => setScreen('orders') },
+  ].filter((r) => r.count > 0);
+  const [allRows, setAllRows] = useState(false);
+  const examples = hi ? ['दो पत्ते डोलो, एक क्रोसिन', 'ज़िंकोविट नहीं है', 'शर्मा जी का दो सौ उधार'] : ['two strips dolo and one crocin', 'no zincovit', 'sharma owes two hundred'];
+  const recent = s.bills.slice(-6).reverse();
+  const time = (at: number) => new Date(at).toLocaleTimeString(hi ? 'hi-IN' : 'en-IN', { hour: 'numeric', minute: '2-digit' });
+  const pay = { cash: [L('नकद', 'Cash'), 'bg-line text-ink'], upi: ['UPI', 'bg-green/10 text-green'], udhaar: [L('उधार', 'Udhaar'), 'bg-blue/10 text-blue'] } as const;
+
   return (
-    <div className="space-y-5">
-      <section className="rounded-3xl bg-green p-5 text-green-ink">
-        <p className="text-lg font-semibold opacity-90">{hi ? 'बोलकर चलने वाला दवा काउंटर' : 'The pharmacy counter you just talk to'}</p>
-        <button id="hero-talk" onClick={openAssistant} className="mt-3 flex h-20 w-full items-center justify-center gap-3 rounded-2xl bg-saffron text-2xl font-bold text-saffron-ink shadow-lg">
-          <Mic size={32} />{hi ? 'बोलिए' : 'Tap and talk'}
-        </button>
-        <button onClick={() => tryLine(hi ? 'आज का हिसाब' : "today's summary")} className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-green-ink/70 text-lg font-semibold">
-          <Volume2 size={22} />{hi ? 'आज का हिसाब सुनिए' : "Hear today's summary"}
-        </button>
-        <p className="mt-4 text-sm opacity-90">{hi ? 'ऐसे बोलिए (दबाकर सुनिए):' : 'Say it like this (tap to try):'}</p>
-        <div className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1 md:flex-wrap md:overflow-visible">
-          {(hi ? ['दो पत्ते डोलो, एक क्रोसिन', 'ज़िंकोविट नहीं है', 'शर्मा जी का दो सौ उधार'] : ['two strips dolo and one crocin', 'no zincovit', 'sharma owes two hundred']).map((x) => (
-            <button key={x} onClick={() => tryLine(x)} className="shrink-0 rounded-full bg-green-ink/15 px-3 py-1.5 font-semibold">"{x}"</button>
-          ))}
-        </div>
-        {banner && (
-          <p className="mt-4 flex items-start justify-between gap-2 text-sm opacity-90">
-            <span>{hi ? 'यह डेमो दुकान है: बेझिझक आज़माइए। बदलाव सिर्फ़ आपके ब्राउज़र में रहते हैं।' : 'This is a demo shop: go ahead and try it. Changes stay in your browser only.'} <button onClick={() => setScreen('help')} className="underline">{hi ? 'पूरी गाइड' : 'Full guide'}</button></span>
-            <button onClick={hideBanner} aria-label={t('close', lang)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full"><X size={18} /></button>
-          </p>
-        )}
-      </section>
-      {/* The shop's own day first: the numbers the owner opens the app for. */}
-      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
-        {cards.map(([label, value, go]) => (
-          <button key={label} onClick={go} className="rounded-2xl border border-line bg-card px-3 py-2.5 text-left md:p-4">
-            <span className="block text-sm text-muted">{label}</span>
-            <span className="block text-lg font-bold md:text-xl">{value}</span>
+    <div className="space-y-4">
+      {/* Voice: visible, not a banner. Orange is only ever voice. */}
+      <section className="rounded-2xl border border-saffron/40 bg-saffron/10 p-4">
+        <div className="flex items-center gap-3">
+          <button onClick={openAssistant} aria-label={L('बोलिए', 'Tap and talk')} className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-saffron text-saffron-ink shadow ring-4 ring-saffron/25"><Mic size={26} /></button>
+          <div className="min-w-0 flex-1">
+            <p className="text-lg font-bold leading-tight">{L('बोलकर काम करें', 'Tap and talk')}</p>
+            <p className="text-sm text-muted md:hidden">{L('बिल, स्टॉक या उधार। हिंदी या अंग्रेज़ी।', 'Bill, stock or udhaar. Hindi or English.')}</p>
+            <p className="hidden text-sm text-muted md:block">{L('बिल, स्टॉक, उधार: हिंदी या अंग्रेज़ी में। सेव से पहले पढ़कर सुनाऊँगी।', 'Bills, stock, udhaar, in Hindi or English. I read it back before saving.')}</p>
+          </div>
+          <button onClick={() => tryLine(hi ? 'आज का हिसाब' : "today's summary")} aria-label={L('हिसाब सुनिए', 'Hear summary')} className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-card px-3 font-semibold md:px-4">
+            <Volume2 size={18} /><span className="hidden md:inline">{L('हिसाब सुनिए', 'Hear summary')}</span>
           </button>
-        ))}
-      </div>
-      <div className="grid grid-cols-3 gap-3">
-        <button onClick={() => setScreen('bill')} className="flex flex-col items-center gap-1 rounded-2xl bg-green p-3 font-semibold text-green-ink"><Receipt />{t('newBill', lang)}</button>
-        <button onClick={() => openForm({ kind: 'stockin', prefill: {} })} className="flex flex-col items-center gap-1 rounded-2xl border-2 border-green p-3 font-semibold text-green"><PackagePlus />{t('stockIn', lang)}</button>
-        <button onClick={() => setScreen('orders')} className="flex flex-col items-center gap-1 rounded-2xl border-2 border-green p-3 font-semibold text-green"><ClipboardList />{t('orderBook', lang)}</button>
-      </div>
-      <WhyStrip />
-      <section>
-        <div className="mb-2 flex items-baseline justify-between">
-          <h2 className="text-lg font-bold">{t('recent', lang)}</h2>
-          <button onClick={() => setScreen('more')} className="text-sm text-green underline">{t('seeAll', lang)}</button>
         </div>
-        {recent.length === 0 && <p className="text-muted">{t('nothingYet', lang)}</p>}
-        <ul className="space-y-2">
-          {recent.map((a) => (
-            <li key={a.id} className={`flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3 py-2 ${a.undone ? 'opacity-50 line-through' : ''}`}>
-              <span>{lang === 'hi' ? a.textHi : a.textEn}</span>
-              {a.undo && !a.undone && (
-                <button onClick={() => { const r = undo(a.id); if (!r.ok) applyReply(undoReasonReply(r.reasonKey, lang)); }} className="shrink-0 rounded-lg border border-line px-3 text-sm">{t('undo', lang)}</button>
-              )}
-            </li>
+        <div className="mt-3 flex flex-wrap gap-2 md:pl-[4.25rem]">
+          {examples.map((x) => (
+            <button key={x} onClick={() => tryLine(x)} className="whitespace-nowrap rounded-full border border-line bg-card px-3 py-1 text-sm">"{x}"</button>
           ))}
-        </ul>
+        </div>
       </section>
+
+      {/* The day in numbers. */}
+      <section className="rounded-2xl border border-line bg-card">
+        <div className="grid grid-cols-3 gap-y-3 p-4 md:grid-cols-[repeat(4,minmax(0,1fr))_auto] md:items-center md:gap-0 md:p-0">
+          <div className="col-span-3 md:col-span-1 md:border-r md:border-line md:p-4">
+            <p className="text-sm text-muted">{L('आज की सेल', "Today's sales")}</p>
+            <p className="text-3xl font-bold">{money(n.sales)}</p>
+            {n.vsYesterday !== null && <p className={`text-sm font-semibold ${n.vsYesterday >= 0 ? 'text-green' : 'text-danger'}`}>{n.vsYesterday >= 0 ? '↑' : '↓'} {Math.abs(n.vsYesterday)}% {L('कल से', 'vs yesterday')}</p>}
+          </div>
+          <Stat label={L('बिल', 'Bills')} value={String(n.bills)} sub={L(`${n.byVoice} बोलकर`, `${n.byVoice} by voice`)} />
+          <Stat label={L('उधार बाकी', 'Udhaar due')} value={money(n.udhaarDue)} sub={L(`${n.udhaarCustomers} ग्राहक`, `${n.udhaarCustomers} customers`)} />
+          <Stat label={L('छूटी बिक्री', 'Missed sales')} value={String(n.missed)} sub={L('स्टॉक में नहीं', 'Not in stock')} subTone="text-danger" />
+          <div className="col-span-3 md:col-span-1 md:p-4">
+            <button onClick={() => setScreen('bill')} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-green px-5 font-semibold text-green-ink md:w-auto"><Plus size={20} />{L('नया बिल', 'New bill')}</button>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="rounded-2xl border border-line bg-card">
+          <header className="flex items-baseline justify-between px-4 pb-2 pt-3">
+            <h2 className="font-bold">{L('ध्यान दें', 'Needs attention')}</h2>
+            {rows.length > 3 && !allRows
+              ? <button onClick={() => setAllRows(true)} className="text-sm font-semibold text-green lg:hidden">{L('सब देखें', 'See all')}</button>
+              : null}
+            <span className="hidden text-sm text-muted lg:inline">{L(`${rows.reduce((a, r) => a + r.count, 0)} चीज़ें`, `${rows.reduce((a, r) => a + r.count, 0)} items`)}</span>
+          </header>
+          {rows.length === 0 && <p className="px-4 pb-4 text-muted">{L('सब ठीक है।', 'All clear.')}</p>}
+          <ul>
+            {rows.map((r, i) => (
+              <li key={r.key} className={`${i >= 3 && !allRows ? 'hidden lg:block' : ''} border-t border-line`}>
+                <button onClick={r.go} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg font-bold ${r.tone}`}>{r.count}</span>
+                  <span className="min-w-0 flex-1"><span className="block font-semibold">{r.title}</span><span className="block truncate text-sm text-muted">{r.sub}</span></span>
+                  <span className="hidden text-sm font-semibold text-green lg:inline">{r.action}</span>
+                  <ChevronRight size={18} className="text-muted lg:hidden" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="rounded-2xl border border-line bg-card">
+          <header className="flex items-baseline justify-between px-4 pb-2 pt-3">
+            <h2 className="font-bold">{L('हाल के बिल', 'Recent activity')}</h2>
+            <button onClick={() => setScreen('bill')} className="text-sm font-semibold text-green">{L('सब देखें', 'View all')}</button>
+          </header>
+          {recent.length === 0 && <p className="px-4 pb-4 text-muted">{L('आज अभी कोई बिल नहीं।', 'No bills yet.')}</p>}
+          <ul>
+            {recent.map((b) => {
+              const who = s.customers.find((c) => c.id === b.customerId)?.name ?? L('बिना नाम', 'Walk-in');
+              const items = [...new Set(b.lines.map((l) => l.medicineId))].map((id) => s.meds.find((m) => m.id === id)).filter((m): m is Medicine => !!m);
+              const [chip, tone] = pay[b.payment];
+              return (
+                <li key={b.id} className="flex items-center gap-3 border-t border-line px-4 py-2.5">
+                  {b.byVoice ? <Mic size={18} className="shrink-0 text-saffron" aria-label={L('बोलकर बना', 'made by voice')} /> : <Receipt size={18} className="shrink-0 text-muted" />}
+                  <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{who}</span><span className="block truncate text-sm text-muted">{some(items)}</span></span>
+                  <span className="hidden text-sm text-muted sm:inline">{time(b.at)}</span>
+                  <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${tone}`}>{chip}</span>
+                  <span className="w-16 text-right font-semibold">{money(b.total)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value, sub, subTone = 'text-muted' }: { label: string; value: string; sub: string; subTone?: string }) {
+  return (
+    <div className="md:border-r md:border-line md:p-4">
+      <p className="text-sm text-muted">{label}</p>
+      <p className="text-xl font-bold md:text-3xl">{value}</p>
+      <p className={`text-xs md:text-sm ${subTone}`}>{sub}</p>
     </div>
   );
 }

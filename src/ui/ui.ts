@@ -22,11 +22,13 @@ export type UIState = {
   interim: string;
   /** The screen answered, so the panel is a slim bar (founder, 29 Nov). */
   compact: boolean;
+  /** Stock opened from Home's "Needs attention" starts on this filter. */
+  stockFilter: 'low' | 'expiring' | null;
   /** The activity the last reply saved, offered for Undo until the next turn. */
   saved: string | null;
 };
 
-let ui: UIState = { screen: 'home', reply: null, form: null, tapList: false, notice: null, status: 'closed', turns: [], interim: '', compact: false, saved: null };
+let ui: UIState = { screen: 'home', reply: null, form: null, tapList: false, notice: null, status: 'closed', turns: [], interim: '', compact: false, saved: null, stockFilter: null };
 /** The newest activity when the current turn began: anything newer was saved by its reply. */
 let turnMark: string | null = null;
 const lastActivity = () => getState().activity.at(-1);
@@ -35,7 +37,7 @@ const set = (patch: Partial<UIState>) => { ui = { ...ui, ...patch }; listeners.f
 
 export const getUI = () => ui;
 export const useUI = () => useSyncExternalStore((fn) => { listeners.add(fn); return () => listeners.delete(fn); }, getUI, getUI);
-export const setScreen = (screen: Screen) => set({ screen, tapList: false });
+export const setScreen = (screen: Screen, stockFilter: 'low' | 'expiring' | null = null) => set({ screen, tapList: false, stockFilter });
 export const setNotice = (notice: Notice) => set({ notice });
 export const closeForm = () => set({ form: null });
 export const openForm = (form: NonNullable<Reply['openForm']>) => set({ form, screen: 'stock' });
