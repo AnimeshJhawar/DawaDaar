@@ -1,5 +1,5 @@
 import { distinct, strengthsOf, type CatalogueHit, type Product } from '../domain/catalogue';
-import { ACTION_LINES, actionById, matchExample } from '../domain/actions';
+import { ACTION_LINES, AMBIGUOUS_PLACE, CLEAR_PLACE, actionById, matchExample } from '../domain/actions';
 import { canon, interpret, numbersSaid, parseExpiry, type BillItem, type Intent, type Payment, type Pending } from '../domain/intents';
 import { expiryProblem, nearExpiry, stockOf, stockSummary, substitutes, toBase } from '../domain/inventory';
 import { mostMissed } from '../domain/insights';
@@ -351,6 +351,8 @@ const mentions = (i: Intent, m: Medicine) => flatIntents(i).some((x) => medicine
 function withPronouns(text: string, ctx: { meds: Medicine[]; customers: Customer[]; suppliers: Supplier[] }): string {
   const tokens = canon(text).split(' ');
   if (!tokens.some((t) => PRONOUNS.some(([w]) => w === t))) return text;
+  // "register में डाल दो इसको": the order book or the bill? The pronoun is not filled in, so the AI or a question decides.
+  if (tokens.some((t) => AMBIGUOUS_PLACE.has(t)) && !tokens.some((t) => CLEAR_PLACE.has(t))) return text;
   const { medicine, customer } = recall();
   const sub = (kind: 'medicine' | 'customer', value: string) => tokens.flatMap((t) => {
     const p = PRONOUNS.find(([w]) => w === t);

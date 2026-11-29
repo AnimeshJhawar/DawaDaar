@@ -278,3 +278,20 @@ describe('final review: names from the AI', () => {
     expect(conv.getPending()?.kind).toBe('qty');
   });
 });
+
+describe('"register" is ambiguous (order book or bill), even with a pronoun', () => {
+  it('after a stock answer, "register में डाल दो इसको" asks which, and the bill is untouched', async () => {
+    await say('डोलो कितना बचा है');
+    const before = snapshot();
+    const { ask, calls } = routeOf({ kind: 'choices', actions: ['order.add', 'bill.add'] });
+    const r = await conv.handleAsync('register में डाल दो इसको', ask);
+    expect(calls).toHaveLength(1);
+    expect(r.buttons.map((b) => b.intent.type)).toEqual(['order.add', 'bill.add']);
+    expect(snapshot()).toBe(before);
+  });
+  it('a clear place still works: "इसको order book में डाल दो"', async () => {
+    await say('डोलो कितना बचा है');
+    await say('इसको order book में डाल दो');
+    expect(conv.getPending()?.kind).toBe('qty');
+  });
+});

@@ -72,6 +72,11 @@ export const ACTIONS: Action[] = [
 /** The action list as the AI sees it: one short line each. */
 export const ACTION_LINES = ACTIONS.map((a) => `${a.id}: ${a.means}${a.needs.length || a.optional.length ? ` (${[...a.needs, ...a.optional.map((o) => `${o}?`)].join(', ')})` : ''}`);
 
+/** Places that could be the order book or the bill ("register में डाल दो"): never decided by a guess. */
+export const AMBIGUOUS_PLACE = new Set(['register', 'रजिस्टर', 'रेजिस्टर', 'copy', 'कॉपी', 'diary', 'डायरी', 'khata book'].map((w) => canon(w)));
+/** Words that say which one it is. */
+export const CLEAR_PLACE = new Set(['order', 'ऑर्डर', 'orders', 'मंगवा', 'मंगवाना', 'मंगवाने', 'bill', 'बिल'].map((w) => canon(w)));
+
 export const actionById = (id: string) => ACTIONS.find((a) => a.id === id) ?? null;
 
 // Words that carry no meaning of their own here: fillers, politeness, pronouns. A line matches an example when the
