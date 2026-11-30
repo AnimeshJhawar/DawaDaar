@@ -34,7 +34,8 @@ export type Reply = {
   /** The period the Reports screen should show. */
   period?: Period;
 };
-export type Spot = { kind: 'bill' | 'order' | 'customer' | 'medicine'; id: string };
+/** What a voice action just touched: a row, or (kind 'screen') a whole screen it opened. */
+export type Spot = { kind: 'bill' | 'order' | 'customer' | 'medicine' | 'screen'; id: string };
 
 // ---------- language helpers ----------
 export const lang = () => store.getState().lang;

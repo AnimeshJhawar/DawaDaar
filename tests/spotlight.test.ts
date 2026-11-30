@@ -44,6 +44,17 @@ describe('the screen highlights it for a few seconds', () => {
   });
 });
 
+describe('a screen opened by voice glows, so there is something to follow', () => {
+  it('a reply that only opens a screen spots that screen', () => {
+    ui.showReply({ text: 'यह स्टॉक है।', buttons: [], nav: 'stock' });
+    expect(ui.getUI().spot).toMatchObject({ kind: 'screen', id: 'stock' });
+  });
+  it('a reply that names its own row keeps that row', () => {
+    ui.showReply({ text: 'x', buttons: [], nav: 'stock', spot: { kind: 'medicine', id: 'dolo650' } });
+    expect(ui.getUI().spot).toMatchObject({ kind: 'medicine', id: 'dolo650' });
+  });
+});
+
 describe('a sales question sets the Reports period', () => {
   it('showReply keeps the period the voice asked about', () => {
     ui.showReply({ text: 'x', buttons: [], nav: 'insights', period: 'month' });

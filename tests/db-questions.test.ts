@@ -50,7 +50,7 @@ describe('replies', () => {
     expect(r.card?.kind).toBe('chart');
   });
   it('thanks: welcome, and anything else?', async () => {
-    expect((await say('धन्यवाद')).text).toBe('आपका स्वागत है! और कुछ मदद चाहिए?');
+    expect((await say('धन्यवाद')).text).toBe('धन्यवाद! और कुछ मदद चाहिए?');
     store.setLang('en');
     expect((await say('thank you')).text).toBe("You're welcome! Anything else I can help with?");
   });

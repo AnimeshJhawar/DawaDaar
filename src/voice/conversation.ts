@@ -893,7 +893,7 @@ function routeOnce(i: Intent): Reply {
       medicineNameNext = true;
       return askText(() => L('कौन सी दवा? नाम बोलिए।', 'Which medicine? Say its name.'), () => newMedicineForm(heard));
     case 'chat':
-      if (i.kind === 'thanks') return reply('आपका स्वागत है! और कुछ मदद चाहिए?', "You're welcome! Anything else I can help with?", { again: true });
+      if (i.kind === 'thanks') return reply('धन्यवाद! और कुछ मदद चाहिए?', "You're welcome! Anything else I can help with?", { again: true });
       if (i.kind === 'can') {
         // A short line to hear, the whole list to read: each job with a line to say for it.
         const jobs: [string, string, string, string][] = [

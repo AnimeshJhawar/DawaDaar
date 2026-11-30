@@ -12,6 +12,16 @@ export function useSpot<T extends HTMLElement>(kind: Spot['kind'], id: string) {
   return { ref, on, cls: on ? 'just-now' : '' };
 }
 
+/** The screen voice just opened: brought to the top and ringed for a few seconds. */
+export function ScreenSpot({ screen, children }: { screen: string; children: React.ReactNode }) {
+  const { spot } = useUI();
+  const on = isSpot(spot, 'screen', screen);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (on) ref.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); }, [on, spot?.at]);
+  // scroll-mt clears the sticky header, so the top of the screen is in view.
+  return <div ref={ref} className={`scroll-mt-24 rounded-2xl ${on ? 'screen-spot' : ''}`}>{children}</div>;
+}
+
 /** "अभी" / "Just now", with the mic: this was done by voice a moment ago. */
 export function JustNow({ lang }: { lang: 'hi' | 'en' }) {
   return (

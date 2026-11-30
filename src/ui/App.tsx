@@ -24,6 +24,7 @@ import Assistant from './Assistant';
 import { openAssistant } from './voiceSession';
 import { toggleTheme, useTheme } from './theme';
 import { ProfileChip } from './Profile';
+import { ScreenSpot } from './Spot';
 
 // The desktop menu; the phone bar is Home, Bill, the mic, Stock and Credit. Settings and Help sit in the avatar menu.
 const NAV: { screen: Screen; key: Key; icon: ComponentType<{ size?: number }> }[] = [
@@ -107,7 +108,7 @@ export default function App() {
           </div>
         </header>
         {!persistent && <p className="mx-4 mt-3 rounded-lg bg-saffron/20 px-3 py-2 text-sm">{t('notSaved', lang)}</p>}
-        <div className="p-4"><ScreenGuard key={ui.screen} lang={lang}><Current /></ScreenGuard></div>
+        <div className="p-4"><ScreenSpot screen={ui.screen}><ScreenGuard key={ui.screen} lang={lang}><Current /></ScreenGuard></ScreenSpot></div>
       </main>
 
       <Assistant />

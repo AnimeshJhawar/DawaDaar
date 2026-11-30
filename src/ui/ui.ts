@@ -82,11 +82,13 @@ export const addTurn = (turn: Turn) => {
   set({ turns, ...(turn.who === 'me' ? { interim: '', compact: false, saved: null } : {}) });
 };
 
-/** A reply that opened a screen and asks nothing: the screen answers, so the panel shrinks to a slim bar. */
-export function compactAfter(r: Reply, pending: boolean): boolean {
+/** A reply that opened a screen and asks nothing: on a phone the screen answers, so the panel shrinks to a slim
+ * bar. On a wide screen the panel sits beside the screen it opened, so the conversation stays in view. */
+export function compactAfter(r: Reply, pending: boolean, wide = false): boolean {
   // A reply with its own chart or table stays open: it is what the person follows while the answer is spoken.
-  return !!r.nav && !r.buttons.length && !r.share && !r.card && !pending;
+  return !wide && !!r.nav && !r.buttons.length && !r.share && !r.card && !pending;
 }
+const isWide = () => typeof window !== 'undefined' && !!window.matchMedia?.('(min-width: 1024px)').matches;
 
 /** Shows a reply on screen (navigation, forms, the tap list) without speaking it. */
 const SPOT_MS = 4500;
@@ -98,14 +100,16 @@ export const setReportPeriod = (reportPeriod: Period) => set({ reportPeriod });
 
 export function showReply(r: Reply) {
   if (r.period) set({ reportPeriod: r.period });
-  if (r.spot) {
+  // A screen opened by voice glows as a whole when the reply names no row of its own.
+  const spot = r.spot ?? (r.nav ? { kind: 'screen' as const, id: r.nav } : null);
+  if (spot) {
     clearTimeout(spotTimer);
-    set({ spot: { ...r.spot, at: Date.now() } });
+    set({ spot: { ...spot, at: Date.now() } });
     spotTimer = setTimeout(() => set({ spot: null }), SPOT_MS);
   }
   const a = lastActivity();
   const saved = a && a.id !== turnMark && a.undo && !a.undone ? a.id : null;
-  set({ reply: r, compact: compactAfter(r, getPending() !== null), saved, ...(r.nav ? { screen: r.nav } : {}), ...(r.openForm ? { form: r.openForm } : {}), ...(r.tapList ? { tapList: true } : {}) });
+  set({ reply: r, compact: compactAfter(r, getPending() !== null, isWide()), saved, ...(r.nav ? { screen: r.nav } : {}), ...(r.openForm ? { form: r.openForm } : {}), ...(r.tapList ? { tapList: true } : {}) });
 }
 /** The open voice assistant, when there is one: taps, typed lines and any other reply become its turns, so it never talks over itself or hears itself. */
 type Bridge = { isOpen(): boolean; input(run: () => Reply | Promise<Reply>): void; start?(run: () => Reply | Promise<Reply>): void };

@@ -18,7 +18,8 @@ beforeEach(async () => {
 
 describe('compactAfter: when the screen answers, the panel shrinks', () => {
   const base = { text: 'यह स्टॉक है।', buttons: [] as never[] };
-  it('a reply that opens a screen and asks nothing: compact', () => expect(ui.compactAfter({ ...base, nav: 'stock' }, false)).toBe(true));
+  it('a reply that opens a screen and asks nothing: compact on a phone, where the open chat would cover it', () => expect(ui.compactAfter({ ...base, nav: 'stock' }, false)).toBe(true));
+  it('on a wide screen the chat stays open beside the screen it opened', () => expect(ui.compactAfter({ ...base, nav: 'stock' }, false, true)).toBe(false));
   it('a reply that carries its own chart or table stays open, so there is something to follow while it is spoken', () => {
     expect(ui.compactAfter({ ...base, nav: 'insights', card: { kind: 'chart', title: 'x', bars: [{ label: 'a', value: 1 }] } }, false)).toBe(false);
   });

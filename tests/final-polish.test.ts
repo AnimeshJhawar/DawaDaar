@@ -74,7 +74,7 @@ describe('a customer named in a bill line stays on the bill through a "which one
 });
 
 describe('a waiting question never swallows a new question or a thank-you', () => {
-  for (const [line, check] of [['कितनी उधारी है', (t: string) => /उधार/.test(t) && !/समझ नहीं/.test(t)], ['सबसे ज्यादा क्या बिकता है', (t: string) => /सबसे ज़्यादा/.test(t)], ['शुक्रिया', (t: string) => /स्वागत/.test(t)]] as const) {
+  for (const [line, check] of [['कितनी उधारी है', (t: string) => /उधार/.test(t) && !/समझ नहीं/.test(t)], ['सबसे ज्यादा क्या बिकता है', (t: string) => /सबसे ज़्यादा/.test(t)], ['शुक्रिया', (t: string) => /^धन्यवाद! और कुछ मदद चाहिए\?/.test(t)]] as const) {
     it(line, async () => {
       await say('Zincovit कितना है हमारे पास?', 'hi');
       await say('Order book में add करो', 'hi');
