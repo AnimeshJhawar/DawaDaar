@@ -54,3 +54,15 @@ describe('first visit', () => {
     expect(emptyState().lang).toBe('en');
   });
 });
+
+describe('today in the demo shop', () => {
+  it('has bills in shop hours, from 8 am to now, and still some for a visitor before 9 am', async () => {
+    const { demoState } = await import('../src/data/seed');
+    const today = (h: number, m = 0) => new Date(2026, 10, 30, h, m);
+    const s = demoState(today(10, 45));
+    const t = s.bills.filter((b) => b.at >= today(0).getTime());
+    expect(t.length).toBeGreaterThan(5);
+    expect(t.every((b) => b.at >= today(8).getTime() && b.at <= today(10, 45).getTime())).toBe(true);
+    expect(demoState(today(6)).bills.filter((b) => b.at >= today(0).getTime()).length).toBeGreaterThan(5);
+  });
+});

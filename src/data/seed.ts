@@ -105,8 +105,10 @@ export function demoState(today: Date = new Date()): AppState {
   // tests depend on today's bills, so this body must draw exactly as it always has.
   const addDay = (day: number, count: number, rand: () => number) => {
     for (let b = 0; b < count; b++) {
-      // Today's bills fall between midnight and now, so a visitor at any hour has a day to look at.
-      const dayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+      // Today's bills fall between 8 am (shop hours) and now; a visitor before 9 am gets them from midnight, so
+      // there is always a day to look at.
+      const opens = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 8).getTime();
+      const dayStart = today.getTime() - opens >= 3600000 ? opens : new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
       const at = day === 0
         ? dayStart + Math.floor(rand() * (today.getTime() - dayStart))
         : new Date(today.getFullYear(), today.getMonth(), today.getDate() - day, 9 + Math.floor(rand() * 12), Math.floor(rand() * 60)).getTime();
