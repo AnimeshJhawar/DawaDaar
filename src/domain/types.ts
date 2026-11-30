@@ -113,6 +113,8 @@ export interface AppState {
   shopName: string;
   /** Set only on the demo shop: its version, so a returning visitor gets the current one. */
   demo?: number;
+  /** The day the demo shop was built (YYYY-MM-DD): on a later day it is built again, so "today" has a day's sales. */
+  demoDay?: string;
   meds: Medicine[];
   batches: Batch[];
   bills: Bill[];

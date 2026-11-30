@@ -48,6 +48,37 @@ describe('starting up', () => {
     expect(store.getState().lang).toBe('en');
     expect(store.getState().demand.some((x) => x.id === d.id)).toBe(true);
   });
+  it('a demo shop saved on an earlier day is rebuilt for today, so the day has bills to show', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 10, 29, 21, 0));
+      await store.init();
+      store.setLang('hi');
+      const d = store.recordDemand(store.getState().meds[0].id, 15, 'counter');
+      await store.flush();
+      vi.setSystemTime(new Date(2026, 10, 30, 10, 0));
+      store = await fresh();
+      await store.init();
+      const s = store.getState();
+      const start = new Date(2026, 10, 30).getTime();
+      expect(s.bills.filter((b) => b.at >= start).length).toBeGreaterThan(3);
+      expect(s.demand.some((x) => x.id === d.id)).toBe(false);
+      expect(s.lang).toBe('hi');
+    } finally { vi.useRealTimers(); }
+  });
+  it('an own shop saved on an earlier day is kept as it is', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 10, 29, 21, 0));
+      await store.init();
+      const { med } = await shop();
+      await store.flush();
+      vi.setSystemTime(new Date(2026, 10, 30, 10, 0));
+      store = await fresh();
+      await store.init();
+      expect(store.getState().meds.map((m) => m.id)).toEqual([med.id]);
+    } finally { vi.useRealTimers(); }
+  });
   it('still works for the session when the device cannot save', async () => {
     // @ts-expect-error simulating private browsing without IndexedDB
     delete globalThis.indexedDB;

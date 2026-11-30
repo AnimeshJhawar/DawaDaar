@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { loadState, saveState } from '../data/db';
-import { DEMO_VERSION, demoState, emptyState } from '../data/seed';
+import { DEMO_VERSION, dayKey, demoState, emptyState } from '../data/seed';
 import { allocateFEFO, expiryProblem, lineAmount, stockOf } from '../domain/inventory';
 import { findMedicine, normalize } from '../domain/match';
 import { medicineWords } from '../domain/words';
@@ -56,9 +56,10 @@ const qtyText = (m: Medicine, qtyBase: number) => {
   return { hi: `${qtyBase} गोली`, en: `${qtyBase} tab` };
 };
 
-/** An older demo shop (a real shop never has the demo mark or the demo's suppliers). */
+/** An older demo shop, or one built on an earlier day (a real shop never has the demo mark or the demo's suppliers). */
 function staleDemo(s: AppState): boolean {
-  return s.demo !== DEMO_VERSION && (s.demo !== undefined || s.suppliers.some((x) => x.id === 's-lakshmi'));
+  if (s.demo === DEMO_VERSION) return s.demoDay !== dayKey(new Date());
+  return s.demo !== undefined || s.suppliers.some((x) => x.id === 's-lakshmi');
 }
 
 export async function init(): Promise<{ persistent: boolean }> {
@@ -74,7 +75,7 @@ export const isPersistent = () => persistent;
 
 export function setLang(lang: Lang) { update((s) => { s.lang = lang; }); }
 export function resetDemo() { update((s) => Object.assign(s, demoState(new Date()), { lang: s.lang })); }
-export function startEmpty() { update((s) => { Object.assign(s, emptyState(), { lang: s.lang }); delete s.demo; }); }
+export function startEmpty() { update((s) => { Object.assign(s, emptyState(), { lang: s.lang }); delete s.demo; delete s.demoDay; }); }
 
 // ---------- open bill ----------
 const inBill = (s: AppState, medId: string) => s.openBill.filter((l) => l.medicineId === medId).reduce((n, l) => n + l.qty, 0);
