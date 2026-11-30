@@ -130,7 +130,7 @@ describe('a yes that says something more is not a plain yes', () => {
   });
 });
 
-describe('the demo script, said the ways speech really hears it', () => {
+describe('a full counter walkthrough, said the ways speech really hears it', () => {
   it.each(['Meftal Spas के 10 पत्ते आए हैं', 'Meftal Spas के 10 पत्ते आए हैं जी', 'Meftal Spas के 10 पत्ते आए हुए हैं', 'Meftal Spas के 10 पत्ते आए थे', 'Meftal Spas के 10 पत्तें आए', 'Meftal Spas के 10 पत्ते आ गए', 'Meftal Spas के 10 पत्ते आ गये हैं', 'Meftal Spas की 10 पत्ते आयी'])('"%s" finds Meftal-Spas', async (line) => {
     const r = await say(line);
     expect(r.text).toContain('Meftal-Spas');

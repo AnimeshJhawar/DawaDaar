@@ -115,7 +115,6 @@ relay's address) and `brain` (the `brain/` folder, with the keys). See [docs/rel
 
 ## More
 
-- [Pitch deck (PDF)](docs/deck/Dawadar-deck.pdf)
 - [Roadmap to a market release](docs/release-plan.md)
 - [Glossary of Hindi and English terms](docs/glossary.md)
 - [QC report](docs/qc-report.md)

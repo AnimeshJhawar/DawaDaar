@@ -1,4 +1,4 @@
-// The demo script as speech really came back on 30 Nov: misheard names, "दिनों" for "दिन", a line said while the
+// A full counter walkthrough as speech really came back on 30 Nov: misheard names, "दिनों" for "दिन", a line said while the
 // payment chips wait, a reminder asked by voice. Each line is the transcript Sarvam returned in the live run.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';

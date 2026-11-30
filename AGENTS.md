@@ -30,7 +30,7 @@ http://localhost:3000.
 | `src/ui/` | screens (`screens/`), the bill (`bill/`), reports (`reports/`), the chat (`Assistant.tsx`, `cards.tsx`) |
 | `brain/` | the relay that holds every key: AI routing (`prompt.mjs`, `server.mjs`) and Sarvam speech |
 | `tests/`, `evals/` | unit and conversation tests; corpora in `tests/corpus/`; evals that write reports |
-| `docs/` | glossary, test cases, demo script, release plan |
+| `docs/` | glossary, test cases, release plan |
 
 ## How a spoken line becomes an action
 
