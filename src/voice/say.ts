@@ -44,11 +44,19 @@ export const name = (m: Medicine) => (lang() === 'hi' ? m.nameHi : m.name);
 export const money = (n: number) => `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(n)}`;
 /** The WhatsApp reminder of what a customer owes: their own chat when the number is known. Used by voice and the Credit screen. */
 export const reminderLink = (c: { name: string; phone?: string | null }, due: number, shopName: string) =>
-  `https://wa.me/${c.phone ? `91${c.phone}` : ''}?text=${encodeURIComponent(`Namaste ${c.name}, ${shopName} par aapka ${money(due)} baaki hai. Dhanyavaad.`)}`;
+  waLink(c.phone, `Namaste ${c.name}, ${shopName} par aapka ${money(due)} baaki hai. Dhanyavaad.`);
+/** A WhatsApp message to a saved number's own chat, or one the person picks when there is no number. */
+const waLink = (phone: string | null | undefined, text: string) => `https://wa.me/${phone ? `91${phone}` : ''}?text=${encodeURIComponent(text)}`;
+/** One supplier's order, to their own chat: only what to order from them. Used by voice and the Orders screen. */
+export const supplierOrderLink = (sup: { name: string; phone?: string | null }, items: { m: Medicine; qty: number }[], shopName: string) =>
+  waLink(sup.phone, `Namaste ${sup.name},\n${shopName} ka order:\n${items.map(({ m, qty }) => `- ${m.name} ${qtyLabelIn(m, m.unit === 'strip' ? qty * m.packSize : qty, false)}`).join('\n')}\nDhanyavaad.${MADE_WITH}`);
 export const monthText = (expiry: string) => { const [y, m] = expiry.split('-'); return `${m}/${y}`; };
 
 /** "2 पत्ते", "1 पत्ता 5 गोली", "3 बोतल" in the current language. */
-export function qtyLabel(m: Medicine, qtyBase: number): string {
+export const qtyLabel = (m: Medicine, qtyBase: number) => qtyLabelIn(m, qtyBase, lang() === 'hi');
+/** The same in a given language (a supplier's message is always in English words). */
+export function qtyLabelIn(m: Medicine, qtyBase: number, hi: boolean): string {
+  const L = (h: string, e: string) => (hi ? h : e);
   if (m.unit !== 'strip') {
     const word = m.unit === 'bottle' ? L('बोतल', qtyBase === 1 ? 'bottle' : 'bottles') : L('ट्यूब', qtyBase === 1 ? 'tube' : 'tubes');
     return `${qtyBase} ${word}`;

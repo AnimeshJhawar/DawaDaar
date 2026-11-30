@@ -1,8 +1,8 @@
 // The order book and customer refill requests.
 
-import type { Medicine } from '../../domain/types';
+import type { Medicine, OrderLine } from '../../domain/types';
 import * as store from '../../store/store';
-import { L, lang, MADE_WITH, name, orderQtyLabel, prefix, reply, startOfDay } from '../say';
+import { L, lang, name, orderQtyLabel, prefix, reply, startOfDay, supplierOrderLink } from '../say';
 import type { Reply } from '../say';
 import { ask, askQty, clearPending, confirm } from '../conversation';
 import { list } from '../spoken';
@@ -54,30 +54,38 @@ export function orderList(): Reply {
       `There are no open orders. Asked for today but not in stock: ${names}. To order one, say for example "order ten strips of ${suggested[0].name}".`, { nav: 'orders' });
   }
   // Grouped by supplier, in the order each supplier first appears: the card shows the detail, the voice the count.
-  const groups = new Map<string, { name: string; detail: string }[]>();
-  for (const o of open) {
-    const m = s.meds.find((x) => x.id === o.medicineId)!;
-    const sup = s.suppliers.find((x) => x.id === o.supplierId)?.name ?? L('बिना सप्लायर', 'No supplier');
-    groups.set(sup, [...(groups.get(sup) ?? []), { name: name(m), detail: orderQtyLabel(m, o.qty) }]);
-  }
+  const groups = new Map<string, OrderLine[]>();
+  for (const o of open) groups.set(o.supplierId ?? '', [...(groups.get(o.supplierId ?? '') ?? []), o]);
+  const supOf = (id: string) => s.suppliers.find((x) => x.id === id) ?? { name: L('बिना सप्लायर', 'No supplier'), phone: null };
+  const rows = (lines: OrderLine[]) => lines.map((o) => { const m = s.meds.find((x) => x.id === o.medicineId)!; return { name: name(m), detail: orderQtyLabel(m, o.qty) }; });
   const lg = lang();
   const n = open.length, g = groups.size;
   const said = L(`ऑर्डर बुक में ${n} ${n === 1 ? 'दवा है' : 'दवाएं हैं'}, ${g} सप्लायर से।`, `${n} ${n === 1 ? 'medicine' : 'medicines'} in the order book, from ${g} ${g === 1 ? 'supplier' : 'suppliers'}.`);
   const sugg = suggested.length ? L(` आज इनकी भी माँग थी: ${list(suggested.map(name), lg)}।`, ` Also asked for today: ${list(suggested.map(name), lg)}.`) : '';
-  const ids = open.map((o) => o.id);
-  const message = `${s.shopName} order\n${[...groups.entries()].map(([sup, items]) => `${sup}:\n${items.map((x) => `- ${x.name} ${x.detail}`).join('\n')}`).join('\n')}${suggested.length ? `\nSuggested: ${suggested.map((m) => m.name).join(', ')}` : ''}${MADE_WITH}`;
+  const list_ = [...groups.entries()];
+  let sentTo = 0;
+  // One supplier at a time: their own message to their own chat, then "sent?" marks only their lines.
+  const step = (i: number): Reply => {
+    if (i >= list_.length) return reply(`${g} में से ${sentTo} सप्लायर को भेजा।`, `Sent to ${sentTo} of ${g} ${g === 1 ? 'supplier' : 'suppliers'}.`, { nav: 'orders' });
+    const [supId, lines] = list_[i];
+    const sup = supOf(supId);
+    const k = lines.length;
+    const noNumber = sup.phone ? '' : L(' नंबर सेव नहीं है, चैट चुन लीजिए।', ' No number saved: pick their chat.');
+    const link = supplierOrderLink(sup, lines.map((o) => ({ m: s.meds.find((x) => x.id === o.medicineId)!, qty: o.qty })), s.shopName);
+    const r = confirm(
+      () => L(`${i + 1}/${g}: ${sup.name}, ${k} ${k === 1 ? 'दवा' : 'दवाएं'}।${noNumber} व्हाट्सऐप बटन दबाकर भेजिए। भेज दी?`,
+        `${i + 1} of ${g}: ${sup.name}, ${k} ${k === 1 ? 'medicine' : 'medicines'}.${noNumber} Tap WhatsApp to send it. Sent?`),
+      () => { store.markSent(lines.map((o) => o.id)); sentTo++; return step(i + 1); },
+      () => step(i + 1),
+      () => ({ kind: 'list', title: sup.name, rows: rows(lines) }),
+    );
+    return { ...r, share: link };
+  };
   return confirm(
-    () => L(`${said}${sugg} भेज दूँ?`, `${said}${sugg} Shall I send it?`),
-    () => {
-      const r = confirm(
-        () => L('व्हाट्सऐप वाला बटन दबाकर भेजिए। भेज दी?', 'Tap the WhatsApp button to send it. Sent?'),
-        () => { if (ids.length) store.markSent(ids); return reply('भेजी हुई मार्क कर दी।', 'Marked as sent.', { nav: 'orders' }); },
-        () => reply('ठीक है, लिस्ट खुली है।', 'OK, the list stays open.'),
-      );
-      return { ...r, share: `https://wa.me/?text=${encodeURIComponent(message)}` };
-    },
+    () => L(`${said}${sugg} हर सप्लायर को उसकी लिस्ट भेज दूँ?`, `${said}${sugg} Shall I send each supplier their list?`),
+    () => step(0),
     () => reply('ठीक है।', 'OK.', { nav: 'orders' }),
-    () => ({ kind: 'list', title: L('ऑर्डर बुक', 'Order book'), rows: [...groups.entries()].flatMap(([sup, items]) => items.map((x) => ({ ...x, group: sup }))) }),
+    () => ({ kind: 'list', title: L('ऑर्डर बुक', 'Order book'), rows: list_.flatMap(([supId, lines]) => rows(lines).map((x) => ({ ...x, group: supOf(supId).name }))) }),
   );
 }
 

@@ -24,7 +24,7 @@ describe('the order list card', () => {
     const sups = new Set(open.map((o) => o.supplierId));
     expect(r.text).toMatch(new RegExp(`^${open.length} medicines in the order book, from ${sups.size} suppliers\\.`));
     expect(r.text).not.toContain('Lakshmi');
-    expect(r.text).toMatch(/Shall I send it\?$/);
+    expect(r.text).toMatch(/Shall I send each supplier their list\?$/);
     expect(r.card?.kind).toBe('list');
     if (r.card?.kind !== 'list') return;
     const groups = r.card.rows.map((x) => x.group);
@@ -36,6 +36,43 @@ describe('the order list card', () => {
     const r = await say('ऑर्डर लिस्ट');
     expect(r.text).toMatch(/^ऑर्डर बुक में \d+ दवाएं हैं, \d+ सप्लायर से।/);
     expect(r.text).not.toContain('लक्ष्मी');
+  });
+});
+
+describe('sending the order book', () => {
+  const msg = (link?: string) => decodeURIComponent((link ?? '').split('?text=')[1] ?? '');
+  const statusOf = (sup: string) => store.getState().orders.filter((o) => o.supplierId === sup).map((o) => o.status);
+  it('sends each supplier their own list, to their saved number, one at a time', async () => {
+    store.setLang('en');
+    expect((await say('order list')).text).toMatch(/Shall I send each supplier their list\?$/);
+    const a = await say('yes');
+    expect(a.share).toMatch(/^https:\/\/wa\.me\/919893407215\?text=/);
+    expect(msg(a.share)).toMatch(/^Namaste Lakshmi Traders,\nBalaji Medical Store ka order:\n- Zincovit 10 strips\n- Thyronorm 50 5 bottles\nDhanyavaad\./);
+    expect(msg(a.share)).not.toContain('Pan 40');
+    expect(a.text).toMatch(/^1 of 3: Lakshmi Traders, 2 medicines\./);
+    expect(a.card).toMatchObject({ kind: 'list', title: 'Lakshmi Traders' });
+    const b = await say('yes');
+    expect(store.getState().orders.filter((o) => o.supplierId === 's-lakshmi' && o.status === 'open')).toHaveLength(0);
+    expect(b.share).toMatch(/^https:\/\/wa\.me\/917000948123\?text=/);
+    expect(msg(b.share)).toContain('- Pan 40 6 strips');
+    const c = await say('no');
+    expect(statusOf('s-shree')).toContain('open');
+    expect(c.share).toMatch(/^https:\/\/wa\.me\/918120654739\?text=/);
+    const d = await say('yes');
+    expect(d.share).toBeUndefined();
+    expect(d.text).toMatch(/Sent to 2 of 3 suppliers\./);
+    expect(d.nav).toBe('orders');
+  });
+  it('a supplier with no number saved still gets the message, picked in WhatsApp', async () => {
+    const { supplierOrderLink } = await import('../src/voice/say');
+    const m = store.getState().meds.find((x) => x.id === 'dolo650')!;
+    expect(supplierOrderLink({ name: 'Mehta', phone: null }, [{ m, qty: 2 }], 'Balaji Medical Store')).toMatch(/^https:\/\/wa\.me\/\?text=Namaste%20Mehta/);
+  });
+  it('the message stays in the supplier\'s words when the app is in Hindi', async () => {
+    await say('ऑर्डर लिस्ट');
+    const a = await say('हाँ');
+    expect(msg(a.share)).toContain('- Zincovit 10 strips');
+    expect(a.text).toMatch(/^1\/3: Lakshmi Traders, 2 दवाएं।/);
   });
 });
 
