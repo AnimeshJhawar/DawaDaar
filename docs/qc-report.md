@@ -78,7 +78,7 @@ The honest generalisation number is the 85% first pass on round 2. The rest are 
 
 ## Round 1
 
-Date: 28 Nov 2026. Branch `feat/voice-pos`. Live build: https://dawadar.netlify.app (same commit as the repo).
+Date: 28 Nov 2026. Branch `feat/voice-pos`.
 
 ## How it was tested
 

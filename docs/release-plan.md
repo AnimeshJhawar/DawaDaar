@@ -11,12 +11,9 @@ The shop's data never leaves the device; a small relay (`brain/`) holds the only
 - Unclear lines go to an open AI model on Groq (OpenRouter free models as backup), with no shop data; if it stops, the app asks a question back.
 - `docker compose up` runs the app with no keys at all.
 
-## Deploying on Railway (static app, today)
+## Deploying on Railway (today)
 
-1. In Railway: New Project, then "Deploy from GitHub repo", then `AnimeshJhawar/dawadar`.
-2. Railway finds the `Dockerfile` and builds it. It sets `$PORT`, which the image already listens on (tested). No variables are needed.
-3. Under Settings, then Networking, click "Generate Domain". That gives an https link, which the microphone needs.
-4. A Postgres database is not needed yet: the app stores data in the browser. Add it together with the sync service below.
+Two services from this repo: `web` (the root `Dockerfile`; set `BRAIN_URL` to the relay's https address and `NGINX_RESOLVER=8.8.8.8`) and `brain` (root directory `brain/`; the keys from `.env.example`). Each gets a generated domain under Settings, then Networking; the microphone needs https. Deploys are manual: `railway up --service <web or brain>` from `main`. A database is not needed yet: the app stores data in the browser.
 
 ## What a market release needs
 
