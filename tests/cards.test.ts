@@ -16,6 +16,29 @@ beforeEach(async () => {
 });
 const say = (t: string) => conv.handleAsync(t);
 
+describe('the order list card', () => {
+  it('groups the medicines under each supplier, and the line says only how many', async () => {
+    store.setLang('en');
+    const r = await say('order list');
+    const open = store.getState().orders.filter((o) => o.status === 'open');
+    const sups = new Set(open.map((o) => o.supplierId));
+    expect(r.text).toMatch(new RegExp(`^${open.length} medicines in the order book, from ${sups.size} suppliers\\.`));
+    expect(r.text).not.toContain('Lakshmi');
+    expect(r.text).toMatch(/Shall I send it\?$/);
+    expect(r.card?.kind).toBe('list');
+    if (r.card?.kind !== 'list') return;
+    const groups = r.card.rows.map((x) => x.group);
+    expect(new Set(groups).size).toBe(sups.size);
+    expect(groups.every((g, i) => i === 0 || g === groups[i - 1] || !groups.slice(0, i).includes(g))).toBe(true);
+    expect(r.card.rows.find((x) => x.name === 'Zincovit')).toMatchObject({ group: 'Lakshmi Traders', detail: '10 strips' });
+  });
+  it('says it in Hindi too', async () => {
+    const r = await say('ऑर्डर लिस्ट');
+    expect(r.text).toMatch(/^ऑर्डर बुक में \d+ दवाएं हैं, \d+ सप्लायर से।/);
+    expect(r.text).not.toContain('लक्ष्मी');
+  });
+});
+
 describe('a bill card', () => {
   it('the bill so far is a table whose rows and total match the open bill', async () => {
     await say('दो पत्ते डोलो');

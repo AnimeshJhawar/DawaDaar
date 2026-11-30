@@ -9,7 +9,7 @@ export type Button = { label: string; intent: Intent };
 /** Detail shown under the app's line in the chat (spec Part C). The voice says only the reply's text. */
 export type Card =
   | { kind: 'bill'; rows: { name: string; qty: string; amount: number }[]; total: number; payment?: Payment; for?: string }
-  | { kind: 'list'; title: string; rows: { name: string; detail: string }[] }
+  | { kind: 'list'; title: string; rows: { name: string; detail: string; group?: string }[] }
   | { kind: 'stock'; name: string; qty: string; expiry: string | null; status: 'ok' | 'low' | 'out' }
   | { kind: 'udhaar'; name: string; balance: number }
   | { kind: 'chart'; title: string; bars: { label: string; value: number }[] };

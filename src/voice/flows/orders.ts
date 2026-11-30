@@ -53,17 +53,19 @@ export function orderList(): Reply {
     return reply(`कोई खुला ऑर्डर नहीं है। आज ये माँगी गईं पर नहीं थीं: ${names}। मंगवानी हों तो बोलिए, जैसे "${suggested[0].nameHi} दस पत्ते मंगवाने हैं"।`,
       `There are no open orders. Asked for today but not in stock: ${names}. To order one, say for example "order ten strips of ${suggested[0].name}".`, { nav: 'orders' });
   }
-  const groups = new Map<string, string[]>();
+  // Grouped by supplier, in the order each supplier first appears: the card shows the detail, the voice the count.
+  const groups = new Map<string, { name: string; detail: string }[]>();
   for (const o of open) {
     const m = s.meds.find((x) => x.id === o.medicineId)!;
     const sup = s.suppliers.find((x) => x.id === o.supplierId)?.name ?? L('बिना सप्लायर', 'No supplier');
-    groups.set(sup, [...(groups.get(sup) ?? []), `${name(m)} ${orderQtyLabel(m, o.qty)}`]);
+    groups.set(sup, [...(groups.get(sup) ?? []), { name: name(m), detail: orderQtyLabel(m, o.qty) }]);
   }
   const lg = lang();
-  const said = [...groups.entries()].map(([sup, items]) => L(`${sup} से: ${list(items, lg)}।`, `From ${sup}: ${list(items, lg)}.`)).join(' ');
+  const n = open.length, g = groups.size;
+  const said = L(`ऑर्डर बुक में ${n} ${n === 1 ? 'दवा है' : 'दवाएं हैं'}, ${g} सप्लायर से।`, `${n} ${n === 1 ? 'medicine' : 'medicines'} in the order book, from ${g} ${g === 1 ? 'supplier' : 'suppliers'}.`);
   const sugg = suggested.length ? L(` आज इनकी भी माँग थी: ${list(suggested.map(name), lg)}।`, ` Also asked for today: ${list(suggested.map(name), lg)}.`) : '';
   const ids = open.map((o) => o.id);
-  const message = `${s.shopName} order\n${[...groups.entries()].map(([sup, items]) => `${sup}:\n${items.map((x) => `- ${x}`).join('\n')}`).join('\n')}${suggested.length ? `\nSuggested: ${suggested.map((m) => m.name).join(', ')}` : ''}${MADE_WITH}`;
+  const message = `${s.shopName} order\n${[...groups.entries()].map(([sup, items]) => `${sup}:\n${items.map((x) => `- ${x.name} ${x.detail}`).join('\n')}`).join('\n')}${suggested.length ? `\nSuggested: ${suggested.map((m) => m.name).join(', ')}` : ''}${MADE_WITH}`;
   return confirm(
     () => L(`${said}${sugg} भेज दूँ?`, `${said}${sugg} Shall I send it?`),
     () => {
@@ -75,7 +77,7 @@ export function orderList(): Reply {
       return { ...r, share: `https://wa.me/?text=${encodeURIComponent(message)}` };
     },
     () => reply('ठीक है।', 'OK.', { nav: 'orders' }),
-    () => ({ kind: 'list', title: L('ऑर्डर बुक', 'Order book'), rows: open.map((o) => { const m = s.meds.find((x) => x.id === o.medicineId)!; return { name: name(m), detail: `${orderQtyLabel(m, o.qty)}, ${s.suppliers.find((x) => x.id === o.supplierId)?.name ?? L('बिना सप्लायर', 'No supplier')}` }; }) }),
+    () => ({ kind: 'list', title: L('ऑर्डर बुक', 'Order book'), rows: [...groups.entries()].flatMap(([sup, items]) => items.map((x) => ({ ...x, group: sup }))) }),
   );
 }
 
