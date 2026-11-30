@@ -11,6 +11,8 @@ The name is the old title of the court official who kept the inkstand and wrote 
 
 **https://dawadaar.up.railway.app** in Chrome or Edge (allow the microphone; typing works in every browser).
 
+Or watch a three-minute day at the counter first: **https://www.youtube.com/watch?v=oQfJs5H5Xhw**
+
 It opens on a demo shop, Balaji Medical Store: 40 medicines, a month of sales, 3 suppliers and 4 credit customers.
 Your data stays in your own browser. **More, Reset demo shop** starts it again.
 
