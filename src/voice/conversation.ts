@@ -1,6 +1,6 @@
 import { strengthsOf } from '../domain/catalogue';
 import { ACTION_LINES, ADD_WORDS, AMBIGUOUS_PLACE, CLEAR_PLACE, actionById, matchExample } from '../domain/actions';
-import { canon, interpret, LACK, numbersSaid, rangeAt, relayed, type BillItem, type Intent, type Pending } from '../domain/intents';
+import { canon, interpret, LACK, SYMPTOM, numbersSaid, rangeAt, relayed, type BillItem, type Intent, type Pending } from '../domain/intents';
 import { nearExpiry, stockOf, stockSummary, substitutes, toBase } from '../domain/inventory';
 import { firstNumber, Line, unitOf } from '../domain/line';
 import { readNumber } from '../domain/numbers';
@@ -23,6 +23,7 @@ import { L, cancelButton, example, lang, merge, money, name, orderQtyLabel, pref
 import type { Button, Card, Reply } from './say';
 import { bareName, customerFromAI, onlyName, PRONOUNS, resolveMedicine, saidInLine, screenNamed, withPronouns } from './understanding';
 import { followUp } from './followups';
+import { undoReasonReply } from '../ui/format';
 import { declined, flagOf, fuller, namedInLine, qtySaid, readerLimit, readerOn, readingFromAI, readsEvery, readingOf, readingsFromAI, requestFor, SIMPLE, type Flag, type Reading } from './reader';
 
 export type { Button, Card, Reply, Spot } from './say';
@@ -743,6 +744,8 @@ async function secondLook(text: string, intent: Intent, ask: (r: RouteReq) => Pr
   if (flag === 'unread') return confirm(theirs.ask, theirs.run, () => reply('ठीक है, नहीं किया। दोबारा बोलिए।', 'OK, not done. Please say it again.', { again: true }));
   return either(theirs, mine);
 }
+const symptomReply = () => reply('बीमारी सुनकर दवा मैं नहीं सुझाता, यह डॉक्टर या फ़ार्मासिस्ट तय करते हैं। दवा का नाम बोलिए, मैं जोड़ दूँगा।',
+  "I don't suggest medicines for symptoms; that is the doctor's or pharmacist's call. Say the medicine's name and I'll add it.", { again: true });
 /** "... ऑर्डर बुक में डालूँ? या ... बिल में जोड़ दूं?": two readings of one line, neither done until one is picked. */
 let twoWay: Step | null = null;
 const CANCEL_ONLY = new Set(['kar', 'कर', 'do', 'दो', 'karo', 'करो', 'it', 'please', 'ji', 'जी', 'sab', 'सब'].map(canon));
@@ -1583,6 +1586,23 @@ function routeOnce(i: Intent): Reply {
     case 'bill.send': return sendLastBill();
     case 'bill.remove': store.removeFromBill(i.medicine.id); return prefix(L(`${name(i.medicine)} हटा दी।`, `Removed ${name(i.medicine)}.`), billSummary());
     case 'bill.total': return billSummary();
+    case 'bill.undoLast': {
+      // The store's own undo of the newest saved bill: the bill goes, its stock returns, its credit entry goes.
+      const s = store.getState();
+      // Only today's, as on the screen's list of today's work. The newest one, even if already taken back there: an
+      // older bill is never offered as "the last bill".
+      const a = [...s.activity].reverse().find((x) => x.undo?.kind === 'bill' && x.at >= startOfDay());
+      if (a?.undone) return reply('पिछला बिल पहले ही वापस लिया जा चुका है।', 'The last bill was already taken back.');
+      const op = a?.undo?.kind === 'bill' ? a.undo : null;
+      const bill = op ? s.bills.find((b) => b.id === op.billId) : null;
+      if (!a || !bill) return reply('यहाँ कोई बिल सेव नहीं हुआ जिसे वापस लूं। आज के बिल, बिल वाली स्क्रीन पर हैं।', 'No bill has been saved here to take back. Today\'s bills are on the Bill screen.');
+      const meds = [...new Set(bill.lines.flatMap((l) => { const m = s.meds.find((x) => x.id === l.medicineId); return m ? [m] : []; }))];
+      return confirm(
+        () => L(`पिछला बिल, ${money(bill.total)} (${list(meds.map((m) => m.nameHi), 'hi')}), वापस ले लूं? उसकी दवाएं स्टॉक में लौट जाएंगी।`, `Take back the last bill, ${money(bill.total)} (${list(meds.map((m) => m.name), 'en')})? Its medicines go back to stock.`),
+        () => { const r = store.undo(a.id); return r.ok ? reply('वापस ले लिया।', 'Undone.') : undoReasonReply(r.reasonKey, lang()); },
+        () => reply('ठीक है, बिल रहने दिया।', 'OK, the bill stays.'),
+      );
+    }
     case 'bill.cancel':
       if (!store.getState().openBill.length) { store.setBillFor(null); namedFirst = false; return reply('बिल खाली है।', 'The bill is empty.'); }
       return confirm(() => L('बिल रद्द कर दूं?', 'Cancel this bill?'), () => { store.cancelBill(); return reply('बिल रद्द कर दिया।', 'Bill cancelled.'); }, () => reply('ठीक है, बिल चालू है।', 'OK, the bill stays open.'));
@@ -1746,6 +1766,13 @@ function routeOnce(i: Intent): Reply {
     case 'chat':
       // A thank-you ends the turn, as it would at the counter: no question back, so the mic goes off.
       if (i.kind === 'thanks') return reply('जी, कोई बात नहीं।', "You're welcome.");
+      if (i.kind === 'profit') {
+        // No purchase price is recorded: say so, and give the sales that are known.
+        const n = todayNumbers(store.getState());
+        return reply(`मुनाफ़ा अभी नहीं बता सकता: खरीद के दाम दर्ज नहीं होते। आज ${money(n.sales)} की सेल हुई, ${n.bills} बिल।`,
+          `I can't tell profit yet: purchase prices are not recorded. Today's sales are ${money(n.sales)} from ${n.bills} bills.`);
+      }
+      if (i.kind === 'print') return reply('प्रिंट अभी चालू नहीं है। बिल व्हाट्सऐप पर भेज सकता हूँ: बोलिए "बिल भेज दो"।', 'Printing is not set up yet. I can send the bill on WhatsApp: say "send the bill".');
       if (i.kind === 'can') {
         // A short line to hear, the whole list to read: each job with a line to say for it.
         const jobs: [string, string, string, string][] = [
@@ -1795,9 +1822,11 @@ function routeOnce(i: Intent): Reply {
           () => reply('ठीक है। दूसरी दवा बोलिए।', 'OK. Say another medicine.', { again: true }),
         );
       }
+      // "सिर दर्द की दवा दो" with no medicine read, by the rules or the AI: a medicine is never chosen for a symptom.
       fails++;
       // A third unclear line in a row is talk in the room, not a command: the mic goes off.
       if (fails >= 3) { fails = 0; return letGo(); }
+      if (lineText !== null && new Line(lineText).has(SYMPTOM)) return symptomReply();
       if (fails >= 2) {
         // Never a row of guessed medicines here: a loose sound-alike from a line about something else ("request") is
         // not a medicine the owner meant.

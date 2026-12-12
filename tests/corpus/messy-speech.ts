@@ -41,7 +41,7 @@ export const MESSY: [string, RegExp][] = [
   ['the delivery boy will come at 5', NOT_SHOP],
   ['due amount 500', NOT_SHOP],
   // A symptom is never answered with a medicine
-  ['she wants something for fever 2 strip', NOT_SHOP],
+  ['she wants something for fever 2 strip', /^I don't suggest medicines for symptoms/],
   // Hindi and Hinglish
   ['डोलो के दो पत्ते दे दो', /बिल में जोड़ा: डोलो 650 2 पत्ते/],
   ['सुनीता दीदी का 300 उधार लिख दो', /सुनीता दीदी, ₹300 उधार लिख दूं\?/],

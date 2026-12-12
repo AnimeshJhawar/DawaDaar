@@ -55,7 +55,7 @@ export default function Home() {
           <button onClick={openAssistant} aria-label={L('बोलिए', 'Tap and talk')} title={L('बोलिए', 'Tap and talk')} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-saffron text-saffron-ink md:h-14 md:w-14"><Mic size={24} /></button>
           <div className="min-w-0 flex-1">
             <p className="truncate text-lg font-bold leading-tight">{L('बोलकर काम करें', 'Talk to DawaDaar')}</p>
-            <p className="truncate text-sm text-muted">{L('बिल, स्टॉक या उधार, हिंदी या अंग्रेज़ी में', 'Bill, stock or credit, in Hindi or English')}</p>
+            <p className="text-sm text-muted">{L('बिल, स्टॉक या उधार, हिंदी या अंग्रेज़ी में', 'Bill, stock or credit, in Hindi or English')}</p>
           </div>
           <button onClick={() => tryLine(hi ? 'आज का हिसाब' : "today's summary")} aria-label={L('हिसाब सुनिए', 'Hear summary')} title={L('हिसाब सुनिए', 'Hear summary')} className="flex h-11 w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-card font-semibold md:w-auto md:px-4">
             <Volume2 size={18} /><span className="hidden md:inline">{L('हिसाब सुनिए', 'Hear summary')}</span>

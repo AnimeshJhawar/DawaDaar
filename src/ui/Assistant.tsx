@@ -30,6 +30,19 @@ export default function Assistant() {
 
   // Newest at the bottom, also when the slim bar is expanded back into the full chat.
   useEffect(() => { scroller.current?.scrollTo({ top: past ? 0 : scroller.current.scrollHeight }); }, [ui.turns, ui.interim, ui.compact, past]);
+  // The answer buttons, the typing box and a notice appear after the reply and take room from the chat, which would
+  // leave the newest reply below the fold on a phone. When the chat's box changes size, it stays at the newest line,
+  // unless the owner had scrolled up to read. (The slim bar has no chat box: it is found again when expanded.)
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || past || typeof ResizeObserver === 'undefined') return;
+    let atEnd = true;
+    const onScroll = () => { atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 48; };
+    const ro = new ResizeObserver(() => { if (atEnd) el.scrollTo({ top: el.scrollHeight }); });
+    el.addEventListener('scroll', onScroll, { passive: true });
+    ro.observe(el);
+    return () => { ro.disconnect(); el.removeEventListener('scroll', onScroll); };
+  }, [past, open, ui.compact]);
   // A new line, or the panel closing, comes back to the conversation going on.
   useEffect(() => { setPast(false); }, [ui.turns, open]);
   useEffect(() => { if (ui.status === 'typing') setShowType(true); if (ui.status === 'closed') setShowType(false); }, [ui.status]);

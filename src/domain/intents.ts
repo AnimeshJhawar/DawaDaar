@@ -73,7 +73,9 @@ export type Intent =
   | { type: 'qty'; qty: number; unit: SaleUnit }
   | { type: 'reply'; inStock: boolean }
   | { type: 'name'; name: string }
-  | { type: 'chat'; kind: 'greet' | 'thanks' | 'who' | 'can' | 'which' | 'splitPay' }
+  | { type: 'chat'; kind: 'greet' | 'thanks' | 'who' | 'can' | 'which' | 'splitPay' | 'profit' | 'print' }
+  /** "delete the last bill": the last bill saved, taken back on a yes. */
+  | { type: 'bill.undoLast' }
   /** Send the customer their last bill (WhatsApp). */
   | { type: 'bill.send' }
   | { type: 'brief' }
@@ -209,6 +211,21 @@ const THIS_BILL = N(['ये', 'यह', 'ye', 'yeh', 'इस', 'is', 'this', '�
  *  दो"; "order karna hai matlab dolo ke 10 patte"), so they take nothing back here. */
 const TAKE_BACK = /(?:\s|,)+(?:नहीं नहीं|नही नही|अरे नहीं|अरे नही|नहीं रुको|नहीं रुक|nahi nahi|nahin nahin|arre nahi|arey nahi|nahi ruko|nahi ruk|(?:sorry |no wait |actually )?make (?:that|it)|no wait|scratch that)(?:\s|,)+/i;
 const ALSO = N(['भी', 'bhi', 'also', 'too']);
+const ORDER_ASK = N(['क्या मंगवाना', 'क्या मंगाना', 'kya mangwana', 'kya mangana']);
+const BILL_COUNT = N(['how many bills', 'number of bills', 'kitne bill', 'कितने बिल', 'bill kitne', 'बिल कितने']);
+const OWES_MOST = N(['owes the most', 'owes most', 'who owes']);
+// No purchase price is recorded, so profit is answered honestly, never guessed.
+const PROFIT = N(['profit', 'मुनाफ़ा', 'मुनाफा', 'munafa', 'munaafa', 'margin', 'मार्जिन', 'प्रॉफिट', 'प्रोफिट']);
+// No printer is wired in: printing is answered with the WhatsApp send that exists.
+const PRINT = N(['print', 'प्रिंट', 'printout', 'प्रिंटआउट', 'छाप', 'chhap']);
+// A symptom with no medicine named, where the app would otherwise show the generic menu: it never chooses a medicine for an illness.
+export const SYMPTOM = N(['sir dard', 'सिर दर्द', 'sar dard', 'सर दर्द', 'headache', 'bukhar', 'bukhaar', 'बुखार', 'fever', 'khansi', 'खांसी', 'खाँसी', 'cough', 'zukam', 'jukam', 'जुकाम', 'ज़ुकाम',
+  'pet dard', 'पेट दर्द', 'stomach ache', 'stomach pain', 'loose motion', 'दस्त', 'dast', 'ulti', 'उल्टी', 'vomiting', 'badan dard', 'बदन दर्द', 'body pain', 'dard ki dawai', 'दर्द की दवा']);
+const PREVIOUS = N(['पिछला', 'पिछली', 'pichla', 'pichhla', 'pichli', 'previous']);
+const UNDO_BILL = N(['delete', 'डिलीट', 'हटा', 'hata', 'हटाओ', 'hatao', 'मिटा', 'mita', 'मिटाओ', 'mitao', 'remove', 'undo']);
+const NOT_DONE = N(['मत', 'mat', "don't", 'dont', 'नहीं', 'nahi', 'nahin', 'not']);
+/** "है" said alone after a medicine's name: "डोलो है?" */
+const HAI = new Set(N(['है', 'हैं', 'hai', 'hain']));
 const RUPEES = N(['रुपये', 'रुपए', 'रुपया', 'rupaye', 'rupees', 'rupee', 'rs']);
 /** The line with what was taken back replaced, or null when it takes nothing back. Two shapes only:
  *  a new count right after the take-back word replaces the count said before it, and the line is read again
@@ -800,6 +817,10 @@ function withMedicine(line: Line, match: MedMatch, supplierSaid = false): Intent
   // "zincovit aayi kya": asking whether it came is a stock question, not a missed sale.
   if (askedIfArrived(line)) return each((m) => ({ type: 'ask.stock', medicine: m }));
   if (line.has(W.stockQ) && !line.has(N(['not available', 'unavailable', 'nahi available', 'available nahi', 'available नहीं']))) return each((m) => ({ type: 'ask.stock', medicine: m }));
+  // "डोलो है?": only the name and "है" is asking whether it is there, never a sale of one strip. A sound-alike ("loser
+  // hai") is not, nor a name after a lead-in ("accha loser hai", "loser hai tu" is talk): those stay a sale that is
+  // asked about first.
+  if (sure && heardWords === line.tokens.length && 'used' in match && line.tokens.length > match.used.size && line.tokens.every((w, i) => match.used.has(i) || HAI.has(w))) return each((m) => ({ type: 'ask.stock', medicine: m }));
   // A missed sale is said as one: "नहीं है", "नहीं मिला", "मांगा था", "miss". A bare "नहीं" is not one ("डोलो नहीं",
   // "डोलो नहीं देना", "नहीं बिकता"), nor a line told not to ("miss mat karo"), nor one about need ("ज़रूरत नहीं").
   // English "no zincovit" (we have none) is one too.
@@ -902,8 +923,12 @@ const PRICE = N(['कितने का', 'कितने की', 'कित�
   // "how much is dolo": the price; "how much dolo is left" (below) is the stock.
   'how much is', 'how much does', 'how much for', 'how much it costs']);
 const LEFT_ASKED = N(['left', 'remaining', 'in stock', 'बचा', 'बची', 'बचे', 'bacha', 'bachi', 'bache', 'stock', 'स्टॉक']);
+/** How many words the line had as heard, before a lead-in ("accha", "हाँ तो") was set aside. */
+let heardWords = -1;
 export function interpret(heardLine: string, ctx: ParseCtx): Intent {
-  const i = interpretHeard(heardLine, ctx);
+  heardWords = new Line(heardLine).tokens.length;
+  let i: Intent;
+  try { i = interpretHeard(heardLine, ctx); } finally { heardWords = -1; }
   if (i.type === 'ask.stock' && !ctx.pending && new Line(heardLine).has(PRICE) && !new Line(heardLine).has(LEFT_ASKED)) return { ...i, price: true };
   // "डोलो कब तक आएगा", "when will dolo come": asked about one medicine's coming. Its stock is the answer (an open order
   // for it is said there); nothing is recorded.
@@ -1152,6 +1177,8 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
   // "put fifteen strips of Montair 10 on the order list" adds to the list; it does not ask to see it.
   const adds = !!firstNumber(line) && findMedicine(line.tokens, ctx.meds).status !== 'none' && line.has(N(['add', 'put', 'daal', 'dal', 'डाल', 'डालो', 'जोड़ो', 'jodo', 'चढ़ा', 'chadha', 'लिख', 'likh'])) && !line.has(N(['क्या', 'kya', 'is', 'are']));
   if (line.has(W.orderListQ) || (line.has(W.list) && line.has(W.orderW) && !adds)) return { type: 'order.list' };
+  // "आज क्या मंगवाना है": the order list, when no medicine or customer is named ("sharma ji ne kya mangwana tha" is not).
+  if (line.has(ORDER_ASK) && findMedicine(line.tokens, ctx.meds).status === 'none' && !customerName(line) && !customerIn(line, ctx.customers)) return { type: 'order.list' };
   if (line.has(W.requestsW)) return { type: 'requests' };
   // "आज का हिसाब" is the day; "शर्मा जी का हिसाब" is Sharma ji's account; "डोलो का हिसाब" is neither.
   // "aaj ka brief do": a दो that ends the line is the verb, not two.
@@ -1175,6 +1202,17 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
   if (line.size <= 4 && line.tokens.every((t) => BARE.has(t)) && (line.has(W.yes) || line.has(W.no))) return { type: line.has(W.no) ? 'no' : 'yes' };
   // "what can you do", "features batao": what it does, with examples.
   if (line.has(CAN_DO)) return { type: 'chat', kind: 'can' };
+  // Whole-shop questions that name no medicine: how many bills, who owes most, profit, taking back the last bill.
+  if (findMedicine(line.tokens, ctx.meds).status === 'none' && !firstNumber(line)) {
+    if (line.has(BILL_COUNT)) return { type: 'ask.sales', period: 'today' };
+    if (line.has(OWES_MOST)) return { type: 'ask.udhaarAll' };
+    if (line.has(PROFIT)) return { type: 'chat', kind: 'profit' };
+    if (line.has(PRINT)) return { type: 'chat', kind: 'print' };
+    // Only "last bill" / "पिछला बिल" said together is a saved bill: "is bill ko cancel karo last wala" is the open one,
+    // "bill ka last item" a line on it. "pichla bill wapas bhej do" sends it again; "delete nahi karna" is told not to.
+    const lastBill = line.tokens.some((w, k) => (W.last.includes(w) || PREVIOUS.includes(w)) && W.bill.includes(line.tokens[k + 1] ?? ''));
+    if (lastBill && (line.has(W.cancel) || line.has(UNDO_BILL)) && !line.has(W.send) && !line.has(NOT_DONE)) return { type: 'bill.undoLast' };
+  }
   // "दवा", "पत्ता", "medicine" alone: ask which one.
   if (line.size <= 2 && line.tokens.every((t) => GENERIC.has(t) || BARE.has(t))) return { type: 'chat', kind: 'which' };
   // "बिल भेज दो", "send the bill", "व्हाट्सएप पर भेज दो" (not the order list): the customer's last bill.
