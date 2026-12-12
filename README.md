@@ -99,7 +99,7 @@ npm ci
 npm test
 ```
 
-About 1,550 tests (Vitest): the parser, the store, the conversation and the voice session, plus blind red-team counter
+About 3,100 tests (Vitest): the parser, the store, the conversation and the voice session, plus blind red-team counter
 lines and a 2,000-line safety fuzz (money and stock never change without a yes). Red-team reports: `npm run
 eval:redteam` and `npm run eval:redteam4`; every case is in [docs/test-cases.md](docs/test-cases.md).
 
