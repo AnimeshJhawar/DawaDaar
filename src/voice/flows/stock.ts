@@ -2,7 +2,7 @@
 
 import { parseExpiry, type Intent } from '../../domain/intents';
 import { MONTHS } from '../../domain/vocabulary';
-import { expiryProblem, stockOf, toBase } from '../../domain/inventory';
+import { expiryProblem, monthKey, stockOf, toBase } from '../../domain/inventory';
 import { matchName, normalize, wordScore } from '../../domain/match';
 import type { Medicine } from '../../domain/types';
 import * as store from '../../store/store';
@@ -17,7 +17,8 @@ export function stockout(m: Medicine): Reply {
   const done = () => reply(`${m.nameHi} का स्टॉक खत्म नोट किया।`, `Noted: ${m.name} is out of stock.`);
   if (q === 0) { store.recordStockout(m.id, false); return done(); }
   return confirm(
-    () => L(`स्टॉक में ${qtyLabel(m, q)} दिख रहे हैं, शून्य कर दूं?`, `Stock shows ${qtyLabel(m, q)}. Set it to zero?`),
+    // The question names the medicine: the yes is to zeroing that one.
+    () => L(`${m.nameHi} के ${qtyLabel(m, q)} स्टॉक में दिख रहे हैं, शून्य कर दूं?`, `Stock shows ${qtyLabel(m, q)} of ${m.name}. Set it to zero?`),
     () => { store.recordStockout(m.id, true); return done(); },
     // "नहीं": the count stays and nothing is noted, and it says so.
     () => reply(`ठीक है, स्टॉक ${qtyLabel(m, q)} ही रहने दिया।`, `OK, stock left at ${qtyLabel(m, q)}.`),
@@ -71,7 +72,7 @@ export function stockInFlow(i: Extract<Intent, { type: 'stockin' }>): Reply {
 
 function stockInSteps(d: StockInDraft): Reply {
   const m = d.medicine;
-  if (d.qtyBase === null) return askQty(m, (qty, unit) => { d.qtyBase = toBase(m, qty, unit); return stockInSteps(d); });
+  if (d.qtyBase === null) return askQty(m, (qty, unit) => { d.qtyBase = toBase(m, qty, unit); return stockInSteps(d); }, true);
   if (!d.supplierId && m.defaultSupplierId) {
     const sup = store.getState().suppliers.find((x) => x.id === m.defaultSupplierId);
     if (sup) { d.supplierId = sup.id; d.supplierName = sup.name; }
@@ -106,6 +107,9 @@ function stockInSteps(d: StockInDraft): Reply {
   }
   const problem = expiryProblem(d.expiry);
   if (problem === 'expired') {
+    // This month's stock is refused too, but it has not expired yet: said as it is.
+    if (d.expiry === monthKey(new Date())) return reply(`यह माल इसी महीने (${monthText(d.expiry)}) एक्सपायर हो रहा है, स्टॉक में नहीं जोड़ा। सप्लायर को वापस कीजिए।`,
+      `This stock expires this month (${monthText(d.expiry)}), so it was not added. Please return it to the supplier.`);
     return reply(`यह माल ${monthText(d.expiry)} में एक्सपायर हो चुका है, स्टॉक में नहीं जोड़ा। सप्लायर को वापस कीजिए।`,
       `This stock expired in ${monthText(d.expiry)}, so it was not added. Please return it to the supplier.`);
   }

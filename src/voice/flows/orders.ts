@@ -1,8 +1,9 @@
 // The order book and customer refill requests.
 
+import { orderSuggestions } from '../../domain/missed';
 import type { Medicine, OrderLine } from '../../domain/types';
 import * as store from '../../store/store';
-import { L, lang, name, orderQtyLabel, prefix, reply, startOfDay, supplierOrderLink } from '../say';
+import { L, lang, name, orderQtyLabel, prefix, reply, supplierOrderLink } from '../say';
 import type { Reply } from '../say';
 import { ask, askQty, clearPending, confirm } from '../conversation';
 import { list } from '../spoken';
@@ -45,8 +46,8 @@ export function orderFlow(m: Medicine, qty: number | null, readBack = false, sup
 export function orderList(): Reply {
   const s = store.getState();
   const open = s.orders.filter((o) => o.status === 'open');
-  const ordered = new Set(open.map((o) => o.medicineId));
-  const suggested = [...new Set(s.demand.filter((d) => d.at >= startOfDay() && !ordered.has(d.medicineId)).map((d) => d.medicineId))].map((id) => s.meds.find((m) => m.id === id)!).filter(Boolean);
+  // Said aloud: only today's misses not already ordered (the screen shows the full ranked list).
+  const suggested = orderSuggestions(s).filter((x) => x.why === 'today').map((x) => x.medicine);
   if (!open.length && !suggested.length) return reply('ऑर्डर लिस्ट खाली है।', 'The order list is empty.', { nav: 'orders' });
   if (!open.length) {
     const names = list(suggested.map(name), lang());

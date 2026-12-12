@@ -4,7 +4,7 @@ import type { Unit } from '../../domain/types';
 import { t } from '../../i18n/strings';
 import { addMedicine, useAppState } from '../../store/store';
 import { checkName } from '../../voice/catalogueLoader';
-import { applyReply, closeForm, openForm } from '../ui';
+import { closeForm, openForm, screenReply } from '../ui';
 import { Select } from '../Select';
 import { Field, inputCls } from './Field';
 
@@ -60,12 +60,12 @@ export default function MedicineForm({ prefill }: { prefill: Record<string, stri
     e.preventDefault();
     if (!ok) return;
     const m = addMedicine({ name: f.name.trim(), nameHi: f.nameHi.trim() || f.name.trim(), salt: f.salt.trim(), saltHi: f.saltHi.trim(), unit: f.unit, packSize: f.unit === 'strip' ? f.packSize : 1, mrp: f.mrp, reorderLevel: f.reorderLevel, defaultSupplierId: f.supplierId || null });
-    applyReply({ text: lang === 'hi' ? `${m.nameHi} जोड़ दी। अब माल चढ़ाइए।` : `Added ${m.name}. Now add its stock.`, buttons: [] });
+    screenReply({ text: lang === 'hi' ? `${m.nameHi} जोड़ दी। अब माल चढ़ाइए।` : `Added ${m.name}. Now add its stock.`, buttons: [] });
     openForm({ kind: 'stockin', prefill: { medicineId: m.id } });
   }
 
   return (
-    <form onSubmit={save} className="space-y-3 rounded-2xl border-2 border-green bg-card p-4">
+    <form onSubmit={save} className="space-y-3 rounded-2xl border border-line bg-card p-4">
       <h2 className="text-lg font-bold">{t('newMedicine', lang)}</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t('nameEn', lang)}><input required value={f.name} onChange={set('name')} className={inputCls} placeholder="Dolo 650" /></Field>

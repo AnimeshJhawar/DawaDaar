@@ -1,6 +1,6 @@
 // Home: white first, orange only for voice,
 // the day's numbers, what needs attention, and recent bills with the ones made by voice marked.
-import { ChevronRight, Mic, Plus, Receipt, Volume2 } from 'lucide-react';
+import { ChevronRight, Mic, Plus, ReceiptIndianRupee, Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import { nearExpiry, stockSummary } from '../../domain/inventory';
 import { todayNumbers } from '../../domain/today';
@@ -34,13 +34,13 @@ export default function Home() {
     { key: 'low', count: short.length, title: L('कम स्टॉक', 'Low stock'), sub: some(short), action: L('मंगवाएं', 'Reorder'), tone: 'bg-danger/10 text-danger', go: () => setScreen('stock', 'low') },
     { key: 'exp', count: expiring.length, title: L('60 दिन में एक्सपायर', 'Expiring in 60 days'), sub: L(`${expiring.length} बैच`, `${expiring.length} ${expiring.length === 1 ? 'batch' : 'batches'}`), action: L('देखें', 'Review'), tone: 'bg-amber/10 text-amber', go: () => setScreen('stock', 'expiring') },
     { key: 'missed', count: missedMeds.length, title: L('आज छूटी बिक्री', 'Missed sales today'), sub: some(missedMeds), action: L('ऑर्डर में डालें', 'Add to order'), tone: 'bg-line text-ink', go: () => setScreen('orders') },
-    { key: 'orders', count: open.length, title: L('खुले ऑर्डर', 'Open orders'), sub: L(`${suppliers} सप्लायर से`, `From ${suppliers} ${suppliers === 1 ? 'supplier' : 'suppliers'}`), action: L('देखें', 'Track'), tone: 'bg-blue/10 text-blue', go: () => setScreen('orders') },
+    { key: 'orders', count: open.length, title: L('खुले ऑर्डर', 'Open orders'), sub: L(`${suppliers} सप्लायर से`, `From ${suppliers} ${suppliers === 1 ? 'supplier' : 'suppliers'}`), action: L('देखें', 'Track'), tone: 'bg-line text-ink', go: () => setScreen('orders') },
   ].filter((r) => r.count > 0);
   const [allRows, setAllRows] = useState(false);
   const examples = HOME_EXAMPLES.map((e) => (hi ? e.hi : e.en));
   const recent = s.bills.slice(-6).reverse();
   const time = (at: number) => new Date(at).toLocaleTimeString(hi ? 'hi-IN' : 'en-IN', { hour: 'numeric', minute: '2-digit' });
-  const pay = { cash: [L('नकद', 'Cash'), 'bg-line text-ink'], upi: ['UPI', 'bg-green/10 text-green'], udhaar: [L('उधार', 'Credit'), 'bg-blue/10 text-blue'] } as const;
+  const pay = { cash: [L('नकद', 'Cash'), 'bg-line text-ink'], upi: ['UPI', 'bg-line text-ink'], udhaar: [L('उधार', 'Credit'), 'bg-line text-ink'] } as const;
 
   return (
     <div className="space-y-4">
@@ -52,11 +52,10 @@ export default function Home() {
       {/* Voice: visible, not a banner. Orange is only ever voice. */}
       <section className="rounded-2xl border border-saffron/40 bg-saffron/10 p-3 md:p-4">
         <div className="flex items-center gap-3">
-          <button onClick={openAssistant} aria-label={L('बोलिए', 'Tap and talk')} title={L('बोलिए', 'Tap and talk')} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-saffron text-saffron-ink shadow ring-4 ring-saffron/25 md:h-14 md:w-14"><Mic size={24} /></button>
+          <button onClick={openAssistant} aria-label={L('बोलिए', 'Tap and talk')} title={L('बोलिए', 'Tap and talk')} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-saffron text-saffron-ink md:h-14 md:w-14"><Mic size={24} /></button>
           <div className="min-w-0 flex-1">
             <p className="truncate text-lg font-bold leading-tight">{L('बोलकर काम करें', 'Talk to DawaDaar')}</p>
-            <p className="truncate text-sm text-muted md:hidden">{L('बिल, स्टॉक या उधार, हिंदी या अंग्रेज़ी में', 'Bill, stock or credit, in Hindi or English')}</p>
-            <p className="hidden text-sm text-muted md:block">{L('माइक दबाएं, या Space दबाए रखें (दो बार दबाएं तो सुनता रहूँगा, एक बार दबाएं तो बंद)। हिंदी, अंग्रेज़ी या दोनों मिलाकर। सेव से पहले पढ़कर सुनाऊँगा।', 'Tap the mic, or hold Space to talk (tap it twice to keep listening, once to stop). Hindi, English or both mixed. I read it back before saving.')}</p>
+            <p className="truncate text-sm text-muted">{L('बिल, स्टॉक या उधार, हिंदी या अंग्रेज़ी में', 'Bill, stock or credit, in Hindi or English')}</p>
           </div>
           <button onClick={() => tryLine(hi ? 'आज का हिसाब' : "today's summary")} aria-label={L('हिसाब सुनिए', 'Hear summary')} title={L('हिसाब सुनिए', 'Hear summary')} className="flex h-11 w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-card font-semibold md:w-auto md:px-4">
             <Volume2 size={18} /><span className="hidden md:inline">{L('हिसाब सुनिए', 'Hear summary')}</span>
@@ -80,7 +79,7 @@ export default function Home() {
           </div>
           <Stat label={L('बिल', 'Bills')} value={String(n.bills)} sub={L(`${n.byVoice} बोलकर`, `${n.byVoice} by voice`)} />
           <Stat label={L('उधार बाकी', 'Credit due')} value={money(n.udhaarDue)} sub={L(`${n.udhaarCustomers} ग्राहक`, `${n.udhaarCustomers} customers`)} />
-          <Stat label={L('छूटी बिक्री', 'Missed sales')} value={String(n.missed)} sub={L('स्टॉक में नहीं', 'Not in stock')} subTone="text-danger" />
+          <Stat label={L('छूटी बिक्री', 'Missed sales')} value={money(n.missedValue)} sub={L(`${n.missed} बार, स्टॉक में नहीं था`, `${n.missed} asked, not in stock`)} subTone="text-danger" />
           <div className="col-span-2 bg-card p-3 md:col-span-1 md:p-4">
             <button onClick={() => setScreen('bill')} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-green px-5 font-semibold text-green-ink md:w-auto"><Plus size={20} />{L('नया बिल', 'New bill')}</button>
           </div>
@@ -92,7 +91,7 @@ export default function Home() {
           <header className="flex items-baseline justify-between px-4 pb-2 pt-3">
             <h2 className="font-bold">{L('ध्यान दें', 'Needs attention')}</h2>
             {rows.length > 3 && !allRows
-              ? <button onClick={() => setAllRows(true)} className="text-sm font-semibold text-green lg:hidden">{L('सब देखें', 'See all')}</button>
+              ? <button onClick={() => setAllRows(true)} className="text-sm font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-ink lg:hidden">{L('सब देखें', 'See all')}</button>
               : null}
             <span className="hidden text-sm text-muted lg:inline">{L(`${rows.reduce((a, r) => a + r.count, 0)} चीज़ें`, `${rows.reduce((a, r) => a + r.count, 0)} items`)}</span>
           </header>
@@ -103,7 +102,7 @@ export default function Home() {
                 <button onClick={r.go} className="flex w-full items-center gap-3 px-4 py-3 text-left">
                   <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg font-bold ${r.tone}`}>{r.count}</span>
                   <span className="min-w-0 flex-1"><span className="block font-semibold">{r.title}</span><span className="block truncate text-sm text-muted">{r.sub}</span></span>
-                  <span className="hidden text-sm font-semibold text-green lg:inline">{r.action}</span>
+                  <span className="hidden text-sm font-semibold text-muted lg:inline">{r.action}</span>
                   <ChevronRight size={18} className="text-muted lg:hidden" />
                 </button>
               </li>
@@ -114,7 +113,7 @@ export default function Home() {
         <section className="min-w-0 rounded-2xl border border-line bg-card">
           <header className="flex items-baseline justify-between px-4 pb-2 pt-3">
             <h2 className="font-bold">{L('हाल के बिल', 'Recent activity')}</h2>
-            <button onClick={() => setScreen('bill')} className="text-sm font-semibold text-green">{L('सब देखें', 'View all')}</button>
+            <button onClick={() => setScreen('bill')} className="text-sm font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-ink">{L('सब देखें', 'View all')}</button>
           </header>
           {recent.length === 0 && <p className="px-4 pb-4 text-muted">{L('आज अभी कोई बिल नहीं।', 'No bills yet.')}</p>}
           <ul>
@@ -124,7 +123,7 @@ export default function Home() {
               const [chip, tone] = pay[b.payment];
               return (
                 <li key={b.id} className="flex items-center gap-3 border-t border-line px-4 py-2.5">
-                  {b.byVoice ? <Mic size={18} className="shrink-0 text-saffron" aria-label={L('बोलकर बना', 'made by voice')} /> : <Receipt size={18} className="shrink-0 text-muted" />}
+                  {b.byVoice ? <Mic size={18} className="shrink-0 text-saffron" aria-label={L('बोलकर बना', 'made by voice')} /> : <ReceiptIndianRupee size={18} className="shrink-0 text-muted" />}
                   <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{who}</span><span className="block truncate text-sm text-muted">{some(items)}</span></span>
                   <span className="hidden text-sm text-muted sm:inline">{time(b.at)}</span>
                   <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${tone}`}>{chip}</span>

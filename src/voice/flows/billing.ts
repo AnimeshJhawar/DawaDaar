@@ -7,7 +7,8 @@ import type { Medicine, SaleUnit } from '../../domain/types';
 import * as store from '../../store/store';
 import { L, money, name, prefix, qtyLabel, reply } from '../say';
 import type { Card, Reply } from '../say';
-import { askText, confirm, ifSure, isVoiceSession } from '../conversation';
+import { askText, confirm, ifSureQty, isVoiceSession } from '../conversation';
+import { onlyPointing } from '../understanding';
 
 // ---------- billing ----------
 const available = (medId: string) => {
@@ -19,46 +20,50 @@ const unitFor = (m: Medicine, qtyBase: number): SaleUnit => (m.unit !== 'strip' 
 /** Big numbers are where speech goes wrong most (पांच vs पचास), so they are read back first. */
 const isBig = (qty: number, unit: SaleUnit) => (unit === 'tablet' ? qty >= 50 : qty >= 20);
 
-export function addItems(items: BillItem[], k: number, bigOk = false): Reply {
-  if (k >= items.length) return billSummary(true);
+/** subs: same-salt medicines given in place of short ones so far, read back with what was asked for. */
+export function addItems(items: BillItem[], k: number, bigOk = false, subs: string[] = []): Reply {
+  if (k >= items.length) return billSummary(true, [...items.map((x) => x.medicine.id), ...subs]);
   const item = items[k];
   const m = item.medicine;
-  const next = () => addItems(items, k + 1);
+  const next = (sub?: string) => addItems(items, k + 1, false, sub ? [...subs, sub] : subs);
   if (!bigOk && !item.readBack && isBig(item.qty, item.unit)) {
     return confirm(
       () => L(`${m.nameHi}, ${qtyLabel(m, toBase(m, item.qty, item.unit))}? सही है?`, `${m.name}, ${qtyLabel(m, toBase(m, item.qty, item.unit))}? Is that right?`),
-      () => addItems(items, k, true),
+      () => addItems(items, k, true, subs),
       () => prefix(L(`ठीक है, ${m.nameHi} नहीं जोड़ी।`, `OK, ${m.name} not added.`), next()),
     );
   }
-  return ifSure(m, item.sure, () => {
+  return ifSureQty(m, item.sure, () => {
     const want = toBase(m, item.qty, item.unit);
     const avail = available(m.id);
     if (avail >= want) { store.addToBill(m.id, want, item.unit); const r = next(); return { ...r, spot: r.spot ?? { kind: 'bill', id: m.id } }; }
     if (avail > 0) {
       return confirm(
         () => L(`${m.nameHi} सिर्फ ${qtyLabel(m, avail)} है, ${qtyLabel(m, avail)} दे दूं?`, `Only ${qtyLabel(m, avail)} of ${m.name} left. Give ${qtyLabel(m, avail)}?`),
-        () => { store.addToBill(m.id, avail, unitFor(m, avail)); store.recordDemand(m.id, want - avail, 'bill'); return afterShort(m, want - avail, next); },
-        () => { store.recordDemand(m.id, want, 'bill'); return afterShort(m, want, next); },
+        () => { store.addToBill(m.id, avail, unitFor(m, avail)); const d = store.recordDemand(m.id, want - avail, 'bill'); return afterShort(m, want - avail, d.id, next); },
+        () => { const d = store.recordDemand(m.id, want, 'bill'); return afterShort(m, want, d.id, next); },
       );
     }
-    store.recordDemand(m.id, want, 'bill');
-    return prefix(L(`${m.nameHi} नहीं है, मिस नोट किया।`, `${m.name} is out of stock, noted as missed.`), afterShort(m, want, next));
-  });
+    const d = store.recordDemand(m.id, want, 'bill');
+    return prefix(L(`${m.nameHi} नहीं है, मिस नोट किया।`, `${m.name} is out of stock, noted as missed.`), afterShort(m, want, d.id, next));
+  }, (qty, unit) => addItems([...items.slice(0, k), { ...item, qty, unit: unit ?? item.unit, sure: true }, ...items.slice(k + 1)], k, false, subs));
 }
 
-/** After a shortfall: offer a same-salt substitute that is in stock, then offer to add the medicine to the order book. */
-function afterShort(m: Medicine, missing: number, next: () => Reply): Reply {
+/**
+ * After a shortfall: offer a same-salt substitute that is in stock, then offer to add the medicine to the order book.
+ * Whether the substitute was taken is kept on the missed sale (demandId), quietly: the reply does not say it.
+ */
+function afterShort(m: Medicine, missing: number, demandId: string, next: (sub?: string) => Reply): Reply {
   const s = store.getState();
   const sub = substitutes(m, s.meds, s.batches).find((x) => available(x.id) > 0);
   if (sub) {
     return confirm(
       () => L(`${sub.nameHi} है, वो दे दूं?`, `${sub.name} is in stock. Give that instead?`),
-      () => { const give = Math.min(missing, available(sub.id)); store.addToBill(sub.id, give, unitFor(sub, give)); return offerOrder(m, next); },
-      () => offerOrder(m, next),
+      () => { const give = Math.min(missing, available(sub.id)); store.addToBill(sub.id, give, unitFor(sub, give)); store.noteSubstitute(demandId, sub.id, true); return offerOrder(m, () => next(sub.id)); },
+      () => { store.noteSubstitute(demandId, sub.id, false); return offerOrder(m, () => next()); },
     );
   }
-  return offerOrder(m, next);
+  return offerOrder(m, () => next());
 }
 function offerOrder(m: Medicine, next: () => Reply): Reply {
   if (store.getState().orders.some((o) => o.medicineId === m.id && o.status === 'open')) return next();
@@ -81,16 +86,24 @@ export function meaningAnswer(item: BillItem): Reply {
   return { text, buttons: [{ label: L('बिल में जोड़ें', 'Add to bill'), intent: { type: 'bill.add', items: [{ ...item, sure: true }] } }] };
 }
 
-/** added: the reply to adding something, which says so and asks how it was paid. */
-export function billSummary(added = false): Reply {
+/**
+ * added: the reply to adding something, which says so and asks how it was paid. addedIds: the medicines just
+ * added; only they are said, as a helper would, and how to finish is said only on the bill's first add.
+ */
+export function billSummary(added = false, addedIds: string[] = []): Reply {
   const s = store.getState();
   if (!s.openBill.length) return reply('बिल खाली है।', 'The bill is empty.', { nav: 'bill' });
-  const lines = s.openBill.map((l) => { const m = s.meds.find((x) => x.id === l.medicineId)!; return `${name(m)} ${qtyLabel(m, l.qty)}`; }).join(', ');
+  const said = (ls: typeof s.openBill) => ls.map((l) => { const m = s.meds.find((x) => x.id === l.medicineId)!; return `${name(m)} ${qtyLabel(m, l.qty)}`; }).join(', ');
+  const lines = said(s.openBill);
   const total = store.openBillTotal();
   // Whose bill it is, when it has a name: the owner said it, so it is said back.
   const who = s.billFor;
+  const justAdded = s.openBill.filter((l) => addedIds.includes(l.medicineId));
+  const later = justAdded.length > 0 && justAdded.length < s.openBill.length;
   return {
-    text: added
+    text: added && later
+      ? L(`${who ? `${who} के ` : ''}बिल में जोड़ा: ${said(justAdded)}। कुल ${money(total)}। और कुछ?`, `Added to ${who ? `${who}'s` : 'the'} bill: ${said(justAdded)}. Total ${money(total)}. Anything else?`)
+      : added
       ? L(`${who ? `${who} के ` : ''}बिल में जोड़ा: ${lines}। कुल ${money(total)}। और कुछ? बिल पूरा करना हो तो बताइए, पैसे कैसे मिले: नकद, UPI या उधार।`, `Added to ${who ? `${who}'s` : 'the'} bill: ${lines}. Total ${money(total)}. Anything else? To finish, say how they paid: cash, UPI or credit.`)
       : L(`बिल: ${lines}। कुल ${money(total)}।`, `Bill: ${lines}. Total ${money(total)}.`),
     buttons: [
@@ -115,6 +128,14 @@ export function withCustomer(spoken: string, then: (customerId: string, who: str
   const s = store.getState();
   const found = matchName(spoken, s.customers);
   if (found) return then(found.id, s.customers.find((c) => c.id === found.id)!.name);
+  // "इनका 200 उधार" with nobody being talked about: a pointing word is not a new customer's name.
+  // "Lakshmi Traders ko 5000 dene hain": the shop's own supplier is never offered as a new customer.
+  const supplier = matchName(spoken, s.suppliers);
+  if (supplier) {
+    const n = s.suppliers.find((x) => x.id === supplier.id)!.name;
+    return reply(`${n} आपके सप्लायर हैं। सप्लायर का हिसाब अभी यहाँ नहीं रखा जाता, कुछ नहीं लिखा।`, `${n} is your supplier. Supplier payments are not kept here yet, so nothing was written.`);
+  }
+  if (onlyPointing(spoken)) return reply('किस ग्राहक का? नाम के साथ दोबारा बोलिए।', 'Which customer? Say it again with the name.', { again: true });
   return confirm(
     () => L(`नया ग्राहक ${spoken}, जोड़ दूं?`, `New customer ${spoken}. Add them?`),
     () => { const c = store.addCustomer(spoken); return then(c.id, c.name); },
@@ -141,7 +162,7 @@ export function pay(payment: Payment, customerName: string | null): Reply {
   customerName ??= billFor;
   if (!customerName) {
     return askText(() => L('किसके खाते में?', 'Whose account?'), (who) => pay('udhaar', who),
-      () => store.getState().customers.slice(0, 4).map((c) => ({ label: c.name, intent: { type: 'name', name: c.name } as Intent })));
+      () => store.getState().customers.slice(0, 4).map((c) => ({ label: c.name, intent: { type: 'name', name: c.name } as Intent })), undefined, true);
   }
   return withCustomer(customerName, (cid, who) => confirmSave('udhaar', cid, who));
 }
@@ -188,7 +209,7 @@ function confirmSave(payment: Payment, customerId: string | null, who: string | 
       if (!bill) return reply('बिल सेव नहीं हो सका, स्टॉक देखिए।', 'The bill could not be saved. Please check the stock.', { nav: 'bill' });
       const meds = store.getState().meds;
       const rows = bill.lines.map((l) => { const m = meds.find((x) => x.id === l.medicineId)!; return { name: name(m), qty: qtyLabel(m, l.qty), amount: l.amount }; });
-      return reply(`बिल सेव हुआ, ${money(bill.total)}।`, `Bill saved, ${money(bill.total)}.`, { share: billLink(bill), listen: true, nav: 'bill', card: billCard(rows, bill.total, payment) });
+      return reply(`बिल सेव हुआ, ${money(bill.total)}।`, `Bill saved, ${money(bill.total)}.`, { share: billLink(bill), nav: 'bill', card: billCard(rows, bill.total, payment) });
     },
     () => reply('ठीक है, बिल अभी खुला है।', 'OK, the bill is still open.'),
     () => billCard(priceRows(), total, payment),

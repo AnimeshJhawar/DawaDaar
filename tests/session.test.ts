@@ -30,7 +30,7 @@ beforeEach(async () => {
 });
 
 /** Fake speech: records the order of calls; a listen with no scripted result waits until stopped. */
-function harness(script: ListenResult[], canListen = true) {
+function harness(script: ListenResult[], canListen = true, { waitForever = false } = {}) {
   const log: string[] = [];
   const status: SessionStatus[] = [];
   const turns: string[] = [];
@@ -51,28 +51,37 @@ function harness(script: ListenResult[], canListen = true) {
     canListen: () => canListen,
     run: (text) => conv.handle(text),
     expectsMore: (r) => conv.getPending() !== null || r.buttons.length > 0 || r.again === true,
+    // As in the app (voiceSession.ts): a "बस" that answers "और कुछ?" belongs to the conversation.
+    takes: (t) => conv.meansDone(t),
     greeting: () => 'नमस्ते, बोलिए।',
     lang: () => 'hi',
     onStatus: (s) => status.push(s),
     onTurn: (who, text) => turns.push(`${who}:${text}`),
     onInterim: () => {},
     onNotice: (n) => notices.push(n),
-    // As in the app (voiceSession.ts): closing ends the conversation, memory included.
+    // As in the app (voiceSession.ts): closing drops a waiting question; the context stays.
     cancel: () => conv.endConversation(),
-    wait: async () => {},
+    // waitForever: the finished reply stays on screen (the auto-close timer never runs out).
+    wait: () => (waitForever ? new Promise<void>(() => {}) : Promise.resolve()),
   };
   const session = sess.createSession(deps);
   return { session, log, status, turns, notices, listens: () => log.filter((l) => l === 'listen').length };
 }
 
 describe('turn-taking voice session', () => {
-  it('a long counter session (the demo is about 25 turns) keeps listening: nine bills in a row, no tap', async () => {
+  it('one tap, one command: nine bills in a row, each started with a tap, and the mic off in between', async () => {
     const lines = Array.from({ length: 9 }, () => [heard('दो पत्ते डोलो'), heard('नकद'), heard('हाँ')]).flat();
     const h = harness(lines);
     h.session.open();
     await settle();
+    for (let i = 1; i < 9; i++) {
+      expect(h.session.status()).toBe('done');
+      h.session.talk();
+      await settle();
+    }
     expect(store.getState().bills).toHaveLength(9);
-    expect(h.session.status()).toBe('listening');
+    expect(h.listens()).toBe(27);
+    expect(h.session.status()).toBe('done');
   });
   it('opens with the greeting, then listens, never while speaking', async () => {
     const h = harness([]);
@@ -83,35 +92,41 @@ describe('turn-taking voice session', () => {
     expect(h.log).not.toContain('LISTEN WHILE SPEAKING');
   });
 
-  it('bills by voice across turns and keeps listening once the bill is saved', async () => {
+  it('bills by voice across turns (its questions are answered without a tap), then the mic goes off', async () => {
     const h = harness([heard('दो पत्ते डोलो'), heard('नकद'), heard('हाँ')]);
     h.session.open();
     await settle();
     expect(store.getState().bills).toHaveLength(1);
     expect(h.log).not.toContain('LISTEN WHILE SPEAKING');
-    // The WhatsApp button is offered, but the next customer comes next: it listens again.
+    // The bill is saved and its WhatsApp button stays up; the mic is off until the next tap.
     expect(h.turns.some((t) => t.includes('बिल सेव हुआ'))).toBe(true);
-    expect(h.session.status()).toBe('listening');
-    expect(h.listens()).toBe(4);
+    expect(h.session.status()).toBe('done');
+    expect(h.listens()).toBe(3);
     h.session.close();
     expect(h.session.status()).toBe('closed');
   });
 
-  // A conversation stays open after every reply, so the next command needs no tap.
-  it('listens again after a reply that needs nothing more, and closes quietly if nothing is said', async () => {
-    const h = harness([heard('रिपोर्ट दिखाओ'), silence]);
-    h.session.open();
-    await settle();
-    expect(h.listens()).toBe(2);
-    expect(h.log.some((l) => l.startsWith('speak:कुछ सुनाई नहीं दिया'))).toBe(false);
-    expect(h.session.status()).toBe('closed');
-  });
-  it('a second command after a finished one runs without a tap', async () => {
+  // One tap, one command: talk around the counter after a finished command is never heard.
+  it('a finished command turns the mic off at once: what is said next is not heard', async () => {
     const h = harness([heard('रिपोर्ट दिखाओ'), heard('दो पत्ते डोलो')]);
     h.session.open();
     await settle();
+    expect(h.listens()).toBe(1);
+    expect(store.getState().openBill).toHaveLength(0);
+    expect(h.session.status()).toBe('closed');
+  });
+  it('a tap while the finished reply is still on screen listens at once, with no greeting', async () => {
+    const h = harness([heard('रिपोर्ट दिखाओ'), heard('दो पत्ते डोलो')], true, { waitForever: true });
+    h.session.open();
+    await settle();
+    expect(h.session.status()).toBe('done');
+    const spoken = h.log.filter((l) => l.startsWith('speak:')).length;
+    h.session.talk();
+    await settle();
     expect(store.getState().openBill).toHaveLength(1);
-    expect(h.log).not.toContain('LISTEN WHILE SPEAKING');
+    // Only the reply to the second command is spoken: no greeting before listening.
+    expect(h.log.filter((l) => l.startsWith('speak:नमस्ते'))).toHaveLength(1);
+    expect(h.log.filter((l) => l.startsWith('speak:')).length).toBe(spoken + 1);
   });
 
   it('asks again after one silence and closes after two', async () => {
@@ -227,13 +242,11 @@ describe('talking again from the panel', () => {
     const h = harness([heard('दो पत्ते डोलो'), heard('नकद'), heard('हाँ')]);
     h.session.open();
     await settle();
-    h.session.talk(); // the open listen after the saved bill: nothing said, so the mic goes off
-    await settle();
-    expect(h.session.status()).toBe('done');
+    expect(h.session.status()).toBe('done'); // the mic is off after the saved bill
     h.session.talk();
     await settle();
     expect(h.session.status()).toBe('listening');
-    expect(h.listens()).toBe(5);
+    expect(h.listens()).toBe(4);
   });
   it('talk() while listening ends the listen so what was said is used', async () => {
     const h = harness([]);
@@ -262,16 +275,48 @@ describe('stop phrases', () => {
   it.each(['रुको', 'बस', 'बंद करो', 'stop', "that's all", 'bas karo'])('"%s" stops', (t) => {
     expect(sess.isStop(t)).toBe(true);
   });
-  it.each(['बस स्टॉप वाली दवा दो पत्ते', 'दो पत्ते डोलो', 'नहीं'])('"%s" does not stop', (t) => {
+  // How people actually end it: stop words together, with a "चलो", "भैया" or "ठीक है" around them.
+  it.each(['रुको बस', 'रुको, बस।', 'बस रुको', 'बस बस', 'बस हो गया', 'कुछ नहीं बस', 'ठीक है बस', 'ok bas', 'bas ruko', 'चलो बस', 'बस भैया', 'अभी बस', 'बंद कर दो', 'रुक जाओ', 'stop it', 'okay stop', 'nothing thanks'])('"%s" stops', (t) => {
+    expect(sess.isStop(t)).toBe(true);
+  });
+  it.each(['बस स्टॉप वाली दवा दो पत्ते', 'दो पत्ते डोलो', 'नहीं', 'बस दो', 'बस एक पत्ता', 'नहीं रुको', 'बाद में', 'अभी नहीं', 'रहने दो', 'दुकान बंद', 'ठीक है', 'cancel'])('"%s" does not stop', (t) => {
     expect(sess.isStop(t)).toBe(false);
   });
-  it.each(['कुछ नहीं', 'बस'])('"%s" gets "ठीक है।" out loud, then the panel closes', async (t) => {
+  it('while a question waits, a line with a yes in it ("ठीक है बस") is an answer, not a stop', () => {
+    expect(sess.isStop('ठीक है बस', true)).toBe(false);
+    expect(sess.isStop('ok bas', true)).toBe(false);
+    expect(sess.isStop('रुको बस', true)).toBe(true);
+  });
+  it.each(['कुछ नहीं', 'बस', 'रुको बस', 'बस रुको'])('"%s" gets a gentle "ठीक है जी।" out loud, then the panel closes', async (t) => {
     const h = harness([heard(t)]);
     h.session.open();
     await settle();
-    expect(h.log).toContain('speak:ठीक है।');
-    expect(h.turns.at(-1)).toBe('app:ठीक है।');
+    expect(h.log).toContain('speak:ठीक है जी।');
+    expect(h.turns.at(-1)).toBe('app:ठीक है जी।');
+    expect(h.log.some((l) => l.includes('किस बारे में'))).toBe(false);
     expect(h.session.status()).toBe('closed');
+  });
+  it('with a bill open, "बस" to "और कुछ?" moves on to how it was paid instead of closing', async () => {
+    const before = store.getState().bills.length;
+    const h = harness([heard('दो पत्ते डोलो'), heard('बस'), heard('नकद'), heard('हाँ')]);
+    h.session.open();
+    await settle();
+    expect(h.log).not.toContain('speak:ठीक है जी।');
+    expect(h.log.some((l) => l.includes('पैसे कैसे मिले: नकद, UPI या उधार?'))).toBe(true);
+    expect(store.getState().bills).toHaveLength(before + 1);
+  });
+  it('with a bill open, "रुको बस" still stops', async () => {
+    const h = harness([heard('दो पत्ते डोलो'), heard('रुको बस')]);
+    h.session.open();
+    await settle();
+    expect(h.log).toContain('speak:ठीक है जी।');
+    expect(h.session.status()).toBe('closed');
+  });
+  it('"ठीक है बस" to "save the bill?" reaches the conversation instead of closing', async () => {
+    const h = harness([heard('दो पत्ते डोलो'), heard('नकद'), heard('ठीक है बस')]);
+    h.session.open();
+    await settle();
+    expect(h.log).not.toContain('speak:ठीक है जी।');
   });
 });
 
@@ -317,14 +362,23 @@ describe('letting go of Space without saying anything', () => {
   });
 });
 
-describe('the conversation ends when the panel closes by itself', () => {
-  it('a finished turn that auto-closes also ends the conversation (memory and questions)', async () => {
+describe('when the panel closes by itself', () => {
+  it('what was being talked about stays, so "इसको" still means it', async () => {
     const h = harness([heard('डोलो कितना बचा है'), silence]);
     h.session.open();
     await settle();
     expect(h.session.status()).toBe('closed');
-    // The memory of Dolo is gone, so "इसको" points at nothing now.
-    expect(conv.handle('इसको order book में डाल दो').text).toMatch(/किस दवा|किस बारे/);
+    expect(conv.handle('इसको order book में डाल दो').text).toMatch(/डोलो/);
+  });
+  it('a question that was waiting is dropped', async () => {
+    const h = harness([heard('शर्मा जी का दो सौ उधार लिख दो'), silence, silence, silence]);
+    h.session.open();
+    await settle();
+    expect(h.session.status()).toBe('closed');
+    expect(conv.getPending()).toBeNull();
+    const ledger = store.getState().ledger.length;
+    conv.handle('हाँ');
+    expect(store.getState().ledger).toHaveLength(ledger);
   });
 });
 

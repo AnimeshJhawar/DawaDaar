@@ -4,7 +4,7 @@ import { DEMO_VERSION, dayKey, demoState, emptyState } from '../data/seed';
 import { allocateFEFO, expiryProblem, lineAmount, stockOf } from '../domain/inventory';
 import { findMedicine, normalize } from '../domain/match';
 import { medicineWords } from '../domain/words';
-import type { Activity, AppState, Batch, Bill, Customer, Demand, Lang, LedgerEntry, Medicine, OrderLine, RefillRequest, SaleUnit, Supplier, UndoOp } from '../domain/types';
+import type { Activity, AppState, Batch, Bill, ChatTurn, Customer, Demand, Lang, LedgerEntry, Medicine, OrderLine, RefillRequest, SaleUnit, Supplier, UndoOp } from '../domain/types';
 
 let state: AppState = emptyState();
 let persistent = false;
@@ -16,6 +16,9 @@ const now = () => Date.now();
 const round = (n: number) => Math.round(n * 100) / 100;
 
 export const getState = () => state;
+/** How many times the open bill was thrown away or the shop itself replaced: what was said before one does not apply after it. */
+let breaks = 0;
+export const breakCount = () => breaks;
 export function subscribe(fn: () => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
@@ -33,16 +36,44 @@ function update<T>(fn: (s: AppState) => T): T {
   scheduleSave();
   return result;
 }
+/** Changes are written at most 300 ms after the first unsaved one, however often they come. A failed write is
+ * tried again three times, a second apart; only then is the shop marked as not saved (the app says so). */
+let failures = 0;
 function scheduleSave() {
-  if (!persistent) return;
-  if (timer) clearTimeout(timer);
-  timer = setTimeout(() => { timer = null; void saveState(state).catch(() => { persistent = false; }); }, 300);
+  if (!persistent || timer) return;
+  timer = setTimeout(write, 300);
+}
+function write() {
+  timer = null;
+  void saveState(state).then(() => { failures = 0; }).catch(() => {
+    failures++;
+    if (failures <= 3) { timer = setTimeout(write, 1000); return; }
+    persistent = false;
+    listeners.forEach((l) => l());
+  });
 }
 /** Writes any pending change now. */
 export async function flush(): Promise<void> {
   if (timer) { clearTimeout(timer); timer = null; }
   if (persistent) await saveState(state);
 }
+
+// The same shop open in another tab: each tab writes the whole shop, so one would write over the other. Both are
+// told, and the app says so (see App.tsx); nothing is merged or reloaded behind the owner's back.
+const tabs = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('dawadar-shop') : null;
+let twoTabs = false;
+export const otherTabOpen = () => twoTabs;
+if (tabs) {
+  tabs.onmessage = (e: MessageEvent) => {
+    const kind = (e.data as { kind?: string })?.kind;
+    if (kind === 'hello') tabs.postMessage({ kind: 'here' });
+    if ((kind === 'hello' || kind === 'here') && !twoTabs) { twoTabs = true; listeners.forEach((l) => l()); }
+  };
+  tabs.postMessage({ kind: 'hello' });
+}
+// The tab is hidden or closed: what is not yet written is written now.
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void flush().catch(() => {}); });
+if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { void flush().catch(() => {}); });
 
 function log(s: AppState, textHi: string, textEn: string, undo: UndoOp | null): Activity {
   const a: Activity = { id: id(), at: now(), textHi, textEn, undo, undone: false };
@@ -67,6 +98,7 @@ export async function init(): Promise<{ persistent: boolean }> {
   persistent = loaded.persistent;
   const saved = loaded.state;
   state = saved && !staleDemo(saved) ? saved : { ...demoState(new Date()), ...(saved ? { lang: saved.lang } : {}) };
+  breaks++;
   listeners.forEach((l) => l());
   if (state !== saved) scheduleSave();
   return { persistent };
@@ -74,8 +106,31 @@ export async function init(): Promise<{ persistent: boolean }> {
 export const isPersistent = () => persistent;
 
 export function setLang(lang: Lang) { update((s) => { s.lang = lang; }); }
-export function resetDemo() { update((s) => Object.assign(s, demoState(new Date()), { lang: s.lang })); }
-export function startEmpty() { update((s) => { Object.assign(s, emptyState(), { lang: s.lang }); delete s.demo; delete s.demoDay; }); }
+
+// ---------- the assistant's conversations ----------
+const KEEP_CHATS = 200;
+/** Tables and charts are kept only in the newest conversations; older ones keep their lines. */
+const KEEP_CARDS = 10;
+const KEEP_TURNS = 100;
+export function startChat(turns: ChatTurn[], startedAt = now()): void {
+  update((s) => {
+    const chats = [...(s.chats ?? []), { id: id(), startedAt, turns, saved: [] }].slice(-KEEP_CHATS);
+    for (const c of chats.slice(0, -KEEP_CARDS)) for (const t of c.turns) delete t.card;
+    s.chats = chats;
+  });
+}
+/** Adds a line to the newest conversation, with the activity entries that line saved. */
+export function addToChat(turn: ChatTurn, saved: string[] = []): void {
+  update((s) => {
+    const c = s.chats?.at(-1);
+    if (!c) return;
+    c.turns = [...c.turns, turn].slice(-KEEP_TURNS);
+    c.saved.push(...saved.filter((x) => !c.saved.includes(x)));
+  });
+}
+export function clearChats(): void { update((s) => { s.chats = []; }); }
+export function resetDemo() { breaks++; update((s) => Object.assign(s, demoState(new Date()), { lang: s.lang })); }
+export function startEmpty() { breaks++; update((s) => { Object.assign(s, emptyState(), { lang: s.lang }); delete s.demo; delete s.demoDay; }); }
 
 // ---------- open bill ----------
 const inBill = (s: AppState, medId: string) => s.openBill.filter((l) => l.medicineId === medId).reduce((n, l) => n + l.qty, 0);
@@ -108,7 +163,7 @@ export function setBillQty(medId: string, qtyBase: number) {
   });
 }
 export function removeFromBill(medId: string) { update((s) => { s.openBill = s.openBill.filter((l) => l.medicineId !== medId); }); }
-export function cancelBill() { update((s) => { s.openBill = []; s.billFor = null; }); }
+export function cancelBill() { breaks++; update((s) => { s.openBill = []; s.billFor = null; }); }
 /** Names who the open bill is for: the customer's name as on the list, or as said for someone new. */
 export function setBillFor(name: string | null) { update((s) => { s.billFor = name; }); }
 export type PricedLine = { medicineId: string; qty: number; amount: number; short: number; parts: { batchId: string; qty: number; amount: number }[] };
@@ -178,6 +233,11 @@ export function recordDemand(medId: string, qtyBase: number, source: Demand['sou
     log(s, `${m.nameHi}: ग्राहक को नहीं मिली`, `${m.name}: missed sale`, { kind: 'remove', coll: 'demand', id: d.id });
     return d;
   });
+}
+
+/** Keeps, on a missed sale, the same-salt medicine offered in its place and whether it was taken. Not logged: it changes nothing to undo. */
+export function noteSubstitute(demandId: string, medicineId: string, taken: boolean) {
+  update((s) => { const d = s.demand.find((x) => x.id === demandId); if (d) d.sub = { medicineId, taken }; });
 }
 
 /** Notes that a medicine ran out; with zeroStock, sets its remaining recorded stock to zero. */

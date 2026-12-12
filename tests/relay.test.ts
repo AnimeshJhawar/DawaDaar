@@ -44,16 +44,18 @@ describe('relay', () => {
   it('limits each visitor to 20 lines a minute', async () => {
     let t = 0;
     const h = createHandler({ fetchImpl: modelSays('{"kind":"not_shop"}').fetchImpl, env, now: () => t });
-    for (let i = 0; i < 20; i++) expect((await post(h, body(good))).status).toBe(200);
-    expect((await post(h, body(good))).status).toBe(429);
-    expect((await post(h, body(good), '2.2.2.2')).status).toBe(200);
+    // Different lines: a repeat is answered from memory and costs nothing (relay-attack.test.ts).
+    const line = (i: number) => body({ ...good, text: `वो डोलो वाली ${i}` });
+    for (let i = 0; i < 20; i++) expect((await post(h, line(i))).status).toBe(200);
+    expect((await post(h, line(20))).status).toBe(429);
+    expect((await post(h, line(21), '2.2.2.2')).status).toBe(200);
     t = 61_000;
-    expect((await post(h, body(good))).status).toBe(200);
+    expect((await post(h, line(22))).status).toBe(200);
   });
   it('caps all visitors together at 25 lines a minute (under the Groq free limit of 30), so a forged address cannot drain the key', async () => {
     const h = createHandler({ fetchImpl: modelSays('{"kind":"not_shop"}').fetchImpl, env, now: () => 0 });
-    for (let i = 0; i < 25; i++) expect((await post(h, body(good), `9.9.9.${i}`)).status).toBe(200);
-    expect((await post(h, body(good), '8.8.8.8')).status).toBe(429);
+    for (let i = 0; i < 25; i++) expect((await post(h, body({ ...good, text: `वो डोलो वाली ${i}` }), `9.9.9.${i}`)).status).toBe(200);
+    expect((await post(h, body({ ...good, text: 'वो डोलो वाली 99' }), '8.8.8.8')).status).toBe(429);
   });
   it('health says whether the AI is on, without the key', async () => {
     const r = await createHandler({ fetchImpl: modelSays('{}').fetchImpl, env })({ method: 'GET', path: '/health', ip: '1', body: '' });

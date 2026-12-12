@@ -23,6 +23,6 @@ describe('todayNumbers', () => {
   });
   it('an empty shop: all zero and no comparison', () => {
     store.startEmpty();
-    expect(todayNumbers(store.getState())).toEqual({ sales: 0, bills: 0, byVoice: 0, vsYesterday: null, udhaarDue: 0, udhaarCustomers: 0, missed: 0 });
+    expect(todayNumbers(store.getState())).toEqual({ sales: 0, bills: 0, byVoice: 0, vsYesterday: null, udhaarDue: 0, udhaarCustomers: 0, missed: 0, missedValue: 0 });
   });
 });

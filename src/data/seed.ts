@@ -58,7 +58,7 @@ function rng(seed: number) {
 const month = (d: Date, plus: number) => { const x = new Date(d.getFullYear(), d.getMonth() + plus, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
 
 export function emptyState(): AppState {
-  return { version: 1, lang: 'en', shopName: 'Balaji Medical Store', meds: [], batches: [], bills: [], demand: [], stockouts: [], orders: [], suppliers: [], customers: [], ledger: [], requests: [], activity: [], openBill: [] };
+  return { version: 1, lang: 'en', shopName: 'Balaji Medical Store', meds: [], batches: [], bills: [], demand: [], stockouts: [], orders: [], suppliers: [], customers: [], ledger: [], requests: [], activity: [], chats: [], openBill: [] };
 }
 
 // Demo phone numbers (not real people), so every card on screen has something in it.
@@ -69,7 +69,7 @@ const LOW = new Set(['pan40', 'allegra120', 'montairlc', 'electral']);
 const SOON = new Set(['dolo650', 'cetzine', 'benadryl', 'limcee', 'glycomet500']);
 
 /** Raise when the demo shop changes, so returning visitors get the new one. */
-export const DEMO_VERSION = 2;
+export const DEMO_VERSION = 3;
 
 /** A date as YYYY-MM-DD in the device's own time zone. */
 export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -158,6 +158,29 @@ export function demoState(today: Date = new Date()): AppState {
     { id: 'o-digene', medicineId: 'digene', qty: 6, supplierId: 's-lakshmi', status: 'sent', at: ago(4) },
   ];
   s.orders = orders;
+  // Crocin 650 was short twice, and Dolo 650 (same salt) was given instead.
+  for (const d of s.demand) if (d.medicineId === 'crocin650') d.sub = { medicineId: 'dolo650', taken: true };
+  // Misses won back: a few medicines were asked for and not in stock, came in the next day, and sold the day after.
+  // Built around bills that already exist (1 to 4 days ago) by moving the stock-in date of their newest batch, so the
+  // shop's sales and stock stay exactly as they were.
+  // Well-known names first, then any other medicine in good stock and not on order, so there are always some.
+  const busy = new Set([...ZERO, ...LOW, ...demand.map(([id]) => id), ...orders.map((o) => o.medicineId)]);
+  const wonBackFrom = [...new Set(['telma40', 'pantocid40', 'augmentin625', 'montair10', 'atorva10', 'cipcal500', 'losar50', ...s.meds.map((m) => m.id)])].filter((id) => !busy.has(id));
+  let added = 0;
+  for (const id of wonBackFrom) {
+    if (added === 4) break;
+    const has = (b: Bill) => b.lines.some((l) => l.medicineId === id);
+    const sold = s.bills.find((b) => b.at >= ago(4) && b.at < ago(1) && has(b));
+    const batch = batches.find((b) => b.id === `b-${id}-0`);
+    if (!sold || !batch) continue;
+    // It was not in stock between the miss and the stock-in, so no bill may sell it then.
+    if (s.bills.some((b) => b.at >= sold.at - 2 * 86400000 && b.at <= sold.at - 86400000 && has(b))) continue;
+    batch.receivedAt = sold.at - 86400000;
+    const m = s.meds.find((x) => x.id === id)!;
+    s.demand.push({ id: `d-won-${id}`, medicineId: id, at: sold.at - 2 * 86400000, qty: m.packSize, source: 'counter' });
+    added++;
+  }
+  s.demand.sort((a, b) => a.at - b.at);
   s.requests = [{ id: 'r-1', at: ago(0), transcript: 'मुझे टेल्मा 40 चाहिए', audio: null, items: [{ medicineId: 'telma40', status: 'hai', demandId: null }] }];
   return s;
 }

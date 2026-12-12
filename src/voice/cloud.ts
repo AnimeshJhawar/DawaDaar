@@ -4,15 +4,16 @@ import type { Lang } from '../domain/types';
 import { PAUSE_MS } from './spoken';
 import { canListen, forSpeech, listenOnce, NO_SPEECH_MS, QUIET_MS, speakAsync, stopSpeaking, type ListenResult } from './speech';
 
-export type Engines = { stt: 'sarvam' | 'whisper' | null; tts: boolean };
-let engines: Engines = { stt: null, tts: false };
+/** ai: brain has an AI key, so the second reader can ask it. */
+export type Engines = { stt: 'sarvam' | 'whisper' | null; tts: boolean; ai: boolean };
+let engines: Engines = { stt: null, tts: false, ai: false };
 /** Which speech engines brain has; nothing (the browser's own speech) when brain cannot be reached. */
 export async function loadEngines(fetchImpl: typeof fetch = fetch): Promise<Engines> {
   try {
     const r = await fetchImpl('/api/health');
-    const d = r.ok ? await r.json() as { stt?: Engines['stt']; tts?: boolean } : {};
-    engines = { stt: d.stt ?? null, tts: !!d.tts };
-  } catch { engines = { stt: null, tts: false }; }
+    const d = r.ok ? await r.json() as { stt?: Engines['stt']; tts?: boolean; ai?: boolean } : {};
+    engines = { stt: d.stt ?? null, tts: !!d.tts, ai: d.ai === true };
+  } catch { engines = { stt: null, tts: false, ai: false }; }
   return engines;
 }
 export const voiceEngines = () => engines;

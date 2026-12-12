@@ -2,6 +2,7 @@
 
 import { nearExpiry, stockOf, stockSummary } from '../../domain/inventory';
 import { mostMissed, topSellers } from '../../domain/insights';
+import { missedSummary } from '../../domain/missed';
 import { billsIn, periodRange, salesSummary, type Period } from '../../domain/periods';
 import { balance } from '../../domain/ledger';
 import type { Medicine } from '../../domain/types';
@@ -26,7 +27,7 @@ export function salesAnswer(period: Period): Reply {
     const next = d.getTime() + 86_400_000;
     return { label: d.toLocaleDateString(lang() === 'hi' ? 'hi-IN' : 'en-IN', days === 7 ? { weekday: 'short' } : { day: 'numeric' }), value: s.bills.filter((b) => b.at >= d.getTime() && b.at < next).reduce((n, b) => n + b.total, 0) };
   });
-  return reply(`यह रिपोर्ट है: ${hi} ${money(total)} की सेल, ${count} बिल।`, `This is Reports: ${money(total)} in sales ${en}, from ${count} bills.`, {
+  return reply(`${hi} ${money(total)} की सेल हुई, ${count} बिल।`, `${money(total)} in sales ${en}, from ${count} bills.`, {
     nav: 'insights', period, card: { kind: 'chart', title: L(`पिछले ${days} दिन की सेल`, `Sales, last ${days} days`), bars },
   });
 }
@@ -37,7 +38,7 @@ export function topAnswer(): Reply {
   const top = topSellers(billsIn(s.bills, periodRange('month')), s.meds, 5);
   if (!top.length) return reply('अभी कोई बिक्री दर्ज नहीं है।', 'No sales recorded yet.', { nav: 'insights' });
   const names = top.slice(0, 3).map((x) => name(x.medicine));
-  return reply(`यह रिपोर्ट है: सबसे ज़्यादा बिकती हैं ${list(names, 'hi')}।`, `This is Reports: your best sellers are ${list(names, 'en')}.`, {
+  return reply(`सबसे ज़्यादा बिकती हैं ${list(names, 'hi')}।`, `Your best sellers are ${list(names, 'en')}.`, {
     nav: 'insights', period: 'month', card: { kind: 'chart', title: L('सबसे ज़्यादा बिकी (30 दिन)', 'Top sellers (30 days)'), bars: top.map((x) => ({ label: name(x.medicine), value: x.amount })) },
   });
 }
@@ -70,9 +71,12 @@ export function brief(): Reply {
   if (missed.length) {
     const rest = missedCount - missed.length;
     const names = rest > 0 ? `${missed.map((x) => name(x.medicine)).join(', ')} ${L(`और ${rest} और`, `and ${rest} more`)}` : list(missed.map((x) => name(x.medicine)), lg);
+    // What those misses were worth at MRP: the money the shop did not take today.
+    const worth = money(missedSummary(s.demand.filter((d) => d.at >= from), s.meds).value);
     parts.push(missedCount === 1
       ? L(`एक दवा ग्राहक ने माँगी जो हमारे पास नहीं थी: ${names}।`, `One medicine a customer asked for was not in stock: ${names}.`)
       : L(`${missedCount} दवाएं ग्राहकों ने माँगीं जो हमारे पास नहीं थीं: ${names}।`, `${missedCount} medicines customers asked for were not in stock: ${names}.`));
+    parts.push(L(`करीब ${worth} की बिक्री छूटी।`, `About ${worth} in sales missed.`));
   }
   const expiring = nearExpiry(s.batches).sort((a, b) => a.expiry.localeCompare(b.expiry));
   if (expiring.length) {

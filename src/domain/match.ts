@@ -11,6 +11,8 @@ export function normalize(text: string): string {
   let t = (text || '').toLowerCase();
   t = t.replace(/[०-९]/g, (d) => String(DEV_DIGITS.indexOf(d)));
   t = t.replace(/़/g, '').replace(/ॉ/g, 'ो').replace(/ॅ/g, 'े').replace(/ँ/g, 'ं');
+  // "₹500", "₹ 1,500": speech-to-text writes the rupee sign before the number; it is said "500 rupees".
+  t = t.replace(/₹\s*(\d[\d,]*(?:\.\d+)?)/g, ' $1 rupees ').replace(/₹/g, ' rupees ');
   t = t.replace(/([a-zऀ-ॿ])(\d)/g, '$1 $2').replace(/(\d)([a-zऀ-ॿ])/g, '$1 $2');
   // "this week's sales", "Ramesh's bill": the possessive is not a word of its own.
   t = t.replace(/['’]s\b/g, '');
@@ -100,7 +102,7 @@ export function useNumberReader(fn: (t: string) => number | null) { numberOf = f
 /** Reads a spoken number over several tokens ("पांच सौ" is 500). Supplied by numbers.ts. */
 let numbersAt: (tokens: string[], i: number) => { value: number; len: number } | null = () => null;
 export function useNumbersReader(fn: typeof numbersAt) { numbersAt = fn; }
-const UNIT_WORDS = new Set(['पत्ते', 'पत्ता', 'पत्ती', 'पत्तें', 'patte', 'patta', 'strip', 'strips', 'गोली', 'गोलियां', 'goli', 'tablet', 'tablets', 'बोतल', 'bottle', 'bottles', 'piece', 'pieces', 'ट्यूब', 'tube', 'tubes'].map(normalize));
+const UNIT_WORDS = new Set(['पत्ते', 'पत्ता', 'पत्ती', 'पत्तें', 'patte', 'patta', 'strip', 'strips', 'गोली', 'गोलियां', 'goli', 'tablet', 'tablets', 'बोतल', 'बॉटल', 'बोटल', 'bottle', 'bottles', 'piece', 'pieces', 'ट्यूब', 'tube', 'tubes'].map(normalize));
 const spokenNumber = (t: string | undefined) => (t === undefined ? null : numberOf(t) ?? numberOf(toLatin(t)));
 
 /** Is the token (or the token joined with the next one) this variant? Lenient: ऐडवांस is एडवांस, टेन is 10, "एल सी" is एलसी. */
@@ -155,6 +157,7 @@ function otherStrength(m: Medicine, tokens: string[], at: number[]): boolean {
 
 /** "डालो" opening a line is Dolo misheard: Hindi puts the verb "put" at the end ("खाते में डालो"), not first. */
 const START_OK = new Set(['डालो', 'dalo', 'daalo'].map((w) => normalize(w)));
+const PARTICLE = new Set(['को', 'ko', 'का', 'ka', 'की', 'ki', 'के', 'ke', 'ने', 'ne', 'से', 'se', 'में', 'me', 'mein', 'पे', 'pe', 'पर', 'par'].map((w) => normalize(w)));
 
 /** A form of address after a word makes it a person ("Thelma aunty", "Sharma ji"). */
 export const isPersonWord = (normalizedWord: string) => PERSON_AFTER.has(normalizedWord);
@@ -171,6 +174,8 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
         const joined = tokens.slice(i, i + span).join('');
         if (/^\d+$/.test(joined)) continue;
         if (tokens.slice(i, i + span).some((t, j) => SKIP.has(t) && !(i + j === 0 && START_OK.has(t)))) continue;
+        // "आंटी को सर दर्द": a particle after a word ("को", "ke", "में") is grammar, never the first piece of a name.
+        if (span > 1 && i > 0 && PARTICLE.has(tokens[i])) continue;
         if (latin(joined).length <= 2 && !m.base.some((b) => normalize(b) === joined)) continue;
         for (const b of m.base) {
           const nb = latin(normalize(b).replace(/ /g, ''));
@@ -285,7 +290,7 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
   return { status: 'one', medicine: top.m, score: top.score, at: top.at, used };
 }
 
-const HONORIFICS = new Set(['ji', 'जी', 'sahab', 'साहब', 'bhai', 'भाई', 'bhaiya', 'भैया', 'ben', 'बेन', 'didi', 'दीदी', 'aunty', 'uncle', 'mr', 'mrs', 'shri', 'श्री', 'sir', 'madam']);
+export const HONORIFICS = new Set(['ji', 'जी', 'sahab', 'साहब', 'bhai', 'भाई', 'bhaiya', 'भैया', 'ben', 'बेन', 'didi', 'दीदी', 'aunty', 'uncle', 'mr', 'mrs', 'shri', 'श्री', 'sir', 'madam']);
 /** Words around a name that are not part of it ("शर्मा जी वाले", "gupta ji ka"). */
 const NAME_FILLER = new Set(['वाले', 'वाला', 'वाली', 'wale', 'wala', 'के', 'का', 'की', 'को', 'से', 'ने', 'ke', 'ka', 'ki', 'ko', 'se', 'ne'].map((w) => normalize(w)));
 const nameTokens = (s: string) => normalize(s).split(' ').filter((t) => t && !HONORIFICS.has(t) && !NAME_FILLER.has(t));

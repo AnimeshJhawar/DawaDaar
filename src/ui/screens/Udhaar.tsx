@@ -29,14 +29,14 @@ export default function Udhaar() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl bg-green p-4 text-green-ink">
-        <p className="text-sm opacity-90">{t('outstanding', lang)}</p>
+      <div className="rounded-2xl border border-line bg-card p-4">
+        <p className="text-sm text-muted">{t('outstanding', lang)}</p>
         <p className="text-3xl font-bold">{money(total)}</p>
       </div>
       <form onSubmit={(e) => { e.preventDefault(); if (newName.trim()) { addCustomer(newName, newPhone); setNewName(''); setNewPhone(''); } }} className="flex flex-wrap gap-2 sm:flex-nowrap">
         <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t('addCustomer', lang)} aria-label={t('addCustomer', lang)} className={inputCls} />
         <input value={newPhone} onChange={(e) => setNewPhone(e.target.value)} inputMode="tel" placeholder={hi ? 'मोबाइल नंबर (ज़रूरी नहीं)' : 'Mobile number (optional)'} aria-label={hi ? 'मोबाइल नंबर' : 'Mobile number'} className={`${inputCls} sm:max-w-56`} />
-        <button aria-label={t('addCustomer', lang)} title={t('addCustomer', lang)} className="grid h-11 w-12 shrink-0 place-items-center rounded-xl border-2 border-green text-green"><UserPlus size={20} /></button>
+        <button className="flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-line bg-card px-4 font-semibold text-ink sm:w-auto"><UserPlus size={18} />{t('addCustomerBtn', lang)}</button>
       </form>
       <ul className="space-y-2">
         {rows.map(({ c, bal }) => {
@@ -60,7 +60,7 @@ export default function Udhaar() {
                     <input type="number" min={1} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={`${t('amount', lang)} (₹)`} className={`${inputCls} max-w-40`} />
                     <button onClick={() => entry(c.id, 1)} className="rounded-xl border border-danger px-3 font-semibold text-danger">{t('give', lang)}</button>
                     <button onClick={() => entry(c.id, -1)} className="rounded-xl bg-green px-3 font-semibold text-green-ink">{t('paid', lang)}</button>
-                    {bal > 0 && <a href={remind} target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded-xl border border-green px-3 py-2 font-semibold text-green"><MessageCircle size={16} />{t('remind', lang)}</a>}
+                    {bal > 0 && <a href={remind} target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded-xl border border-line px-3 py-2 font-semibold text-ink"><MessageCircle size={16} />{t('remind', lang)}</a>}
                   </div>
                   <ul className="space-y-1 text-sm">
                     {entries.map((e) => (

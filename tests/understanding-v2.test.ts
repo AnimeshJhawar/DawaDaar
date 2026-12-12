@@ -158,10 +158,56 @@ describe('the AI returns an action, the app checks it and asks once', () => {
   });
   it('udhaar.give, whose own flow asks, asks exactly once', async () => {
     const { ask } = routeOf({ kind: 'action', action: 'udhaar.give', details: { customer: 'शर्मा जी', amount: 200 }, sure: true });
+    // "उस हिसाब में" points at the customer just talked about; the AI's name counts because it is that customer.
+    await say('शर्मा जी का कितना बाकी है');
     const r = await conv.handleAsync('उस हिसाब में दो सौ और बढ़ा देना', ask);
     expect(r.text).toMatch(/200.*उधार लिख दूं\?/);
     const after = conv.press({ type: 'yes' });
     expect(after.text).toMatch(/लिख दिया/);
+  });
+  describe('a customer the AI names counts only if said in the line or already in focus', () => {
+    const give = (customer: string) => routeOf({ kind: 'action', action: 'udhaar.give', details: { customer, amount: 200 }, sure: true }).ask;
+    it('named by the AI but not said, with nobody in focus: asks which customer and saves nothing', async () => {
+      const before = snapshot();
+      const r = await conv.handleAsync('उस हिसाब में दो सौ और बढ़ा देना', give('शर्मा जी'));
+      expect(r.text).toMatch(/किस ग्राहक का/);
+      expect(r.text).not.toMatch(/शर्मा/);
+      conv.press({ type: 'yes' });
+      expect(snapshot()).toBe(before);
+    });
+    it('a different customer from the one in focus, not said: asks which customer', async () => {
+      await say('शर्मा जी का कितना बाकी है');
+      const r = await conv.handleAsync('उस हिसाब में दो सौ और बढ़ा देना', give('गुप्ता जी'));
+      expect(r.text).toMatch(/किस ग्राहक का/);
+      expect(r.text).not.toMatch(/गुप्ता|शर्मा/);
+    });
+    it('said in the line in the other script: kept', async () => {
+      const r = await conv.handleAsync('sharma ji wale hisaab mein do sau aur badha dena', give('शर्मा जी'));
+      expect(r.text).toMatch(/शर्मा जी.*200.*उधार लिख दूं\?/);
+    });
+    it('a new name said in the line: kept, and offered as a new customer', async () => {
+      const r = await conv.handleAsync('राजू भाई वाले हिसाब में दो सौ और बढ़ा देना', give('राजू भाई'));
+      expect(r.text).toMatch(/नया ग्राहक राजू भाई/);
+    });
+    it('the line names one customer and the AI another who is in focus: asks, never picks', async () => {
+      await say('शर्मा जी का कितना बाकी है');
+      const r = await conv.handleAsync('गुप्ता जी वाले हिसाब में दो सौ और बढ़ा देना', give('शर्मा जी'));
+      expect(r.text).toMatch(/किस ग्राहक का/);
+    });
+    it.each([['राजू भाई वाले हिसाब में दो सौ और बढ़ा देना', 'Raju Bhai'], ['raju bhai wale hisaab mein do sau aur badha dena', 'राजू भाई'], ['ओम वाले हिसाब में दो सौ और बढ़ा देना', 'ओम']])('a new name said in the line, answered in either script or two letters long: "%s"', async (line, answer) => {
+      const r = await conv.handleAsync(line, give(answer));
+      expect(r.text).toContain(`नया ग्राहक ${answer}`);
+    });
+    it.each([['Mohan', 'उसके हिसाब में 200 चढ़ा देना'], ['Meena', 'uske hisaab mein 200 chadha dena'], ['Kalu', 'कल वाला हिसाब बढ़ा दो'], ['Om', 'आम वाला हिसाब बढ़ा दो'], ['Asha', 'she wants 200 more on the tab']])('an ordinary word is not a name: %s was not said in "%s"', async (who, line) => {
+      const und = await import('../src/voice/understanding');
+      expect(und.customerSaid(who, line, store.getState().customers)).toBe(false);
+    });
+    it('a balance is not shown for a customer nobody named', async () => {
+      const { ask } = routeOf({ kind: 'action', action: 'ask.udhaar', details: { customer: 'गुप्ता जी' }, sure: true });
+      const r = await conv.handleAsync('उनका हिसाब कैसा चल रहा है आजकल', ask);
+      expect(r.text).toMatch(/किस ग्राहक का/);
+      expect(r.card).toBeUndefined();
+    });
   });
   it('sure:false on a read-only action is a yes/no question', async () => {
     const { ask } = routeOf({ kind: 'action', action: 'ask.stock', details: { medicine: 'Zincovit' }, sure: false });

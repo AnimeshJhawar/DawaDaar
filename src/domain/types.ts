@@ -71,6 +71,8 @@ export interface Demand {
   /** In base units. */
   qty: number;
   source: 'counter' | 'bill' | 'customer';
+  /** A same-salt medicine offered at the bill in its place, and whether the customer took it. */
+  sub?: { medicineId: string; taken: boolean };
 }
 
 export interface Supplier { id: string; name: string; phone: string | null }
@@ -107,6 +109,11 @@ export type UndoOp =
 
 export interface Activity { id: string; at: number; textHi: string; textEn: string; undo: UndoOp | null; undone: boolean }
 
+/** One line of a conversation with the assistant. card: the table or chart the reply showed, kept for the newest few. */
+export interface ChatTurn { who: 'me' | 'app'; text: string; card?: unknown }
+/** A past conversation, one customer each, kept for looking back. saved: the activity entries its lines made. */
+export interface Chat { id: string; startedAt: number; turns: ChatTurn[]; saved: string[] }
+
 export interface AppState {
   version: 1;
   lang: Lang;
@@ -126,6 +133,8 @@ export interface AppState {
   ledger: LedgerEntry[];
   requests: RefillRequest[];
   activity: Activity[];
+  /** The assistant's conversations, oldest first. Absent in a shop saved before they were kept. */
+  chats?: Chat[];
   openBill: OpenLine[];
   /** Who the open bill is for ("शर्मा जी का बिल बनाओ"); null or absent for a walk-in customer. */
   billFor?: string | null;

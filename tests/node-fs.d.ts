@@ -10,3 +10,8 @@ declare const Buffer: {
   alloc(size: number): Uint8Array;
 };
 declare function setImmediate(cb: (...args: unknown[]) => void): unknown;
+// Node's process, as the exam's AI step uses it.
+declare module 'node:process' {
+  const process: { env: Record<string, string | undefined>; loadEnvFile(path: string): void };
+  export default process;
+}

@@ -6,7 +6,7 @@ import { money } from './format';
 
 const PAY: Record<string, [string, string]> = { cash: ['नकद', 'Cash'], upi: ['UPI', 'UPI'], udhaar: ['उधार', 'Credit'] };
 const STATUS: Record<'ok' | 'low' | 'out', [string, string, string]> = {
-  ok: ['ठीक', 'In stock', 'bg-green/10 text-green'],
+  ok: ['ठीक', 'In stock', 'bg-line text-ink'],
   low: ['कम', 'Low', 'bg-amber/10 text-amber'],
   out: ['खत्म', 'Out', 'bg-danger/10 text-danger'],
 };
@@ -44,7 +44,7 @@ export function ChatCard({ card, lang }: { card: Card; lang: Lang }) {
         <p className="bg-bg px-3 py-1.5 text-xs font-semibold text-muted">{card.title}</p>
         <ul>{card.rows.map((r, i) => (
           <li key={i}>
-            {r.group && r.group !== card.rows[i - 1]?.group && <p className="border-t border-line px-3 pb-0.5 pt-2 text-xs font-semibold text-green">{r.group}</p>}
+            {r.group && r.group !== card.rows[i - 1]?.group && <p className="border-t border-line px-3 pb-0.5 pt-2 text-xs font-semibold text-muted">{r.group}</p>}
             <p className={`flex justify-between gap-3 px-3 py-1.5 ${r.group ? 'pl-5' : 'border-t border-line'}`}><span>{r.name}</span><span className="text-right text-muted">{r.detail}</span></p>
           </li>
         ))}</ul>

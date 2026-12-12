@@ -14,10 +14,10 @@ const EXTRA: Record<string, number> = {
   twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
   twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
 };
-const MULT: Record<string, number> = { 'सौ': 100, sau: 100, hundred: 100, 'हजार': 1000, hazaar: 1000, hazar: 1000, thousand: 1000, 'लाख': 100000, lakh: 100000, lakhs: 100000, lac: 100000, 'करोड': 10000000, crore: 10000000, karod: 10000000 };
-const HALVES: Record<string, number> = { 'डेढ': 1.5, dedh: 1.5, 'ढाई': 2.5, dhai: 2.5, 'आधा': 0.5, 'आधी': 0.5, aadha: 0.5, adha: 0.5, aadhi: 0.5, half: 0.5 };
+const MULT: Record<string, number> = { 'दर्जन': 12, darjan: 12, dozen: 12, 'सौ': 100, sau: 100, hundred: 100, 'हजार': 1000, hazaar: 1000, hazar: 1000, thousand: 1000, 'लाख': 100000, lakh: 100000, lakhs: 100000, lac: 100000, 'करोड': 10000000, crore: 10000000, karod: 10000000 };
+const HALVES: Record<string, number> = { 'डेढ': 1.5, dedh: 1.5, 'ढाई': 2.5, dhai: 2.5, 'आधा': 0.5, 'आधी': 0.5, aadha: 0.5, adha: 0.5, aadhi: 0.5, half: 0.5, 'हाफ': 0.5, haaf: 0.5 };
 // Words that add to the number that follows: साढ़े तीन = 3.5, सवा दो = 2.25.
-const PLUS: Record<string, number> = { 'साढे': 0.5, sadhe: 0.5, saadhe: 0.5, 'सवा': 0.25, sava: 0.25, savva: 0.25, 'पौने': -0.25, paune: -0.25, pone: -0.25 };
+const PLUS: Record<string, number> = { 'साढे': 0.5, sadhe: 0.5, saadhe: 0.5, saade: 0.5, sade: 0.5, 'साडे': 0.5, 'सवा': 0.25, sava: 0.25, savva: 0.25, 'पौने': -0.25, paune: -0.25, pone: -0.25 };
 /** Number words a medicine name must never be fuzzy-matched to (पौने is not पैन). */
 export const NUMBER_WORDS = new Set<string>();
 
@@ -42,6 +42,8 @@ function plain(token: string): number | null {
 
 /** Reads one number starting at tokens[i] (already normalized), including compounds like डेढ़ सौ or two hundred fifty. */
 export function readNumber(tokens: string[], i: number): { value: number; len: number } | null {
+  // "एक हाफ पत्ता", "ek half patta": one half, not one and a half.
+  if (['एक', 'ek', 'one', 'a'].includes(tokens[i]) && ['half', 'हाफ', 'haaf'].includes(tokens[i + 1] ?? '')) return { value: 0.5, len: 2 };
   let total = 0;
   let current = 0;
   let j = i;
@@ -62,6 +64,8 @@ export function readNumber(tokens: string[], i: number): { value: number; len: n
         continue;
       }
       const next = j + 1 < tokens.length ? plain(tokens[j + 1]) : null;
+      // "सवा पत्ता", "combiflam sava patta": सवा with no number after it is one and a quarter.
+      if (next === null && !started && PLUS[t] === 0.25) { current = 1.25; started = true; j++; }
       if (next === null) break;
       if (started && lastPlain !== null) break;
       current += next + PLUS[t];

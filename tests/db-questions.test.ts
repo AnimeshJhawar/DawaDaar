@@ -49,10 +49,10 @@ describe('replies', () => {
     expect(r.text).toMatch(/सबसे ज़्यादा/);
     expect(r.card?.kind).toBe('chart');
   });
-  it('thanks: welcome, and anything else?', async () => {
-    expect((await say('धन्यवाद')).text).toBe('धन्यवाद! और कुछ मदद चाहिए?');
+  it('thanks: a short welcome', async () => {
+    expect((await say('धन्यवाद')).text).toBe('जी, कोई बात नहीं।');
     store.setLang('en');
-    expect((await say('thank you')).text).toBe("You're welcome! Anything else I can help with?");
+    expect((await say('thank you')).text).toBe("You're welcome.");
   });
   it.each(['डोलो 650', 'Dolo 650', 'zincovit', 'crocin advance'])('"%s" alone asks what to do with it, saving nothing', async (t) => {
     const before = store.getState().openBill.length;

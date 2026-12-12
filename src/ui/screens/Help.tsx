@@ -90,7 +90,7 @@ export default function Help() {
         </div>
       </section>
 
-      <section className="rounded-2xl border-2 border-saffron bg-card p-4">
+      <section className="rounded-2xl border border-saffron/50 bg-card p-4">
         <h2 className="mb-2 text-xl font-bold">{L('ग्राहक की आवाज़ से पूछताछ', 'Customer voice requests')}</h2>
         <p>{L('ग्राहक मोड में ग्राहक दवा का नाम बोलकर पूछता है। दुकान "जवाब देना शुरू करें" दबाकर "है" या "नहीं" बोलती है। हर "नहीं" मिस सेल में जुड़ता है।', 'In customer mode a customer asks for a medicine by voice. The shop taps "Start answering" and says "yes" or "no". Every "no" becomes a missed sale.')}</p>
         <button onClick={() => setScreen('customer')} className="mt-3 rounded-xl bg-green px-4 py-2 font-semibold text-green-ink">{L('ग्राहक मोड खोलें', 'Open customer mode')}</button>

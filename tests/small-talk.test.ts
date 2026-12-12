@@ -29,10 +29,11 @@ describe('small talk gets a friendly answer and the conversation stays open', ()
     expect(r.text).toContain('DawaDaar');
     expect(r.again).toBe(true);
   });
-  it('"thank you" gets a welcome and "anything else?", and keeps listening', () => {
+  // One tap, one command: a thank-you ends the turn, as it would at the counter.
+  it('"thank you" gets a welcome and ends the turn (no question back, so the mic goes off)', () => {
     const r = conv.handle('thank you');
-    expect(r.text).toMatch(/welcome.*anything else/i);
-    expect(r.again).toBe(true);
+    expect(r.text).toBe("You're welcome.");
+    expect(r.again).toBeFalsy();
     expect(r.buttons).toEqual([]);
   });
   it('greets in Hindi in Hindi mode', () => {

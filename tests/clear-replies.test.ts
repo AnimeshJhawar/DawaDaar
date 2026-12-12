@@ -64,7 +64,7 @@ describe('Hindi and English mixed, typed exactly as spoken', () => {
     ['डोलो 650 का stock कितना है', /डोलो 650: \d+ पत्ते/],
     ['zincovit nahi hai', /जिंकोविट/],
     ['शर्मा जी का 200 udhaar likh do', /शर्मा जी, ₹200 उधार लिख दूं\?/],
-    ['total udhaar kitna hai', /कुल ₹[\d,]+ बाकी है/],
+    ['total udhaar kitna hai', /कुल ₹[\d,]+ उधार बाकी है/],
     ['order list dikhao', /ऑर्डर|भेज दूँ/],
   ])('"%s"', async (line, want) => {
     expect((await say(line)).text).toMatch(want);

@@ -18,7 +18,7 @@ type Status = 'out' | 'low' | 'expiring' | 'ok';
 const STATUS_KEY: Record<Status, Key> = { out: 'invOut', low: 'invLow', expiring: 'invExpiring', ok: 'invOk' };
 const STATUS_CLASS: Record<Status, string> = {
   // Orange is only ever voice: low stock and expiry use amber.
-  out: 'bg-danger text-white', low: 'bg-amber/15 text-amber', expiring: 'border border-amber text-ink', ok: 'bg-green/15 text-green',
+  out: 'bg-danger/10 text-danger', low: 'bg-amber/15 text-amber', expiring: 'border border-amber text-ink', ok: 'bg-line text-ink',
 };
 
 const ACT = 'inline-flex h-9 items-center gap-1 rounded-lg border border-line px-2 text-xs font-semibold';
@@ -30,7 +30,7 @@ function Legend({ lang }: { lang: 'hi' | 'en' }) {
   return (
     <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
       <span className="font-semibold text-ink">{L('रंग:', 'Colours:')}</span>
-      {dot('bg-green', t('invOk', lang))}{dot('bg-amber', t('invLow', lang))}{dot('bg-danger', t('invOut', lang))}
+      {dot('bg-amber', t('invLow', lang))}{dot('bg-danger', t('invOut', lang))}
     </p>
   );
 }
@@ -78,7 +78,7 @@ export default function Stock() {
       <button onClick={() => tap({ type: 'bill.add', items: [{ medicine: m, qty: 1, unit: m.unit === 'strip' ? 'strip' : 'piece', sure: true }] })} disabled={info.get(m.id)!.qty === 0}
         title={t('invSell', lang)} aria-label={`${t('invSell', lang)} ${name(m)}`} className={`${ACT} text-ink disabled:opacity-40`}><ShoppingCart size={16} />{t('invSell', lang)}</button>
       <button onClick={() => openForm({ kind: 'stockin', prefill: { medicineId: m.id } })} title={t('stockIn', lang)} aria-label={`${t('stockIn', lang)} ${name(m)}`}
-        className={`${ACT} text-green`}><PackagePlus size={16} />{t('stockIn', lang)}</button>
+        className={`${ACT} text-ink`}><PackagePlus size={16} />{t('stockIn', lang)}</button>
       <button onClick={() => tap({ type: 'order.add', medicine: m, qty: null })} title={t('invOrder', lang)} aria-label={`${t('invOrder', lang)} ${name(m)}`}
         className={`${ACT} text-ink`}><ClipboardPlus size={16} />{t('invOrder', lang)}</button>
     </span>
@@ -102,19 +102,19 @@ export default function Stock() {
       {ui.form?.kind === 'medicine' && <MedicineForm key={JSON.stringify(ui.form.prefill)} prefill={ui.form.prefill} />}
       {ui.form?.kind === 'stockin' && <StockInForm key={JSON.stringify(ui.form.prefill)} prefill={ui.form.prefill} />}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-6">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-6">
         {FILTERS.map(([f, k]) => (
           <button key={f} onClick={() => setFilter(filter === f && f !== 'all' ? 'all' : f)} aria-pressed={filter === f}
-            className={`rounded-2xl border p-3 text-left ${filter === f ? 'border-green bg-green/10' : 'border-line bg-card'}`}>
+            className={`p-3 text-left ${filter === f ? 'bg-green/10 shadow-[inset_0_-3px_0_var(--color-green)]' : 'bg-card hover:bg-bg'}`}>
             <span className={`block text-2xl font-bold leading-tight ${f === 'out' && counts.out ? 'text-danger' : f === 'low' && counts.low ? 'text-amber' : ''}`}>{counts[f]}</span>
             <span className="block text-sm text-muted">{t(k, lang)}</span>
           </button>
         ))}
-        <div className="rounded-2xl border border-line bg-card p-3">
+        <div className="bg-card p-3">
           <span className="block text-2xl font-bold leading-tight">{new Intl.NumberFormat('en-IN').format(totalStrips)}</span>
           <span className="block text-sm text-muted">{lang === 'hi' ? 'कुल पत्ते' : 'Total strips'}</span>
         </div>
-        <div className="rounded-2xl border border-line bg-card p-3">
+        <div className="bg-card p-3">
           <span className="block text-2xl font-bold leading-tight">{money(Math.round(totalValue))}</span>
           <span className="block text-sm text-muted">{t('invValue', lang)}</span>
         </div>
@@ -125,13 +125,13 @@ export default function Stock() {
         {!ui.form && (
           <div className="grid grid-cols-2 gap-2 sm:flex">
             <button onClick={() => openForm({ kind: 'stockin', prefill: {} })} className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-green px-4 font-semibold text-green-ink"><PackagePlus size={18} />{t('stockIn', lang)}</button>
-            <button onClick={() => openForm({ kind: 'medicine', prefill: {} })} className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border-2 border-green px-4 font-semibold text-green"><Plus size={18} />{t('newMedicine', lang)}</button>
+            <button onClick={() => openForm({ kind: 'medicine', prefill: {} })} className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line bg-card px-4 font-semibold text-ink"><Plus size={18} />{t('newMedicine', lang)}</button>
           </div>
         )}
       </div>
 
       {rows.length === 0 && (
-        <p className="rounded-xl border border-line bg-card p-4 text-muted">{t('invNone', lang)} {filter !== 'all' && <button onClick={() => setFilter('all')} className="font-semibold text-green underline">{t('invShowAll', lang)}</button>}</p>
+        <p className="rounded-xl border border-line bg-card p-4 text-muted">{t('invNone', lang)} {filter !== 'all' && <button onClick={() => setFilter('all')} className="font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-ink">{t('invShowAll', lang)}</button>}</p>
       )}
 
       {rows.length > 0 && <Legend lang={lang} />}
@@ -210,7 +210,7 @@ export default function Stock() {
                   <Batches m={m} />
                   <div className="flex flex-wrap gap-2">
                     <button onClick={() => openForm({ kind: 'stockin', prefill: { medicineId: m.id } })} className="rounded-xl bg-green px-4 py-2 font-semibold text-green-ink">{t('stockIn', lang)}</button>
-                    <button onClick={() => tap({ type: 'order.add', medicine: m, qty: null })} className="rounded-xl border border-green px-4 py-2 font-semibold text-green">{t('addToOrders', lang)}</button>
+                    <button onClick={() => tap({ type: 'order.add', medicine: m, qty: null })} className="rounded-xl border border-line px-4 py-2 font-semibold text-ink">{t('addToOrders', lang)}</button>
                     <button onClick={() => tap({ type: 'demand', medicine: m, sure: true })} className="rounded-xl border border-line px-4 py-2">{t('missed', lang)}</button>
                   </div>
                 </div>

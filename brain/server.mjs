@@ -11,6 +11,9 @@ const PER_MINUTE = 20;
 // Groq's free plan allows 30 requests a minute; staying under it keeps answers coming instead of errors.
 const ALL_PER_MINUTE = 25;
 const TIMEOUT_MS = 8000;
+/** One model's share of that, when another model is left to ask. */
+const TRY_MS = 3500;
+const BACKUP_MS = 2500;
 // A streamed clip is read to its end within this time (a reply piece is a few seconds of audio).
 const STREAM_TIMEOUT_MS = 20_000;
 // Speech runs two to three calls a turn (listen, maybe understand, speak), so it has its own, higher limit; the Sarvam
@@ -86,8 +89,20 @@ function check(content) {
 
 const DETAIL_TEXT = new Set(['medicine', 'customer', 'screen', 'payment']);
 const DETAIL_NUM = new Set(['qty', 'amount']);
+// Details with a closed set of values: anything else is dropped.
+const DETAIL_ONE_OF = { unit: new Set(['strip', 'tablet', 'piece']), period: new Set(['today', 'yesterday', 'week', 'month']) };
+function checkDetails(given, rich) {
+  const details = {};
+  for (const [k, v] of Object.entries(given && typeof given === 'object' ? given : {})) {
+    if (DETAIL_TEXT.has(k) && typeof v === 'string' && v.trim() && v.length <= 60) details[k] = v.trim();
+    if (DETAIL_NUM.has(k) && typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 100000) details[k] = v;
+    if (rich && Object.hasOwn(DETAIL_ONE_OF, k) && DETAIL_ONE_OF[k].has(v)) details[k] = v;
+  }
+  return details;
+}
 /** Checks a route answer: only actions the app listed, details that are short text or sane numbers. */
-export function checkRoute(content, ids) {
+/** rich: the app sent a context, so it also knows a unit, a period and several actions (an older app does not). */
+export function checkRoute(content, ids, rich = false) {
   try {
     const o = JSON.parse(content);
     if (o?.action === 'not_shop') return { kind: 'not_shop' };
@@ -95,13 +110,13 @@ export function checkRoute(content, ids) {
       const actions = [...new Set(o.choices.filter((x) => typeof x === 'string' && ids.has(x)))].slice(0, 3);
       return actions.length >= 2 ? { kind: 'choices', actions } : actions.length === 1 ? { kind: 'action', action: actions[0], details: {}, sure: false } : { kind: 'none' };
     }
-    if (typeof o?.action !== 'string' || !ids.has(o.action)) return { kind: 'none' };
-    const details = {};
-    for (const [k, v] of Object.entries(o.details && typeof o.details === 'object' ? o.details : {})) {
-      if (DETAIL_TEXT.has(k) && typeof v === 'string' && v.trim() && v.length <= 60) details[k] = v.trim();
-      if (DETAIL_NUM.has(k) && typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 100000) details[k] = v;
+    // Two or three things asked for in one line, in the order said.
+    if (rich && Array.isArray(o?.actions)) {
+      const list = o.actions.filter((x) => typeof x?.action === 'string' && ids.has(x.action)).slice(0, 3).map((x) => ({ action: x.action, details: checkDetails(x.details, rich) }));
+      return list.length >= 2 ? { kind: 'actions', list } : list.length === 1 ? { kind: 'action', ...list[0], sure: true } : { kind: 'none' };
     }
-    return { kind: 'action', action: o.action, details, sure: o.sure !== false };
+    if (typeof o?.action !== 'string' || !ids.has(o.action)) return { kind: 'none' };
+    return { kind: 'action', action: o.action, details: checkDetails(o.details, rich), sure: o.sure !== false };
   } catch { return { kind: 'none' }; }
 }
 
@@ -281,7 +296,6 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     try { req = JSON.parse(body); } catch { return json(400, { error: 'bad json' }); }
     const text = typeof req?.text === 'string' ? req.text.trim() : '';
     if (!text || text.length > MAX_IN) return json(400, { error: 'text must be 1 to 300 characters' });
-    if (limited(ip)) return json(429, { error: 'too many lines, wait a minute' });
     if (!key) return json(200, req.mode === 'route' ? { kind: 'none' } : UNSURE);
     const lang = req.lang === 'en' ? 'en' : 'hi';
     // Route mode: the app's action list (one short line each) and what was just discussed, never the shop's lists.
@@ -289,10 +303,16 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     const actionLines = strings(req.actions, 30, 140);
     const ids = new Set(actionLines.map((l) => l.split(':')[0].trim()).filter(Boolean));
     const memory = { medicine: strings([req.memory?.medicine], 1, 60)[0], customer: strings([req.memory?.customer], 1, 60)[0] };
-    const cacheKey = routing ? JSON.stringify(['route', text.toLowerCase(), lang, actionLines, memory]) : JSON.stringify([text.toLowerCase(), lang, strings(req.medicines, 300, 80), strings(req.customers, 100, 40)]);
+    // A newer app also sends the conversation's context: the names being talked about and the owner's last lines.
+    const c = routing && req.context && typeof req.context === 'object' && !Array.isArray(req.context) ? req.context : null;
+    // The lines said last are the ones that matter.
+    const context = c ? { medicines: strings(c.medicines, 3, 60), customer: strings([c.customer], 1, 60)[0], said: strings(Array.isArray(c.said) ? c.said.slice(-3) : [], 3, MAX_IN) } : undefined;
+    const cacheKey = routing ? JSON.stringify(['route', text.toLowerCase(), lang, actionLines, memory, ...(context ? [context] : [])]) : JSON.stringify([text.toLowerCase(), lang, strings(req.medicines, 300, 80), strings(req.customers, 100, 40)]);
     const none = routing ? { kind: 'none' } : UNSURE;
     const kept = answers.get(cacheKey);
     if (kept && now() - kept.at < ANSWER_MS) return json(200, kept.out);
+    // Only a call that will reach the model counts against the minute: a repeat answered from memory costs nothing.
+    if (limited(ip)) return json(429, { error: 'too many lines, wait a minute' });
     answers.delete(cacheKey);
     while (answers.size > 500) answers.delete(answers.keys().next().value);
     if (aiToday.full(ip)) return json(200, none);
@@ -300,24 +320,36 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
     try {
-      const msgs = routing ? routeMessages({ text, lang, memory, actions: actionLines }) : messages({ text, lang, medicines: strings(req.medicines, 300, 80), customers: strings(req.customers, 100, 40) });
+      const msgs = routing ? routeMessages({ text, lang, memory, actions: actionLines, context }) : messages({ text, lang, medicines: strings(req.medicines, 300, 80), customers: strings(req.customers, 100, 40) });
       let skip = '';
-      for (const a of attempts) {
+      const started = now();
+      for (const [n, a] of attempts.entries()) {
         if (a.provider === skip) continue;
         const m = a.model;
+        // Each model gets a share of the time, so a hung one leaves time for the next (the backup above all).
+        const left = TIMEOUT_MS - (now() - started);
+        // A backup still to ask keeps 2.5 s for itself.
+        const backupLeft = attempts.slice(n + 1).some((x) => x.provider !== a.provider);
+        const share = n === attempts.length - 1 ? left : Math.min(left - (backupLeft && a.provider === attempts[0].provider ? BACKUP_MS : 0), TRY_MS);
+        if (share <= 0) continue;
+        const one = new AbortController();
+        const stop = setTimeout(() => one.abort(), Math.max(0, share));
+        const onAll = () => one.abort();
+        ctl.signal.addEventListener('abort', onAll);
         let res;
         try {
           res = await fetchImpl(`${a.base}/chat/completions`, {
             method: 'POST',
             headers: { 'content-type': 'application/json', authorization: `Bearer ${a.key}` },
             body: JSON.stringify({ ...settings(m, a.base), temperature: 0, response_format: { type: 'json_object' }, messages: msgs }),
-            signal: ctl.signal,
+            signal: one.signal,
           });
         } catch (e) {
           if (ctl.signal.aborted) throw e; // out of time: give up
-          log(`model ${m} unreachable, trying the next`);
+          log(`model ${m} ${one.signal.aborted ? 'too slow' : 'unreachable'}, trying the next`);
           continue;
         }
+        // The time limits stay on while the answer's body is read: headers sent and then nothing must not hang.
         // Throttled (429) or the provider's own failure (5xx): the next model or provider may answer.
         // A model that is gone (404, e.g. dropped from a free list) is skipped too.
         if (res.status === 429 || res.status === 404 || res.status >= 500) { log(`model ${m} ${res.status}, trying the next`); continue; }
@@ -329,9 +361,15 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
           skip = a.provider;
           continue;
         }
-        const data = await res.json();
+        const data = await res.json().catch(() => null);
         const content = data?.choices?.[0]?.message?.content ?? '';
-        const out = routing ? checkRoute(content, ids) : check(content);
+        // Prose or a refusal instead of JSON: the next model may do what was asked.
+        let parsed = true;
+        try { JSON.parse(content); } catch { parsed = false; }
+        clearTimeout(stop);
+        ctl.signal.removeEventListener('abort', onAll);
+        if (!parsed) { log(`model ${m} answered in prose, trying the next`); continue; }
+        const out = routing ? checkRoute(content, ids, !!context) : check(content);
         log(`model ${m} ok ${out.kind} tokens ${data?.usage?.prompt_tokens ?? '?'}+${data?.usage?.completion_tokens ?? '?'} left today ${res.headers.get('x-ratelimit-remaining-requests') ?? '?'}`);
         if (out.kind !== 'unsure' && out.kind !== 'none') answers.set(cacheKey, { at: now(), out });
         return json(200, out);

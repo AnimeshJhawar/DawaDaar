@@ -1,10 +1,10 @@
 import { CircleHelp, Moon, Store, Sun, Users } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '../../i18n/strings';
-import { resetDemo, setLang, startEmpty, undo, useAppState } from '../../store/store';
+import { resetDemo, setLang, startEmpty, useAppState } from '../../store/store';
 import { cancelPending } from '../../voice/conversation';
-import { startOfDay, undoReasonReply } from '../format';
-import { applyReply, closeForm, setScreen } from '../ui';
+import { startOfDay } from '../format';
+import { closeForm, setScreen, undoFromScreen } from '../ui';
 import { toggleTheme, useTheme } from '../theme';
 
 export default function More() {
@@ -27,7 +27,7 @@ export default function More() {
       <button onClick={() => setScreen('help')} className="flex w-full items-center gap-3 rounded-2xl bg-green p-4 text-left font-semibold text-green-ink">
         <CircleHelp /> {lang === 'hi' ? 'मदद और डेमो गाइड: कैसे बोलें, क्या बोलें' : 'Help and demo guide: what to say and how'}
       </button>
-      <button onClick={() => setScreen('customer')} className="flex w-full items-center gap-3 rounded-2xl border-2 border-saffron bg-card p-4 text-left font-semibold">
+      <button onClick={() => setScreen('customer')} className="flex w-full items-center gap-3 rounded-2xl border border-saffron/50 bg-card p-4 text-left font-semibold">
         <Users className="text-saffron" /> {t('customerMode', lang)}
       </button>
       <div className="grid grid-cols-2 gap-3 lg:hidden">
@@ -45,7 +45,7 @@ export default function More() {
                 {lang === 'hi' ? a.textHi : a.textEn}
               </span>
               {a.undo && !a.undone && (
-                <button onClick={() => { const r = undo(a.id); if (!r.ok) applyReply(undoReasonReply(r.reasonKey, lang)); }} className="shrink-0 rounded-lg border border-line px-3 text-sm">{t('undo', lang)}</button>
+                <button onClick={() => undoFromScreen(a.id)} className="shrink-0 rounded-lg border border-line px-3 text-sm">{t('undo', lang)}</button>
               )}
             </li>
           ))}
@@ -55,12 +55,12 @@ export default function More() {
       <section className="space-y-3 rounded-2xl border border-line bg-card p-4">
         <h2 className="flex items-center gap-2 text-lg font-bold"><Store size={20} />{t('settings', lang)}</h2>
         <div className="flex gap-2">
-          <button onClick={() => setLang('hi')} aria-pressed={lang === 'hi'} className={`flex-1 rounded-xl border-2 border-green py-2 font-semibold ${lang === 'hi' ? 'bg-green text-green-ink' : 'text-green'}`}>हिंदी</button>
-          <button onClick={() => setLang('en')} aria-pressed={lang === 'en'} className={`flex-1 rounded-xl border-2 border-green py-2 font-semibold ${lang === 'en' ? 'bg-green text-green-ink' : 'text-green'}`}>English</button>
+          <button onClick={() => setLang('hi')} aria-pressed={lang === 'hi'} className={`flex-1 rounded-xl border py-2 font-semibold ${lang === 'hi' ? 'border-green bg-green text-green-ink' : 'border-line text-muted'}`}>हिंदी</button>
+          <button onClick={() => setLang('en')} aria-pressed={lang === 'en'} className={`flex-1 rounded-xl border py-2 font-semibold ${lang === 'en' ? 'border-green bg-green text-green-ink' : 'border-line text-muted'}`}>English</button>
         </div>
         <div className="flex gap-2">
           {(['light', 'dark'] as const).map((th) => (
-            <button key={th} onClick={() => { if (theme !== th) toggleTheme(); }} aria-pressed={theme === th} className={`flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-green py-2 font-semibold ${theme === th ? 'bg-green text-green-ink' : 'text-green'}`}>
+            <button key={th} onClick={() => { if (theme !== th) toggleTheme(); }} aria-pressed={theme === th} className={`flex flex-1 items-center justify-center gap-2 rounded-xl border py-2 font-semibold ${theme === th ? 'border-green bg-green text-green-ink' : 'border-line text-muted'}`}>
               {th === 'light' ? <Sun size={18} /> : <Moon size={18} />}{th === 'light' ? (lang === 'hi' ? 'लाइट' : 'Light') : (lang === 'hi' ? 'डार्क' : 'Dark')}
             </button>
           ))}

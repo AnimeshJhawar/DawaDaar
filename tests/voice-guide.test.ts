@@ -40,31 +40,31 @@ describe('bulk destruction by voice is refused, nothing changes, the AI is never
   });
 });
 
-describe('a screen is opened and said ("यह स्टॉक है"), not answered at length in the chat', () => {
-  it.each([['स्टॉक दिखाओ', 'stock', /^यह स्टॉक है/], ['रिपोर्ट दिखाओ', 'insights', /^यह रिपोर्ट है/], ['उधार वाला पेज खोलो', 'udhaar', /^यह उधार है/], ['ऑर्डर दिखाओ', 'orders', /^यह ऑर्डर है/], ['होम पर चलो', 'home', /^यह होम है/]])('"%s" opens %s and says so', async (line, screen, said) => {
+describe('a screen is opened and said as a helper would ("जी, ये रहा स्टॉक।"), not answered at length in the chat', () => {
+  it.each([['स्टॉक दिखाओ', 'stock', /^जी, ये रहा स्टॉक।/], ['रिपोर्ट दिखाओ', 'insights', /^जी, ये रही रिपोर्ट।/], ['उधार वाला पेज खोलो', 'udhaar', /^जी, ये रहा उधार का खाता।/], ['ऑर्डर दिखाओ', 'orders', /^जी, ये रहे ऑर्डर।/], ['होम पर चलो', 'home', /^जी, ये रहा होम।/]])('"%s" opens %s and says so', async (line, screen, said) => {
     const r = await say(line);
     expect(r.nav).toBe(screen);
     expect(r.text).toMatch(said);
   });
-  it('in English: "take me to stock" says "This is Stock"', async () => {
+  it('in English: "take me to stock" says "Here\'s your stock."', async () => {
     store.setLang('en');
-    expect((await say('take me to stock')).text).toMatch(/^This is Stock/);
+    expect((await say('take me to stock')).text).toMatch(/^Here's your stock\./);
   });
   it('"what all stock do we have" opens Stock with one short line', async () => {
     const r = await say('what all stock do we have');
     expect(r.nav).toBe('stock');
-    expect(r.text).toMatch(/^यह आपका स्टॉक है/);
+    expect(r.text).toMatch(/^आपके स्टॉक में \d+ दवाएं हैं/);
     expect(r.text.length).toBeLessThan(110);
   });
   it('"आज की सेल्स कितनी हुई" opens Reports and says today\'s sales there', async () => {
     const r = await say('आज की सेल्स कितनी हुई');
     expect(r.nav).toBe('insights');
-    expect(r.text).toMatch(/^यह रिपोर्ट है/);
+    expect(r.text).toMatch(/^आज ₹[\d,]+ की सेल हुई, \d+ बिल।$/);
   });
   it('"क्या एक्सपायर होने वाला है" opens Stock with the first three', async () => {
     const r = await say('कौन कौन सी दवा जल्दी एक्सपायर होने वाली है');
     expect(r.nav).toBe('stock');
-    expect(r.text).toMatch(/^यह स्टॉक है/);
+    expect(r.text).toMatch(/^सबसे पहले एक्सपायर होंगी: /);
     expect((r.text.match(/\(/g) ?? []).length).toBeLessThanOrEqual(3);
   });
 });

@@ -212,7 +212,7 @@ describe('money and reports said the everyday way', () => {
   it.each(['परसों की सेल', '2 दिन पहले की सेल', 'last 3 days sales', 'पिछले 15 दिन की सेल', 'सोमवार की सेल', 'this year sales', 'पिछले 14 दिन में कितना धंधा हुआ'])('"%s" is not answered with today\'s figure', async (line) => {
     store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
     const r = await say(line);
-    expect(r.text).not.toMatch(/^यह रिपोर्ट है: आज|^This is Reports: .*today/);
+    expect(r.text).not.toMatch(/^आज ₹|in sales today/);
     expect(r.buttons.length).toBeGreaterThan(0);
   });
   it.each(['आज की सेल', 'कल की सेल', 'पिछले 7 दिन में कितना धंधा हुआ?', 'इस महीने की सेल'])('"%s" still answers', async (line) => {

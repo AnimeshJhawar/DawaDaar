@@ -83,7 +83,7 @@ export const AMBIGUOUS_PLACE = new Set(['register', 'रजिस्टर', '�
 /** "add" / "जोड़ो" alone says neither the bill nor the order book: asked, never guessed. */
 export const ADD_WORDS = new Set(['add', 'जोड़ो', 'जोड़ना', 'jodo', 'जोड़ो'].map((w) => canon(w)));
 /** Words that say which one it is. */
-export const CLEAR_PLACE = new Set(['order', 'ऑर्डर', 'orders', 'मंगवा', 'मंगवाना', 'मंगवाने', 'bill', 'बिल'].map((w) => canon(w)));
+export const CLEAR_PLACE = new Set(['order', 'ऑर्डर', 'orders', 'मंगवा', 'मंगवाना', 'मंगवाने', 'bill', 'बिल', 'bil'].map((w) => canon(w)));
 
 export const actionById = (id: string) => ACTIONS.find((a) => a.id === id) ?? null;
 
@@ -91,10 +91,16 @@ export const actionById = (id: string) => ACTIONS.find((a) => a.id === id) ?? nu
 // two are the same once these are left out (an exact match, never a fuzzy one).
 const FILLER = new Set(['और', 'aur', 'भी', 'bhi', 'तुम', 'tum', 'आप', 'aap', 'जी', 'ji', 'please', 'प्लीज', 'ज़रा', 'जरा', 'zara',
   'दो', 'do', 'करो', 'karo', 'कर', 'kar', 'दीजिए', 'dijiye', 'देना', 'ना', 'na', 'तो', 'to', 'यार', 'yaar', 'भैया', 'bhaiya', 'है', 'hai', 'हैं',
-  'इसे', 'इसको', 'उसे', 'उसको', 'इन्हें', 'इनको', 'उनको', 'this', 'it', 'same', 'वही', 'यही', 'मैडम', 'madam', 'sir']
+  'इसे', 'इसको', 'उसे', 'उसको', 'इन्हें', 'इनको', 'उनको', 'this', 'it', 'same', 'वही', 'यही', 'मैडम', 'madam', 'sir',
+  'ise', 'isko', 'usko', 'inko', 'unko', 'wahi', 'yahi']
   .map((w) => canon(w)));
 const core = (text: string) => canon(text).split(' ').filter((w) => w && !FILLER.has(w)).join(' ');
-const INDEX: [string, string][] = ACTIONS.flatMap((a) => a.examples.map((e) => [core(e), a.id] as [string, string])).filter(([c]) => c.split(' ').length >= 2);
+/** The same phrases as a recogniser writes Hinglish in Latin letters. Matched exactly, like the examples; kept apart from
+ * them so the examples stay a short list. */
+const SPOKEN: Record<string, string[]> = {
+  'order.add': ['order book me daal do', 'order book mein daal do', 'order me daal do', 'order mein daal do', 'order book me add karo', 'order book mein add karo', 'order book me likh do', 'order book mein likh do', 'order list me daal do', 'mangwa lena'],
+};
+const INDEX: [string, string][] = ACTIONS.flatMap((a) => [...a.examples, ...(SPOKEN[a.id] ?? [])].map((e) => [core(e), a.id] as [string, string])).filter(([c]) => c.split(' ').length >= 2);
 
 /** The action whose example phrase this line is, once fillers and pronouns are left out; null if none. */
 export function matchExample(text: string): string | null {

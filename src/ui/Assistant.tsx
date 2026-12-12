@@ -1,12 +1,12 @@
-import { Check, Keyboard, Maximize2, Mic, Minus, Share2, Trash2, X } from 'lucide-react';
+import { Check, History, Keyboard, Maximize2, Mic, Minus, Share2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { t, type Key } from '../i18n/strings';
-import { undo, useAppState } from '../store/store';
-import { undoReasonReply } from './format';
+import { useAppState } from '../store/store';
 import { ChatCard } from './cards';
+import PastChats from './History';
 import { useTheme } from './theme';
 import { assistant } from './voiceSession';
-import { addTurn, applyReply, clearChat, collapse, expand, say, tap, useUI } from './ui';
+import { addTurn, collapse, expand, say, tap, undoFromScreen, useUI } from './ui';
 
 const STATUS_KEY: Record<string, Key> = { listening: 'stListening', speaking: 'stSpeaking', thinking: 'stThinking', typing: 'stTyping', done: 'stDone' };
 
@@ -17,13 +17,21 @@ export default function Assistant() {
   const theme = useTheme();
   const [text, setText] = useState('');
   const [showType, setShowType] = useState(false);
+  /** Looking back at past conversations, in place of the one going on. */
+  const [past, setPast] = useState(false);
+  const [answered, setAnswered] = useState<unknown>(null);
+  /** When an answer button was last tapped: the next question's buttons appear in the same place at once, so a
+   * double tap would answer it too. Taps within the next 800 ms are ignored. */
+  const lastTap = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
   const orb = useRef<HTMLButtonElement>(null);
   const open = ui.status !== 'closed';
   const wasOpen = useRef<Element | null>(null);
 
   // Newest at the bottom, also when the slim bar is expanded back into the full chat.
-  useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight }); }, [ui.turns, ui.interim, ui.compact]);
+  useEffect(() => { scroller.current?.scrollTo({ top: past ? 0 : scroller.current.scrollHeight }); }, [ui.turns, ui.interim, ui.compact, past]);
+  // A new line, or the panel closing, comes back to the conversation going on.
+  useEffect(() => { setPast(false); }, [ui.turns, open]);
   useEffect(() => { if (ui.status === 'typing') setShowType(true); if (ui.status === 'closed') setShowType(false); }, [ui.status]);
   // Keyboard and screen-reader users: focus moves into the panel and goes back where it was when it closes.
   useEffect(() => {
@@ -48,7 +56,7 @@ export default function Assistant() {
   const lastSaid = [...ui.turns].reverse().find((x) => x.who === 'app')?.text ?? '';
   // "Saved" with Undo: the change the last reply made.
   const savedChip = ui.saved && (
-    <button onClick={() => { const r = undo(ui.saved!); if (!r.ok) applyReply(undoReasonReply(r.reasonKey, lang)); }} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-bg px-3 py-1.5 text-sm font-semibold">
+    <button onClick={() => undoFromScreen(ui.saved!)} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-bg px-3 py-1.5 text-sm font-semibold">
       <Check size={16} className="text-green" />{t('savedUndo', lang)}
     </button>
   );
@@ -66,22 +74,23 @@ export default function Assistant() {
     );
   }
 
-  const showAnswers = !!reply && ui.status !== 'thinking' && !!(reply.buttons.length || reply.share);
+  // A button answers the question it was drawn for, once: a second tap must not answer the next question.
+  const showAnswers = !!reply && reply !== answered && ui.status !== 'thinking' && !!(reply.buttons.length || reply.share);
   const orbLabel = listening ? t('tapToStop', lang) : speaking ? t('tapToSkip', lang) : t('tapToTalk', lang);
 
   return (
-    <section role="dialog" aria-label={t('talkTo', lang)} className="fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 flex max-h-[62dvh] flex-col rounded-t-3xl border border-line bg-card shadow-[0_-8px_30px_rgba(0,0,0,0.18)] lg:inset-x-auto lg:bottom-6 lg:right-6 lg:max-h-[78vh] lg:w-[420px] lg:rounded-3xl">
+    <section role="dialog" aria-label={t('talkTo', lang)} className="fixed inset-x-0 bottom-0 z-40 flex max-h-[70dvh] flex-col rounded-t-3xl pb-[env(safe-area-inset-bottom)] lg:pb-0 border border-line bg-card shadow-[0_-8px_30px_rgba(0,0,0,0.18)] lg:inset-x-auto lg:bottom-6 lg:right-6 lg:max-h-[78vh] lg:w-[420px] lg:rounded-3xl">
       {/* Two people talking: DawaDaar, with the logo, on the left; the owner on the right. */}
       <header className="flex items-center gap-3 border-b border-line px-4 py-2.5">
         <img src={theme === 'dark' ? '/brand/mark-dark.png' : '/brand/mark-light.png'} alt="" width={36} height={36} className="h-9 w-9 shrink-0 rounded-full border border-line" />
         <span className="min-w-0 flex-1">
-          <span className="block font-bold leading-tight">{t('assistantName', lang)}</span>
-          <span className="flex items-center gap-1.5 text-sm text-muted" aria-live="polite">
+          <span className="block font-bold leading-tight">{t(past ? 'history' : 'assistantName', lang)}</span>
+          <span className={`flex items-center gap-1.5 text-sm text-muted ${past ? 'sr-only' : ''}`} aria-live="polite">
             <span className={`h-2 w-2 rounded-full ${listening ? 'animate-pulse bg-danger' : speaking ? 'animate-pulse bg-green' : 'bg-muted'}`} />
             {STATUS_KEY[ui.status] ? t(STATUS_KEY[ui.status], lang) : ''}
           </span>
         </span>
-        {ui.turns.length > 0 && <button onClick={clearChat} aria-label={t('clearChat', lang)} title={t('clearChat', lang)} className="grid h-11 w-11 place-items-center rounded-full border border-line text-muted"><Trash2 size={18} /></button>}
+        <button onClick={() => setPast((v) => !v)} aria-pressed={past} aria-label={t(past ? 'backToChat' : 'history', lang)} title={t(past ? 'backToChat' : 'history', lang)} className={`grid h-11 w-11 place-items-center rounded-full border ${past ? 'border-green bg-green/10 text-green' : 'border-line text-muted'}`}><History size={18} /></button>
         <button onClick={collapse} aria-label={t('collapse', lang)} title={t('collapse', lang)} className="grid h-11 w-11 place-items-center rounded-full border border-line"><Minus size={20} /></button>
         <button onClick={() => assistant.close()} aria-label={t('close', lang)} title={t('close', lang)} className="grid h-11 w-11 place-items-center rounded-full border border-line"><X size={20} /></button>
       </header>
@@ -89,7 +98,8 @@ export default function Assistant() {
       {ui.notice && <p role="status" className="mx-4 mb-1 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{t(ui.notice, lang)}</p>}
 
       <div ref={scroller} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-2">
-        {ui.turns.map((turn, i) => {
+        {past && <PastChats />}
+        {!past && ui.turns.map((turn, i) => {
           const app = turn.who === 'app';
           // The name shows once per run of lines from the same person, as in a chat.
           const first = i === 0 || ui.turns[i - 1].who !== turn.who || !!turn.first;
@@ -112,7 +122,7 @@ export default function Assistant() {
           );
         })}
         {/* What is being heard, live, in the owner's own bubble. */}
-        {(ui.interim || listening) && (
+        {!past && (ui.interim || listening) && (
           <div className="flex flex-row-reverse items-end gap-2">
             <div className="min-w-0 max-w-[85%] text-right">
               {ui.turns.at(-1)?.who !== 'me' && <p className="mb-0.5 px-1 text-xs font-semibold text-muted">{t('you', lang)}</p>}
@@ -125,20 +135,20 @@ export default function Assistant() {
         )}
       </div>
 
-      {ui.saved && <div className="px-4 pt-1">{savedChip}</div>}
+      {ui.saved && !past && <div className="px-4 pt-1">{savedChip}</div>}
 
-      {showAnswers && (
+      {showAnswers && !past && (
         <div className="flex flex-wrap gap-2 px-4 py-2">
           {reply.buttons.map((b, i) => (
-            <button key={i} onClick={() => { addTurn({ who: 'me', text: b.label }); tap(b.intent); }} className={`min-h-[48px] rounded-xl border-2 px-4 text-base font-semibold ${i === 0 ? 'border-green bg-green text-green-ink' : 'border-green text-green'}`}>{b.label}</button>
+            <button key={i} onClick={() => { if (answered === reply || Date.now() - lastTap.current < 800) return; lastTap.current = Date.now(); setAnswered(reply); addTurn({ who: 'me', text: b.label }); tap(b.intent); }} className={`min-h-[48px] rounded-xl border-2 px-4 text-base font-semibold ${i === 0 ? 'border-green bg-green text-green-ink' : 'border-line text-ink'}`}>{b.label}</button>
           ))}
           {reply.share && (
-            <a href={reply.share} target="_blank" rel="noreferrer" className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border-2 border-green px-4 font-semibold text-green"><Share2 size={18} /> {t('share', lang)}</a>
+            <a href={reply.share} target="_blank" rel="noreferrer" className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-line px-4 font-semibold text-ink"><Share2 size={18} /> {t('share', lang)}</a>
           )}
         </div>
       )}
 
-      {showType && (
+      {showType && !past && (
         <form onSubmit={submit} className="flex gap-2 px-4 py-2">
           <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={t('typeCommand', lang)} aria-label={t('typeCommand', lang)} className="min-h-[48px] flex-1 rounded-xl border border-line bg-bg px-3" />
           <button className="rounded-xl bg-green px-4 font-semibold text-green-ink">{t('send', lang)}</button>

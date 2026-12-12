@@ -1,6 +1,6 @@
 import type { Batch, Medicine, SaleUnit } from './types';
 
-const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+export const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 
 /** A batch is unsellable once its expiry month is before the current month. */
 export const isExpired = (b: Batch, today: Date = new Date()) => b.expiry < monthKey(today);

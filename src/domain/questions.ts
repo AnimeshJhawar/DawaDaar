@@ -1,9 +1,9 @@
 // Questions about the whole shop: credit, sales and best sellers, what is on order, the whole stock, and wiping refused.
 
-import { findMedicine, matchName, nameInText, normalize } from './match';
+import { findMedicine, matchName, nameInText, normalize, SURE } from './match';
 import type { Period } from './periods';
 import { arrivalSaid, customerName, Intent } from './intents';
-import { ALL_SHOP, ALL_WORDS, CREDIT_ASK, CREDIT_W, EVERY, FUTURE, LOW_STRONG, LOW_WEAK, LYING, MEDICINE_WORDS, MONTH, MOVES, N, NOT_A_NAME, ORDER_DO, ORDER_Q, ORDER_WORD, ORDERED, SALE_W, SHOP_WORDS, STOCK_WORDS, TAKE_AWAY, TO_COME, TOP_ALONE, TOP_W, W, WEEK, WIPE, YESTERDAY } from './vocabulary';
+import { ALL_SHOP, ALL_WORDS, CREDIT_ASK, CREDIT_W, EVERY, FUTURE, LOW_HINDI, LOW_HINDI_OK, LOW_STRONG, LOW_WEAK, LYING, MEDICINE_WORDS, MONTH, MOVES, N, NOT_A_NAME, ORDER_DO, ORDER_Q, ORDER_WORD, ORDERED, SALE_W, SHOP_WORDS, STOCK_WORDS, TAKE_AWAY, TO_COME, TOP_ALONE, TOP_W, W, WEEK, WIPE, YESTERDAY } from './vocabulary';
 import { firstNumber, Line } from './line';
 import type { ParseCtx } from './intents';
 
@@ -15,6 +15,9 @@ export function stockAll(line: Line, ctx: ParseCtx): Intent | null {
   // "दुकान का total" is the bill's total, not the shelf's.
   if (line.has(W.total) && !line.has(N(['stock', 'स्टॉक', 'माल', 'maal', 'inventory']))) return null;
   const about = line.has(STOCK_WORDS) || line.has(SHOP_WORDS);
+  // "कम क्या चल रहा है", "kya kam hai": only a line of those words and small ones. "bill mein kya kam hai", "BP kam chal
+  // raha hai" are about something else.
+  if (line.has(LOW_HINDI) && (about || line.tokens.every((t) => LOW_HINDI_OK.has(t)))) return { type: 'ask.stockAll', kind: 'low' };
   if (line.has(LOW_STRONG) && (about || line.has(W.question))) return { type: 'ask.stockAll', kind: 'low' };
   if (line.has(LOW_WEAK) && line.has(MEDICINE_WORDS)) return { type: 'ask.stockAll', kind: 'low' };
   if (about && (line.has(ALL_WORDS) || (line.has(LYING) && line.has(W.question)))) return { type: 'ask.stockAll', kind: 'all' };
@@ -62,12 +65,21 @@ export function recordsQuestion(line: Line, ctx: ParseCtx): Intent | null {
   if (line.has(ORDERED) && (line.has(W.howMuch) || line.has(N(['क्या', 'kya', 'what']))) && noMedicine()) return { type: 'order.list' };
   // "ऑर्डर में क्या क्या है", "how many orders are pending", "सप्लायर से क्या आना बाकी है".
   if (((line.has(ORDER_WORD) && line.has(ORDER_Q) && !line.has(ORDER_DO)) || (line.has(N(['सप्लायर', 'supplier'])) && line.has(TO_COME))) && noMedicine()) return { type: 'order.list' };
-  if ((line.has(TOP_ALONE) || (line.has(TOP_W) && line.has(MOVES))) && noMedicine()) return { type: 'ask.top' };
+  // "sabse zyada kya nikal raha hai": the question is plain, so only a medicine named for sure makes it about one medicine.
+  const noSureMedicine = () => { const m = findMedicine(line.tokens, ctx.meds); return m.status === 'none' || (m.status === 'one' && m.score < SURE); };
+  if ((line.has(TOP_ALONE) || (line.has(TOP_W) && line.has(MOVES))) && noSureMedicine()) return { type: 'ask.top' };
   // "इस महीने का टोटल कितना हुआ": a period with "how much" or "total" is sales, not the bill.
-  const periodSaid = line.has(MONTH) || line.has(WEEK) || (line.has(YESTERDAY) && !line.has(FUTURE));
+  // "agle hafte denge", "agle mahine ka order": the period right after "next" is when something will happen, never a
+  // period of sales. Only that period goes; "is mahine ki sale ..., agle mahine ka order" is still this month.
+  const NEXT = N(['अगले', 'agle', 'next', 'अगला', 'agla', 'अगली', 'agli']);
+  const nextPeriod = line.tokens.some((t, i) => NEXT.includes(line.tokens[i - 1] ?? '') && (MONTH.includes(t) || WEEK.includes(t)));
+  const said = nextPeriod ? new Line(line.tokens.filter((t, i) => !NEXT.includes(t) && !NEXT.includes(line.tokens[i - 1] ?? '')).join(' ')) : line;
+  const periodSaid = said.has(MONTH) || said.has(WEEK) || (said.has(YESTERDAY) && !said.has(FUTURE));
+  // "agle hafte ki sale": sales that have not happened. The periods the reports have are offered.
+  if (nextPeriod && !periodSaid) return line.has(SALE_W) && noMedicine() ? { type: 'ask.sales', unsure: true } : null;
   if (!line.has(SALE_W) && !(periodSaid && (line.has(W.howMuch) || line.has(W.total)) && !line.has(CREDIT_W))) return null;
   if (line.has(TOP_W) && noMedicine()) return { type: 'ask.top' };
-  const period: Period | null = line.has(MONTH) ? 'month' : line.has(WEEK) ? 'week' : line.has(YESTERDAY) && !line.has(FUTURE) ? 'yesterday' : null;
+  const period: Period | null = said.has(MONTH) ? 'month' : said.has(WEEK) ? 'week' : said.has(YESTERDAY) && !said.has(FUTURE) ? 'yesterday' : null;
   if (!noMedicine()) return null;
   if (otherPeriod(line)) return { type: 'ask.sales', unsure: true };
   if (period) return { type: 'ask.sales', period };

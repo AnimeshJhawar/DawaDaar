@@ -104,13 +104,13 @@ describe('Hinglish in English mode', () => {
   });
 });
 
-// The voice says what the opened screen is ("This is Udhaar..."), a guide, not "Opened".
+// The voice says which screen it opened and what is on it, as a helper would ("Here's the credit book."), not "Opened".
 describe('navigation says which screen it opened and what is on it', () => {
-  it('"take me to udhaar" says "This is Credit."', async () => {
-    expect((await say('take me to udhaar')).text).toMatch(/^This is Credit\./);
+  it('"take me to udhaar" says "Here\'s the credit book."', async () => {
+    expect((await say('take me to udhaar')).text).toMatch(/^Here's the credit book\./);
   });
-  it('in Hindi, "स्टॉक दिखाओ" says "यह स्टॉक है।"', async () => {
+  it('in Hindi, "स्टॉक दिखाओ" says "जी, ये रहा स्टॉक।"', async () => {
     store.setLang('hi');
-    expect((await say('स्टॉक दिखाओ')).text).toMatch(/^यह स्टॉक है।/);
+    expect((await say('स्टॉक दिखाओ')).text).toMatch(/^जी, ये रहा स्टॉक।/);
   });
 });

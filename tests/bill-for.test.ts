@@ -18,6 +18,10 @@ const say = (t: string) => conv.handleAsync(t);
 describe('who the open bill is for', () => {
   it('a bill made for a customer shows their name, with prices from the shop', async () => {
     await say('शर्मा जी का बिल बनाओ, दो पत्ते डोलो और एक डोलो');
+    // The second "डोलो" is not placed by the rules, so what was understood is read back first: until a yes nothing
+    // about the bill changes, not even whose it is.
+    expect(store.getState().openBill.length).toBe(0);
+    conv.press({ type: 'yes' });
     expect(store.getState().billFor).toBe('शर्मा जी');
     expect(store.getState().openBill.length).toBeGreaterThan(0);
   });

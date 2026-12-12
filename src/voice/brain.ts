@@ -38,10 +38,16 @@ function check(body: unknown): Understood {
 export type Routed =
   | { kind: 'action'; action: string; details: Record<string, string | number>; sure: boolean }
   | { kind: 'choices'; actions: string[] }
+  /** Two or three things asked for in one line, in the order said (second reader only). */
+  | { kind: 'actions'; list: { action: string; details: Record<string, string | number> }[] }
   | { kind: 'none' }
   | { kind: 'not_shop' };
 /** No medicine or customer list: the line, what was just discussed, and the action list (one line each). */
-export type RouteReq = { mode: 'route'; text: string; lang: Lang; memory: { medicine?: string; customer?: string }; actions: string[] };
+export type RouteReq = {
+  mode: 'route'; text: string; lang: Lang; memory: { medicine?: string; customer?: string }; actions: string[];
+  /** Second reader only: the names being talked about and the owner's own last lines. Never the app's replies. */
+  context?: { medicines: string[]; customer?: string; said: string[] };
+};
 
 const NONE: Routed = { kind: 'none' };
 
@@ -72,11 +78,16 @@ export function checkRouted(body: unknown, ids: Set<string>): Routed {
     const actions = b.actions.filter((x): x is string => typeof x === 'string' && ids.has(x));
     return actions.length >= 2 ? { kind: 'choices', actions: actions.slice(0, 3) } : NONE;
   }
-  if (b.kind === 'action' && typeof b.action === 'string' && ids.has(b.action)) {
+  const detailsOf = (given: unknown) => {
     const details: Record<string, string | number> = {};
-    const d = b.details && typeof b.details === 'object' ? (b.details as Record<string, unknown>) : {};
+    const d = given && typeof given === 'object' ? (given as Record<string, unknown>) : {};
     for (const [k, v] of Object.entries(d)) if ((typeof v === 'string' && v.length <= 60) || (typeof v === 'number' && Number.isFinite(v))) details[k] = v;
-    return { kind: 'action', action: b.action, details, sure: b.sure !== false };
+    return details;
+  };
+  if (b.kind === 'action' && typeof b.action === 'string' && ids.has(b.action)) return { kind: 'action', action: b.action, details: detailsOf(b.details), sure: b.sure !== false };
+  if (b.kind === 'actions' && Array.isArray(b.list)) {
+    const list = (b.list as Record<string, unknown>[]).filter((x) => x && typeof x.action === 'string' && ids.has(x.action)).slice(0, 3).map((x) => ({ action: x.action as string, details: detailsOf(x.details) }));
+    return list.length >= 2 ? { kind: 'actions', list } : list.length === 1 ? { kind: 'action', ...list[0], sure: true } : NONE;
   }
   return NONE;
 }

@@ -4,6 +4,7 @@
 import { ArrowDown, ArrowUp, ClipboardPlus, Mic } from 'lucide-react';
 import { balance } from '../../domain/ledger';
 import { changePct, mostMissed, previousRange, salesByDay, salesByHour, topSellers } from '../../domain/insights';
+import { missedSummary, wonBack } from '../../domain/missed';
 import { billsIn, periodRange, salesSummary, type Period } from '../../domain/periods';
 import { t } from '../../i18n/strings';
 import { useAppState } from '../../store/store';
@@ -37,6 +38,11 @@ export default function Insights() {
   const top = topSellers(bills, s.meds);
   const topMax = Math.max(1, ...top.map((x) => x.amount));
   const missed = mostMissed(demand, s.meds);
+  const missedSum = missedSummary(demand, s.meds);
+  const worthOf = (id: string) => missedSummary(demand.filter((d) => d.medicineId === id), s.meds).value;
+  const back = wonBack(demand, s);
+  // Kept low-key: how often a same-salt medicine was sold in place of the one asked for.
+  const subbed = demand.filter((d) => d.sub?.taken).length;
   const onOrder = new Set(s.orders.filter((o) => o.status !== 'received').map((o) => o.medicineId));
   const mix = (['cash', 'upi', 'udhaar'] as const).map((p) => ({ p, amount: bills.filter((b) => b.payment === p).reduce((n, b) => n + b.total, 0) }));
   const mixTotal = Math.max(1, mix.reduce((n, x) => n + x.amount, 0));
@@ -74,7 +80,7 @@ export default function Insights() {
     { label: L(`${NAME[period]} की सेल`, `Sales, ${NAME[period].toLowerCase()}`), value: money(sum.total), change },
     { label: L('बिल', 'Bills'), value: String(sum.count), sub: L(`औसत ${money(sum.average)}`, `Average ${money(sum.average)}`) },
     { label: L('बोलकर बने', 'Made by voice'), value: `${sum.count ? Math.round((byVoice / sum.count) * 100) : 0}%`, sub: L(`${byVoice} बिल`, `${byVoice} bills`) },
-    { label: L('छूटी बिक्री', 'Missed sales'), value: String(demand.length), sub: IN[period] },
+    { label: L('छूटी बिक्री', 'Missed sales'), value: money(missedSum.value), sub: L(`${missedSum.count} बार, ${IN[period]}`, `${missedSum.count} asked, ${IN[period]}`) },
     { label: L('उधार बाकी', 'Credit due'), value: money(due), sub: L(`अभी, ${people.filter((x) => x.due > 0).length} ग्राहक`, `Now, ${people.filter((x) => x.due > 0).length} customers`) },
   ];
 
@@ -82,9 +88,9 @@ export default function Insights() {
     <div className="space-y-4">
       <PeriodTabs value={period} onChange={setPeriod} label={(p) => NAME[p]} />
 
-      <section className="grid grid-cols-2 gap-2 md:grid-cols-5">
+      <section className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line md:grid-cols-5">
         {kpis.map((k, i) => (
-          <div key={k.label} className={`min-w-0 rounded-2xl border border-line bg-card p-3 ${i === 0 ? 'col-span-2 md:col-span-1' : ''}`}>
+          <div key={k.label} className={`min-w-0 bg-card p-3 ${i === 0 ? 'col-span-2 md:col-span-1' : ''}`}>
             <p className="text-sm text-muted">{k.label}</p>
             <p className="truncate text-2xl font-bold leading-tight">{k.value}</p>
             {k.sub && <p className="text-xs text-muted">{k.sub}</p>}
@@ -152,13 +158,17 @@ export default function Insights() {
           <ul className="space-y-2">
             {missed.map((x) => (
               <li key={x.medicine.id} className="flex items-center justify-between gap-2">
-                <span className="min-w-0"><span className="block font-semibold">{hi ? x.medicine.nameHi : x.medicine.name}</span><span className="text-sm text-danger">{L(`${x.count} बार माँगी`, x.count === 1 ? 'asked once' : `asked ${x.count} times`)}</span></span>
-                {onOrder.has(x.medicine.id)
-                  ? <span className="shrink-0 rounded-lg bg-green/10 px-2 py-1 text-xs font-semibold text-green">{L('ऑर्डर में है', 'On order')}</span>
-                  : <button onClick={() => tap({ type: 'order.add', medicine: x.medicine, qty: null })} className="flex shrink-0 items-center gap-1 rounded-lg border border-green px-2 py-1 text-sm font-semibold text-green"><ClipboardPlus size={14} />{L('ऑर्डर करें', 'Order')}</button>}
+                <span className="min-w-0"><span className="block font-semibold">{hi ? x.medicine.nameHi : x.medicine.name}</span><span className="text-sm text-muted">{L(`${x.count} बार माँगी, ${money(worthOf(x.medicine.id))}`, `${x.count === 1 ? 'asked once' : `asked ${x.count} times`}, ${money(worthOf(x.medicine.id))}`)}</span></span>
+                {demand.every((d) => d.medicineId !== x.medicine.id || back.ids.has(d.id))
+                  ? <span className="shrink-0 rounded-lg bg-green/10 px-2 py-1 text-xs font-semibold text-green">{L('वापस बिकी', 'Won back')}</span>
+                  : onOrder.has(x.medicine.id)
+                  ? <span className="shrink-0 rounded-lg bg-line px-2 py-1 text-xs font-semibold text-ink">{L('ऑर्डर में है', 'On order')}</span>
+                  : <button onClick={() => tap({ type: 'order.add', medicine: x.medicine, qty: null })} className="flex shrink-0 items-center gap-1 rounded-lg border border-line px-2 py-1 text-sm font-semibold text-ink"><ClipboardPlus size={14} />{L('ऑर्डर करें', 'Order')}</button>}
               </li>
             ))}
           </ul>
+          {back.count > 0 && <p className="mt-3 text-sm font-semibold text-green">{L(`${back.count} छूटी बिक्री वापस ${back.count === 1 ? 'आई' : 'आईं'}: माल आया और बिका, ${money(back.value)}।`, `${back.count} won back: restocked and sold, ${money(back.value)}.`)}</p>}
+          {subbed > 0 && <p className="mt-1 text-sm text-muted">{L(`${subbed} बार उसी साल्ट की दूसरी दवा दी।`, `Gave a same-salt medicine instead ${subbed === 1 ? 'once' : `${subbed} times`}.`)}</p>}
         </section>
 
         <section className="rounded-2xl border border-line bg-card p-4">

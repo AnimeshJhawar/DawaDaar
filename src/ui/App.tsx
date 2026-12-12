@@ -1,6 +1,6 @@
 import { Wordmark } from './Wordmark';
-import { ChartColumn, CircleHelp, ClipboardList, House, Mic, Moon, Package, Receipt, Search, Sun, Wallet } from 'lucide-react';
-import { Component, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { ChartColumn, CircleHelp, ClipboardList, House, Mic, Moon, Package, ReceiptIndianRupee, Search, Sun, Wallet } from 'lucide-react';
+import { Component, useEffect, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { useOwner } from './owner';
 import { dayGreeting } from './greet';
 import { SPACE_HELP, SPACE_SHORT } from './spaceHelp';
@@ -8,7 +8,7 @@ import Welcome from './Welcome';
 import { stockSummary } from '../domain/inventory';
 import type { Screen } from '../domain/types';
 import { t, type Key } from '../i18n/strings';
-import { getState, init, setLang, useAppState } from '../store/store';
+import { getState, init, isPersistent, otherTabOpen, setLang, subscribe, useAppState } from '../store/store';
 import { startRequests } from '../voice/conversation';
 import Bill from './screens/Bill';
 import Customer from './screens/Customer';
@@ -29,7 +29,7 @@ import { ScreenSpot } from './Spot';
 // The desktop menu; the phone bar is Home, Bill, the mic, Stock and Credit. Settings and Help sit in the avatar menu.
 const NAV: { screen: Screen; key: Key; icon: ComponentType<{ size?: number }> }[] = [
   { screen: 'home', key: 'home', icon: House },
-  { screen: 'bill', key: 'bill', icon: Receipt },
+  { screen: 'bill', key: 'bill', icon: ReceiptIndianRupee },
   { screen: 'stock', key: 'stock', icon: Package },
   { screen: 'orders', key: 'orders', icon: ClipboardList },
   { screen: 'udhaar', key: 'udhaar', icon: Wallet },
@@ -45,7 +45,9 @@ declare global {
 
 export default function App() {
   const [ready, setReady] = useState(false);
-  const [persistent, setPersistent] = useState(true);
+  // Not saved on this device: from the start (private browsing), or after writes kept failing.
+  const saving = useSyncExternalStore(subscribe, isPersistent, isPersistent);
+  const twoTabs = useSyncExternalStore(subscribe, otherTabOpen, otherTabOpen);
   const lang = useAppState((s) => s.lang);
   const shopName = useAppState((s) => s.shopName);
   const meds = useAppState((s) => s.meds);
@@ -56,10 +58,12 @@ export default function App() {
   const stockAlerts = sum.low.length + sum.out.length;
 
   useEffect(() => {
-    void init().then((r) => { setPersistent(r.persistent); setReady(true); });
+    void init().then(() => { setReady(true); });
     window.__dw = { handle: say, press: tap, getState, getUI, startRequests: () => applyReply(startRequests()), open: openAssistant };
   }, []);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  // A new screen opens at its top, not at the scroll position of the one before (on a phone, mid-list or at the end).
+  useEffect(() => { window.scrollTo(0, 0); }, [ui.screen]);
 
   if (!ready) return <p className="p-6 text-lg">{t('loading', lang)}</p>;
   // First open: ask the person's name, then greet them by it everywhere.
@@ -80,13 +84,13 @@ export default function App() {
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-card p-4 lg:flex">
         <Brand lang={lang} />
         {/* Talking works from every page; Space is its keyboard shortcut (hold to talk, double-press for hands-free). */}
-        <button onClick={openAssistant} title={SPACE_HELP.map((h) => (hi ? h.hi : `${h.keys} Space ${h.en}`)).join('\n')} className="mt-5 w-full rounded-2xl bg-saffron p-3 text-left text-saffron-ink shadow-sm">
-          <span className="flex items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-card text-saffron shadow-sm"><Mic size={22} /></span>
+        <button onClick={openAssistant} title={SPACE_HELP.map((h) => (hi ? h.hi : `${h.keys} Space ${h.en}`)).join('\n')} className="mt-5 w-full rounded-2xl border border-saffron/50 bg-saffron/10 p-3 text-left text-ink">
+          <span className="flex items-center gap-2.5">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-saffron text-saffron-ink"><Mic size={22} /></span>
             <span className="font-bold leading-tight">{t('talkTo', lang)}</span>
           </span>
           {/* One line on the card; the three presses are in the tooltip and on Help. */}
-          <span className="mt-2 block text-xs font-semibold opacity-90">{SPACE_SHORT[lang]}</span>
+          <span className="mt-2 block text-xs text-muted">{SPACE_SHORT[lang]}</span>
         </button>
         <nav className="mt-4 flex-1 space-y-1">{NAV.map(navButton)}</nav>
         <button onClick={() => setScreen('help')} className={`flex items-center gap-3 rounded-xl px-3 py-2 font-semibold ${ui.screen === 'help' ? 'bg-green/10 text-green' : 'text-muted hover:bg-bg'}`}><CircleHelp size={20} />{t('help', lang)}</button>
@@ -107,7 +111,8 @@ export default function App() {
             <ProfileChip lang={lang} shop={shopName} />
           </div>
         </header>
-        {!persistent && <p className="mx-4 mt-3 rounded-lg bg-saffron/20 px-3 py-2 text-sm">{t('notSaved', lang)}</p>}
+        {ready && !saving && <p className="mx-4 mt-3 rounded-lg bg-saffron/20 px-3 py-2 text-sm">{t('notSaved', lang)}</p>}
+        {ready && twoTabs && <p role="status" className="mx-4 mt-3 rounded-lg bg-saffron/20 px-3 py-2 text-sm">{t('twoTabs', lang)}</p>}
         <div className="p-4"><ScreenSpot screen={ui.screen}><ScreenGuard key={ui.screen} lang={lang}><Current /></ScreenGuard></ScreenSpot></div>
       </main>
 
@@ -153,7 +158,7 @@ function SearchBox({ lang }: { lang: 'hi' | 'en' }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) { say(q.trim()); setQ(''); } }} className="hidden min-w-0 max-w-xl flex-1 items-center gap-2 rounded-xl border-2 border-line bg-card px-3 shadow-sm focus-within:border-green lg:flex">
+    <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) { say(q.trim()); setQ(''); } }} className="hidden min-w-0 max-w-xl flex-1 items-center gap-2 rounded-xl border border-line bg-card px-3 focus-within:border-green lg:flex">
       <Search size={18} className="shrink-0 text-muted" />
       <input ref={box} value={q} onChange={(e) => setQ(e.target.value)} placeholder={lang === 'hi' ? 'दवा या ग्राहक खोजें, या लिखकर बताएं: "डोलो कितना है"' : 'Search a medicine or customer, or type: "how much dolo"'} aria-label={lang === 'hi' ? 'खोजें' : 'Search'} className="h-10 min-w-0 flex-1 bg-transparent outline-none" />
       <kbd className="rounded border border-line px-1.5 text-xs text-muted">/</kbd>
@@ -191,7 +196,7 @@ function Brand({ lang, shop }: { lang: 'hi' | 'en'; shop?: string }) {
 function ThemeSwitch({ lang }: { lang: 'hi' | 'en' }) {
   const theme = useTheme();
   return (
-    <button onClick={toggleTheme} aria-label={lang === 'hi' ? 'थीम बदलें' : 'Change theme'} title={lang === 'hi' ? 'थीम बदलें' : 'Change theme'} className="grid h-11 w-11 place-items-center rounded-xl border border-green text-green">
+    <button onClick={toggleTheme} aria-label={lang === 'hi' ? 'थीम बदलें' : 'Change theme'} title={lang === 'hi' ? 'थीम बदलें' : 'Change theme'} className="grid h-11 w-11 place-items-center rounded-xl border border-line text-ink">
       {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
     </button>
   );
@@ -200,9 +205,9 @@ function ThemeSwitch({ lang }: { lang: 'hi' | 'en' }) {
 function LangSwitch() {
   const lang = useAppState((s) => s.lang);
   return (
-    <div role="group" aria-label="language" className="flex shrink-0 overflow-hidden rounded-xl border border-green text-sm font-semibold">
-      <button onClick={() => setLang('hi')} aria-pressed={lang === 'hi'} className={`px-3 ${lang === 'hi' ? 'bg-green text-green-ink' : 'text-green'}`}>हिंदी</button>
-      <button onClick={() => setLang('en')} aria-pressed={lang === 'en'} className={`px-3 ${lang === 'en' ? 'bg-green text-green-ink' : 'text-green'}`}><span className="lg:hidden">EN</span><span className="hidden lg:inline">English</span></button>
+    <div role="group" aria-label="language" className="flex shrink-0 overflow-hidden rounded-xl border border-line text-sm font-semibold">
+      <button onClick={() => setLang('hi')} aria-pressed={lang === 'hi'} className={`px-3 ${lang === 'hi' ? 'bg-green text-green-ink' : 'text-muted'}`}>हिंदी</button>
+      <button onClick={() => setLang('en')} aria-pressed={lang === 'en'} className={`px-3 ${lang === 'en' ? 'bg-green text-green-ink' : 'text-muted'}`}><span className="lg:hidden">EN</span><span className="hidden lg:inline">English</span></button>
     </div>
   );
 }

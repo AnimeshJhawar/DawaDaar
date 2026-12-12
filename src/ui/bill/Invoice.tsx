@@ -29,10 +29,10 @@ export function Invoice({ s }: { s: AppState }) {
   const date = new Date().toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
   return (
-    <section aria-label={t('openBill', lang)} className="@container overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
-      <header className="flex flex-wrap items-start justify-between gap-2 border-b-2 border-green px-4 py-3">
+    <section aria-label={t('openBill', lang)} className="@container overflow-hidden rounded-2xl border border-line bg-card">
+      <header className="flex flex-wrap items-start justify-between gap-2 border-b border-line px-4 py-3">
         <div className="min-w-0">
-          <p className="truncate text-xl font-bold text-green">{s.shopName}</p>
+          <p className="truncate text-xl font-bold">{s.shopName}</p>
           <p className="text-sm text-muted">{L('बिल', 'Bill')}</p>
         </div>
         <div className="text-right text-sm">
@@ -42,7 +42,7 @@ export function Invoice({ s }: { s: AppState }) {
       </header>
 
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
-        <PersonIcon size={40} tone={s.billFor ? 'bg-green/10 text-green' : 'bg-line text-muted'} />
+        <PersonIcon size={40} tone={s.billFor ? 'bg-line text-ink' : 'bg-line text-muted'} />
         <div className="min-w-0 flex-1 basis-40">
           <p className="text-xs font-semibold text-muted">{L('ग्राहक', 'Bill to')}</p>
           <p className={`truncate font-bold ${s.billFor ? '' : 'text-muted'}`}>{s.billFor ?? L('नाम नहीं जोड़ा', 'No name added')}</p>
@@ -88,7 +88,7 @@ export function Invoice({ s }: { s: AppState }) {
           <div className="mt-4 grid grid-cols-3 gap-2">
             <button onClick={() => tap({ type: 'bill.pay', payment: 'cash', customerName: null })} className="min-h-12 rounded-xl bg-green font-semibold text-green-ink">{t('cash', lang)}</button>
             <button onClick={() => tap({ type: 'bill.pay', payment: 'upi', customerName: null })} className="min-h-12 rounded-xl bg-green font-semibold text-green-ink">{t('upi', lang)}</button>
-            <button onClick={() => tap({ type: 'bill.pay', payment: 'udhaar', customerName: null })} className="min-h-12 rounded-xl border-2 border-green font-semibold text-green">{t('udhaar', lang)}</button>
+            <button onClick={() => tap({ type: 'bill.pay', payment: 'udhaar', customerName: null })} className="min-h-12 rounded-xl border border-line font-semibold text-ink">{t('udhaar', lang)}</button>
           </div>
           <button onClick={() => tap({ type: 'bill.cancel' })} className="mt-2 min-h-11 w-full rounded-xl text-sm text-danger underline">{t('cancelBill', lang)}</button>
         </footer>

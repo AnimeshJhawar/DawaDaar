@@ -20,9 +20,9 @@ export default function Welcome() {
             <img src={theme === 'dark' ? '/brand/mark-dark.png' : '/brand/mark-light.png'} alt="" width={48} height={48} className="h-12 w-12 rounded-xl border border-line" />
             <Wordmark lang={lang} className="text-2xl" />
           </span>
-          <div role="group" aria-label={L('भाषा', 'Language')} className="flex overflow-hidden rounded-xl border border-green text-sm font-semibold">
-            <button type="button" onClick={() => setLang('hi')} aria-pressed={hi} className={`px-3 py-2 ${hi ? 'bg-green text-green-ink' : 'text-green'}`}>हिंदी</button>
-            <button type="button" onClick={() => setLang('en')} aria-pressed={!hi} className={`px-3 py-2 ${!hi ? 'bg-green text-green-ink' : 'text-green'}`}>English</button>
+          <div role="group" aria-label={L('भाषा', 'Language')} className="flex overflow-hidden rounded-xl border border-line text-sm font-semibold">
+            <button type="button" onClick={() => setLang('hi')} aria-pressed={hi} className={`px-3 py-2 ${hi ? 'bg-green text-green-ink' : 'text-muted'}`}>हिंदी</button>
+            <button type="button" onClick={() => setLang('en')} aria-pressed={!hi} className={`px-3 py-2 ${!hi ? 'bg-green text-green-ink' : 'text-muted'}`}>English</button>
           </div>
         </div>
         <h1 className="mt-6 text-2xl font-bold">{L('नमस्ते! आपका नाम क्या है?', 'Welcome! What is your name?')}</h1>

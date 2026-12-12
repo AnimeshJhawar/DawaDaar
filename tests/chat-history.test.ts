@@ -1,5 +1,5 @@
-// Chat history: opening the assistant again keeps the earlier conversation above a divider, and a
-// reload keeps it too. And the sentence being spoken is known to the chat, to highlight it.
+// Chat history: opening the assistant again keeps the earlier lines (where a conversation ends, and the reload, are
+// in chat-records.test.ts). And the sentence being spoken is known to the chat, to highlight it.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,7 +17,7 @@ beforeEach(async () => {
 });
 
 describe('chat history', () => {
-  it('a new opening keeps the earlier turns and marks where the new conversation starts', () => {
+  it('a new opening keeps the earlier lines, and the same conversation goes on', () => {
     ui.clearChat();
     ui.resetTurns();
     ui.addTurn({ who: 'me', text: 'डोलो कितना बचा है' });
@@ -28,15 +28,7 @@ describe('chat history', () => {
     expect(t.map((x) => x.text)).toEqual(['डोलो कितना बचा है', 'डोलो 650: 74 पत्ते।', 'कितनी उधारी है']);
     expect(typeof t[0].first).toBe('number');
     expect(t[1].first).toBeUndefined();
-    expect(typeof t[2].first).toBe('number');
-  });
-  it('a reload brings the conversation back', async () => {
-    ui.clearChat();
-    ui.resetTurns();
-    ui.addTurn({ who: 'me', text: 'कितनी उधारी है' });
-    vi.resetModules();
-    const again = await import('../src/ui/ui');
-    expect(again.getUI().turns.map((x) => x.text)).toEqual(['कितनी उधारी है']);
+    expect(t[2].first).toBeUndefined();
   });
   it('clearChat empties it', () => {
     ui.addTurn({ who: 'me', text: 'x' });

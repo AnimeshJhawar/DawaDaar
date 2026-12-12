@@ -1,6 +1,7 @@
 import { getState } from '../store/store';
-import { cancelPending, endConversation, getPending, handleAsync, quickTurn, setVoiceSession } from '../voice/conversation';
+import { askAgain, cancelPending, endConversation, getPending, handleAsync, meansDone, quickTurn, setVoiceSession } from '../voice/conversation';
 import { route } from '../voice/brain';
+import { readerFollows } from '../voice/reader';
 import { catalogueFor } from './catalogue';
 import { createSession, voiceActive } from '../voice/session';
 import { beep, canListen, listenOnce, onVoiceStuck, speakAsync } from '../voice/speech';
@@ -28,10 +29,10 @@ function greeting(): string {
 // Lines said often are made ready once, so they play at once. If a line here
 // drifts from its source it is simply fetched when said, as any other line.
 const OFTEN = {
-  hi: ['जी, बताइए, क्या करना है?', 'ठीक है।', 'दवा, बिल, स्टॉक, ऑर्डर या उधार, किस बारे में?', 'कुछ सुनाई नहीं दिया, फिर से बोलिए।'],
-  en: ['Yes, how can I help you?', 'OK.', 'Medicines, bills, stock, orders or credit: which one?', "I didn't hear anything, please say it again."],
+  hi: ['जी, बताइए, क्या करना है?', 'ठीक है जी।', 'दवा, बिल, स्टॉक, ऑर्डर या उधार, किस बारे में?', 'कुछ सुनाई नहीं दिया, फिर से बोलिए।'],
+  en: ['Yes, how can I help you?', 'Okay.', 'Medicines, bills, stock, orders or credit: which one?', "I didn't hear anything, please say it again."],
 };
-void loadEngines().then((e) => { if (e.tts) void warmSpeech(OFTEN[lang()], lang()); });
+void loadEngines().then((e) => { readerFollows(e); if (e.tts) void warmSpeech(OFTEN[lang()], lang()); });
 const useCloudEars = () => voiceEngines().stt !== null && canRecord();
 
 export const assistant = createSession({
@@ -45,6 +46,8 @@ export const assistant = createSession({
   canListen: () => canListen() || useCloudEars(),
   run: async (text) => { const r = await handleAsync(text, route, catalogueFor); if (!r.stale) showReply(r); return r; },
   expectsMore: (r) => getPending() !== null || r.buttons.length > 0 || r.again === true,
+  // "बस" to "और कुछ?" with a bill open moves the bill on; it does not close the panel.
+  takes: meansDone,
   greeting,
   lang,
   onStatus: (st) => { setVoiceSession(voiceActive(st)); setStatus(st); },
@@ -65,7 +68,12 @@ connectAssistant({ isOpen: () => assistant.status() !== 'closed', input: (run) =
 export function openAssistant() {
   if (assistant.status() !== 'closed') return;
   resetTurns();
-  assistant.open();
+  // A question asked while the panel was closed (a line typed in the search box): the panel opens on it, asked again,
+  // so its answer is an answer to what is on screen, never to a greeting.
+  const q = askAgain();
+  if (q) { greeted = true; void assistant.start(() => { showReply(q); return q; }); return; }
+  // One tap, one command: only the first open greets by name; later taps go straight to the beep and listen.
+  assistant.open({ greet: !greeted });
 }
 
 /** Help-page "try it": opens the assistant if needed and runs the line as if it had been spoken. */

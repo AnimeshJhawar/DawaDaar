@@ -49,9 +49,17 @@ details may have: medicine, customer (names as said, any script), qty, amount (n
 "memory" is what was just discussed: if the line points to it ("इसे", "इसको", "it", "same", or names nothing), use that name.
 Never pick a medicine for a symptom. Never invent a name or a number.`;
 
-export function routeMessages({ text, lang, memory, actions }) {
+// With a context (a newer app): the owner's own last lines and the names being talked about, so "that one", "the same
+// for him" and "undo it" can be read. The app's replies and the shop's lists are never part of it.
+export const CONTEXT_SYSTEM = `${ROUTE_SYSTEM}
+"context" is this conversation so far: "said" is what the owner said just before (oldest first), "medicines" and "customer" are who and what is being talked about (newest first). Use it to read a line that points back ("that", "those", "him", "the same", "one more", "also", "और", "भी", "वही"). A name taken from the context is allowed; write it as it is in the context.
+details may also have: unit (strip, tablet, piece: only if said), period (today, yesterday, week, month).
+If the line asks for two or three things, reply {"actions":[{"action":"<id>","details":{...}}, ...]} in the order said.
+A line that takes back or corrects what was just done ("galat ho gaya", "undo", "wapas lo", "scrap that") is the undo action if one is listed, not a new entry.`;
+
+export function routeMessages({ text, lang, memory, actions, context }) {
   return [
-    { role: 'system', content: ROUTE_SYSTEM },
-    { role: 'user', content: JSON.stringify({ lang, memory, actions, said: text }) },
+    { role: 'system', content: context ? CONTEXT_SYSTEM : ROUTE_SYSTEM },
+    { role: 'user', content: JSON.stringify({ lang, memory, ...(context ? { context } : {}), actions, said: text }) },
   ];
 }

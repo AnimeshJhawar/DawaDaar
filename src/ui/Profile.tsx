@@ -13,14 +13,14 @@ const who = (lang: Lang) => getOwner() ?? { name: lang === 'hi' ? 'आप' : 'Yo
 function Avatar({ size = 36 }: { size?: number }) {
   useOwner();
   return (
-    <span aria-hidden style={{ width: size, height: size }} className="grid shrink-0 place-items-center rounded-full bg-saffron text-base font-bold text-saffron-ink ring-2 ring-green/40">
+    <span aria-hidden style={{ width: size, height: size }} className="grid shrink-0 place-items-center rounded-full bg-line text-base font-bold text-ink">
       {who('en').initials}
     </span>
   );
 }
 
 const RoleBadge = ({ lang }: { lang: Lang }) => (
-  <span className="rounded-md bg-green/15 px-1.5 py-0.5 text-[11px] font-bold leading-none text-green">{t('roleAdmin', lang)}</span>
+  <span className="rounded-md bg-line px-1.5 py-0.5 text-[11px] font-bold leading-none text-ink">{t('roleAdmin', lang)}</span>
 );
 
 /** Header: who is signed in (a demo account, no login). Opens a small account menu. */
@@ -56,10 +56,11 @@ export function ProfileChip({ lang, shop }: { lang: Lang; shop: string }) {
               <p className="flex items-center gap-2 font-semibold">{OWNER.name} <RoleBadge lang={lang} /></p>
             </div>
           </div>
-          <p className="flex items-center gap-2 rounded-xl bg-bg px-3 py-2 text-sm font-semibold"><Store size={16} className="shrink-0 text-green" /><span className="truncate">{shop}</span></p>
+          <p className="flex items-center gap-2 rounded-xl bg-bg px-3 py-2 text-sm font-semibold"><Store size={16} className="shrink-0 text-muted" /><span className="truncate">{shop}</span></p>
           <p className="text-xs text-muted">{t('demoAccount', lang)}</p>
-          <button role="menuitem" onClick={() => { setOpen(false); setScreen('more'); }} className="w-full rounded-xl border border-green px-3 py-2 text-sm font-semibold text-green">{t('shopSettings', lang)}</button>
+          <button role="menuitem" onClick={() => { setOpen(false); setScreen('more'); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold text-ink">{t('shopSettings', lang)}</button>
           <button role="menuitem" onClick={() => { setOpen(false); setScreen('orders'); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold lg:hidden">{t('orders', lang)}</button>
+          <button role="menuitem" onClick={() => { setOpen(false); setScreen('insights'); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold lg:hidden">{t('insights', lang)}</button>
           <button role="menuitem" onClick={() => { setOpen(false); setScreen('help'); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold">{t('help', lang)}</button>
           <button role="menuitem" onClick={() => { toggleTheme(); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold lg:hidden">{lang === 'hi' ? 'थीम बदलें' : 'Change theme'}</button>
         </div>

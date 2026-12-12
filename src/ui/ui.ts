@@ -1,16 +1,18 @@
 import { useSyncExternalStore } from 'react';
 import type { Intent } from '../domain/intents';
 import type { Screen } from '../domain/types';
-import { getPending, handleAsync, tapPress, type Card, type Reply, type Spot } from '../voice/conversation';
+import { cancelPending, getPending, handleAsync, tapPress, type Card, type Reply, type Spot } from '../voice/conversation';
 import type { Period } from '../domain/periods';
 import { catalogueFor } from './catalogue';
 import { route } from '../voice/brain';
 import type { SessionNotice, SessionStatus } from '../voice/session';
 import { speak } from '../voice/speech';
-import { getState } from '../store/store';
+import { breakCount, clearChats, getState, startChat, subscribe, undo } from '../store/store';
+import { undoReasonReply } from './format';
+import { forget, fromOldList, held, lines, record } from './chats';
 
 export type Notice = SessionNotice;
-/** first: when a conversation started (set on its first turn), so the chat can show where each one begins. */
+/** first: when a conversation started (on its first line), so the chat can show where each one begins. */
 export type Turn = { who: 'me' | 'app'; text: string; card?: Card; first?: number };
 export type UIState = {
   screen: Screen;
@@ -36,20 +38,17 @@ export type UIState = {
   reportPeriod: Period;
 };
 
-// Chat history: kept across openings and reloads, on this device only, the last 60 lines.
-const CHAT_KEY = 'dawadar-chat';
+// The chat shows the newest lines of the conversations kept in the shop's data (see chats.ts), and what the app has
+// said since with no line from the owner yet.
 const KEEP = 60;
-function loadChat(): Turn[] {
-  try {
-    const v = JSON.parse(globalThis.localStorage?.getItem(CHAT_KEY) ?? '[]') as unknown;
-    return Array.isArray(v) ? (v as Turn[]).filter((x) => x && (x.who === 'me' || x.who === 'app') && typeof x.text === 'string').slice(-KEEP) : [];
-  } catch { return []; }
-}
-function saveChat(turns: Turn[]) { try { globalThis.localStorage?.setItem(CHAT_KEY, JSON.stringify(turns)); } catch { /* private mode: the chat lives for this visit */ } }
-/** Set by a new opening: the next turn is the first of a new conversation. */
-let newChatAt: number | null = Date.now();
+const shown = (): Turn[] => {
+  const h = held();
+  return [...lines(getState().chats ?? [], KEEP), ...h.turns.map((t, i) => (i === 0 ? { ...t, first: h.at } : t))] as Turn[];
+};
+/** How many activity entries there were when the owner's line began: newer ones were saved by it. */
+let savedFrom = Infinity;
 
-let ui: UIState = { screen: 'home', reply: null, form: null, tapList: false, notice: null, status: 'closed', turns: loadChat(), interim: '', compact: false, saved: null, stockFilter: null, spokenPart: null, spot: null, reportPeriod: 'week' };
+let ui: UIState = { screen: 'home', reply: null, form: null, tapList: false, notice: null, status: 'closed', turns: [], interim: '', compact: false, saved: null, stockFilter: null, spokenPart: null, spot: null, reportPeriod: 'week' };
 /** The newest activity when the current turn began: anything newer was saved by its reply. */
 let turnMark: string | null = null;
 const lastActivity = () => getState().activity.at(-1);
@@ -65,22 +64,52 @@ export const openForm = (form: NonNullable<Reply['openForm']>) => set({ form, sc
 export const setTapList = (tapList: boolean) => set({ tapList });
 export const setStatus = (status: SessionStatus) => set({ status, ...(status === 'closed' ? { interim: '' } : {}) });
 export const setInterim = (interim: string) => set({ interim });
-/** A new opening: earlier turns stay (chat history); the next turn starts a new conversation. */
-export const resetTurns = () => { turnMark = lastActivity()?.id ?? null; newChatAt = Date.now(); set({ interim: '', reply: null, notice: null, compact: false, saved: null, spokenPart: null }); };
-export const clearChat = () => { newChatAt = Date.now(); saveChat([]); set({ turns: [] }); };
+/** A new opening: earlier lines stay, and the conversation goes on unless its customer is done (see chats.ts). */
+export const resetTurns = () => { turnMark = lastActivity()?.id ?? null; set({ interim: '', reply: null, notice: null, compact: false, saved: null, spokenPart: null }); };
+/** Removes every past conversation from this device. */
+export const clearChat = () => { forget(); clearChats(); set({ turns: [] }); };
 export const setSpokenPart = (spokenPart: number | null) => set({ spokenPart });
 export const expand = () => set({ compact: false });
 /** The owner folds the conversation into the slim bar; it keeps listening and talking. */
 export const collapse = () => set({ compact: true });
 export const addTurn = (turn: Turn) => {
-  if (turn.who === 'me') turnMark = lastActivity()?.id ?? null;
+  const log = getState().activity;
+  if (turn.who === 'me') { turnMark = lastActivity()?.id ?? null; savedFrom = log.length; }
   // The app's line keeps the card of the reply it came from (the voice says only the line).
   if (turn.who === 'app' && !turn.card && ui.reply?.card && ui.reply.text === turn.text) turn = { ...turn, card: ui.reply.card };
-  if (newChatAt !== null) { turn = { ...turn, first: newChatAt }; newChatAt = null; }
-  const turns = [...ui.turns.slice(-(KEEP - 1)), turn];
-  saveChat(turns);
-  set({ turns, ...(turn.who === 'me' ? { interim: '', compact: false, saved: null } : {}) });
+  // What the owner's line saved goes in the record with the reply to it.
+  const saved = turn.who === 'app' ? log.slice(savedFrom).map((a) => a.id) : [];
+  if (turn.who === 'app') savedFrom = Infinity;
+  record({ who: turn.who, text: turn.text, ...(turn.card ? { card: turn.card } : {}) }, saved);
+  set({ turns: shown(), ...(turn.who === 'me' ? { interim: '', compact: false, saved: null } : {}) });
 };
+
+// The lines an older version kept in localStorage become records, once, when the shop has loaded.
+const OLD_KEY = 'dawadar-chat';
+function adoptOld() {
+  try {
+    const raw = globalThis.localStorage?.getItem(OLD_KEY);
+    if (!raw) return;
+    globalThis.localStorage?.removeItem(OLD_KEY);
+    const v = JSON.parse(raw) as unknown;
+    const old = Array.isArray(v) ? (v as Turn[]).filter((x) => x && (x.who === 'me' || x.who === 'app') && typeof x.text === 'string') : [];
+    if (!getState().chats?.length) for (const c of fromOldList(old)) startChat(c.turns, c.startedAt);
+  } catch { /* unreadable: nothing to bring over */ }
+}
+// Another shop, a cleared history or a reload: the chat follows the records.
+let seen = '';
+let adopted = false;
+function follow() {
+  if (!adopted && breakCount() > 0) { adopted = true; adoptOld(); }
+  const c = getState().chats ?? [];
+  const now = `${c.length}:${c[0]?.id ?? ''}:${c.at(-1)?.id ?? ''}:${c.at(-1)?.turns.length ?? 0}`;
+  if (now === seen) return;
+  seen = now;
+  if (!c.length) forget();
+  set({ turns: shown() });
+}
+subscribe(follow);
+follow();
 
 /** A reply that opened a screen and asks nothing: on a phone the screen answers, so the panel shrinks to a slim
  * bar. On a wide screen the panel sits beside the screen it opened, so the conversation stays in view. */
@@ -125,6 +154,20 @@ export function applyReply(r: Reply) {
   speak(r.text, getState().lang);
 }
 export function connectAssistant(b: Bridge) { bridge = b; }
+
+/** A screen did the job (a form saved, a tap elsewhere): a question still waiting in the conversation is dropped,
+ * so a later "ठीक है" cannot do the same thing again. Then the screen's reply is shown and spoken. */
+export function screenReply(r: Reply) {
+  cancelPending();
+  applyReply(r);
+}
+/** Undo from the Saved chip or the activity list. Whatever question was waiting may depend on what is undone. */
+export function undoFromScreen(activityId: string) {
+  cancelPending();
+  const r = undo(activityId);
+  if (ui.saved === activityId) set({ saved: null });
+  if (!r.ok) applyReply(undoReasonReply(r.reasonKey, getState().lang));
+}
 
 /** Runs one spoken or typed line. Lines the rules cannot parse are shown to the AI first (see handleAsync). */
 export function say(text: string) {

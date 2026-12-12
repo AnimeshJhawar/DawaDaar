@@ -22,6 +22,8 @@ export type SessionDeps = {
   onTurn(who: 'me' | 'app', text: string): void;
   onInterim(t: string): void;
   onNotice(n: SessionNotice): void;
+  /** True when a short line that sounds like "stop" means something here ("बस" to "और कुछ?" with a bill open). */
+  takes?(text: string): boolean;
   /** Drops a half-asked conversation question. */
   cancel(): void;
   /** While DawaDaar speaks: calls onVoice if someone talks over it; returns a stop function (optional). */
@@ -35,12 +37,28 @@ export const MAX_TURNS = 80;
 export const voiceActive = (s: SessionStatus) => s !== 'closed' && s !== 'done';
 const CLOSE_AFTER_MS = 2500;
 
-const STOP = new Set(['रुको', 'रुकिए', 'बस', 'बस करो', 'बंद', 'बंद करो', 'कुछ नहीं', 'ruko', 'bas', 'bas karo', 'band', 'band karo', 'kuch nahi', 'stop', 'close', 'that s all', 'thats all', 'that all', 'nothing'].map(normalize));
+const norm = (ws: string[]) => ws.map(normalize);
+/** Phrases that mean stop as a whole ("दो" alone is a number, so "बंद कर दो" is listed whole). */
+const STOP_PHRASES = norm(['बस करो', 'बंद करो', 'बंद कर दो', 'रुक जाओ', 'रुक जाइए', 'कुछ नहीं', 'हो गया', 'bas karo', 'band karo', 'band kar do', 'ruk jao', 'kuch nahi', 'ho gaya', 'that s all', 'thats all', 'that all', 'stop it']);
+const STOP_WORDS = new Set(norm(['रुको', 'रुकिए', 'रुक', 'बस', 'बंद', 'ruko', 'rukiye', 'ruk', 'bas', 'band', 'stop', 'close', 'nothing']));
+/** Said around a stop word without changing it: "चलो बस", "बस भैया", "nothing thanks". */
+const SOFT = new Set(norm(['चलो', 'अब', 'अभी', 'भैया', 'भाई', 'जी', 'यहीं', 'यही', 'धन्यवाद', 'शुक्रिया', 'chalo', 'ab', 'abhi', 'bhaiya', 'bhai', 'ji', 'yahi', 'shukriya', 'please', 'now', 'thanks', 'thank', 'you']));
+/** A yes: with a stop word it ends the session, unless a question waits ("ठीक है बस" may then answer it). */
+const YES = new Set(norm(['ठीक', 'है', 'अच्छा', 'हाँ', 'हां', 'theek', 'thik', 'hai', 'accha', 'achha', 'haan', 'ok', 'okay']));
 
-/** A short line that only means "stop listening". */
-export function isStop(text: string): boolean {
-  const n = normalize(text);
-  return n.split(' ').length <= 3 && STOP.has(n);
+/** A short line that only means "stop listening". asking: a question is waiting for its answer. */
+export function isStop(text: string, asking = false): boolean {
+  const said = normalize(text);
+  if (!said || said.split(' ').length > 5) return false;
+  let rest = ` ${said} `;
+  let stop = false;
+  for (const p of STOP_PHRASES) while (rest.includes(` ${p} `)) { rest = rest.replace(` ${p} `, ' '); stop = true; }
+  for (const w of rest.trim().split(' ').filter(Boolean)) {
+    if (STOP_WORDS.has(w)) stop = true;
+    else if (YES.has(w)) { if (asking) return false; }
+    else if (!SOFT.has(w)) return false;
+  }
+  return stop;
 }
 
 /**
@@ -53,9 +71,9 @@ export function createSession(d: SessionDeps) {
   let mode: 'voice' | 'typing' = 'voice';
   let mic: { stop(): void; cancel?(): void } | null = null;
   let turns = 0;
-  /** The last reply offered a WhatsApp link: silence leaves it on screen instead of closing. */
-  let keepUp = false;
   let silences = 0;
+  /** The last reply asked something: a yes said with "बस" may be its answer, not a stop. */
+  let asking = false;
   /** Set when the orb is tapped while listening: what was said is used; if nothing was, the mic just goes off. */
   let tapped = false;
   /** Set when the orb is tapped while DawaDaar is talking: cut the speech short and listen. */
@@ -91,17 +109,16 @@ export function createSession(d: SessionDeps) {
     if (!alive(g)) return;
     if (mode === 'typing') { set('typing'); return; }
     const more = d.expectsMore(r);
+    asking = more;
     // A WhatsApp link means the person is about to leave for WhatsApp: wait for their tap, do not listen to silence.
-    if (r.share && !r.listen && !listenNext) { set('done'); return; }
-    // A saved bill listens for the next customer, but its WhatsApp button stays up if nothing is said.
-    keepUp = !!r.share;
+    if (r.share && !listenNext) { set('done'); return; }
     // Never leave a half-asked question behind: at the cap, close (which drops it) instead of finishing.
     if (more && turns >= MAX_TURNS) return close();
+    // A question waits for its answer (or the orb was tapped while it spoke): listen, with no tap needed.
     // The next listen runs on its own; the caller (a tap, a typed line) is done once its reply is spoken.
     if (more || listenNext) { listenNext = false; void listenLoop(g); return; }
-    // Nothing is waiting, but a conversation stays open: listen once more for the next command, quietly.
-    if (turns >= MAX_TURNS) return finish(g, r);
-    void listenLoop(g, true);
+    // One tap, one command: a finished command turns the mic off, so talk around the counter is never heard.
+    return finish(g, r);
   }
 
   function toTyping(g: number, notice: SessionNotice) {
@@ -111,8 +128,7 @@ export function createSession(d: SessionDeps) {
     set('typing');
   }
 
-  /** open: listening for a next command after a finished one; silence then just ends the conversation. */
-  async function listenLoop(g: number, open = false): Promise<void> {
+  async function listenLoop(g: number): Promise<void> {
     if (!alive(g)) return;
     set('listening');
     tapped = false;
@@ -129,8 +145,7 @@ export function createSession(d: SessionDeps) {
     if (!text && tapped) { tapped = false; held = false; set('done'); return; }
     tapped = false;
     if (!text) {
-      if (open && keepUp) { keepUp = false; held = false; set('done'); return; }
-      if (open || held) { held = false; return finish(g, { text: '', buttons: [] }); }
+      if (held) { held = false; return finish(g, { text: '', buttons: [] }); }
       silences++;
       if (silences >= 2) return close();
       await say(g, L('कुछ सुनाई नहीं दिया, फिर से बोलिए।', "I didn't hear anything, please say it again."));
@@ -138,10 +153,9 @@ export function createSession(d: SessionDeps) {
     }
     silences = 0;
     held = false;
-    keepUp = false;
     d.onTurn('me', text);
     // A goodbye, not a slammed door: "ठीक है।", seen for a moment as well as heard, then the panel closes.
-    if (isStop(text)) { await say(g, L('ठीक है।', 'OK.')); await d.wait(900); if (alive(g)) close(); return; }
+    if (!d.takes?.(text) && isStop(text, asking)) { await say(g, L('ठीक है जी।', 'Okay.')); await d.wait(900); if (alive(g)) close(); return; }
     set('thinking');
     const reply = await d.run(text);
     if (!alive(g) || reply.stale) return; // closed, or a tap took over, while it was thinking
@@ -154,6 +168,7 @@ export function createSession(d: SessionDeps) {
     gen++;
     const g = gen;
     turns = 0;
+    asking = false;
     silences = 0;
     mode = d.canListen() ? 'voice' : 'typing';
     d.onNotice(mode === 'typing' ? 'noMic' : null);
@@ -181,6 +196,7 @@ export function createSession(d: SessionDeps) {
     gen++;
     const g = gen;
     turns = 0;
+    asking = false;
     silences = 0;
     mode = d.canListen() ? 'voice' : 'typing';
     d.onNotice(mode === 'typing' ? 'noMic' : null);

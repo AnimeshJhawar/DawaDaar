@@ -4,7 +4,7 @@ import type { SaleUnit } from '../../domain/types';
 import { t } from '../../i18n/strings';
 import { addSupplier, getState, stockIn, useAppState } from '../../store/store';
 import { qtyLabel } from '../../voice/conversation';
-import { applyReply, closeForm } from '../ui';
+import { closeForm, screenReply } from '../ui';
 import { Select } from '../Select';
 import { Field, inputCls } from './Field';
 
@@ -39,12 +39,12 @@ export default function StockInForm({ prefill }: { prefill: Record<string, strin
     if (supplierId === '__new' && !newSupplier.trim()) sup = null;
     stockIn({ medicineId: med.id, qtyBase: toBase(med, qty, unit), batchNo: batchNo.trim() || null, expiry, mrp, supplierId: sup });
     const total = stockOf(med.id, getState().batches);
-    applyReply({ text: lang === 'hi' ? `स्टॉक में जोड़ा। ${med.nameHi} अब ${qtyLabel(med, total)}।` : `Added. ${med.name} is now ${qtyLabel(med, total)}.`, buttons: [] });
+    screenReply({ text: lang === 'hi' ? `स्टॉक में जोड़ा। ${med.nameHi} अब ${qtyLabel(med, total)}।` : `Added. ${med.name} is now ${qtyLabel(med, total)}.`, buttons: [] });
     closeForm();
   }
 
   return (
-    <form onSubmit={save} className="space-y-3 rounded-2xl border-2 border-green bg-card p-4">
+    <form onSubmit={save} className="space-y-3 rounded-2xl border border-line bg-card p-4">
       <h2 className="text-lg font-bold">{t('stockIn', lang)}</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t('medicine', lang)}>
