@@ -18,7 +18,8 @@ import { addMedicineByVoice, addPerson, Find, newMedicineForm, offerAdd, offerAd
 import { addItems, afterShort, billSummary, meaningAnswer, pay, sendLastBill, setBillFor, withCustomer } from './flows/billing';
 import { stockInFlow, stockout } from './flows/stock';
 import { orderFlow, orderList, orderRemove } from './flows/orders';
-import { brief, salesAnswer, stockAnswer, topAnswer } from './flows/records';
+import { brief, dayAnswer, salesAnswer, stockAnswer, topAnswer } from './flows/records';
+import { supplierAnswer, supplierEntry, supplierWhich } from './flows/suppliers';
 import { L, cancelButton, example, lang, merge, money, name, orderQtyLabel, prefix, qtyLabel, reminderLink, reply, startOfDay, yesNo } from './say';
 import type { Button, Card, Reply, Via } from './say';
 import { bareName, customerFromAI, onlyName, PRONOUNS, resolveMedicine, saidInLine, screenNamed, withPronouns } from './understanding';
@@ -280,7 +281,8 @@ const TAKES_BACK = ['वापस', 'undo', 'हटा', 'remove'].map(normalize
 // 'bill.pay' too: "शर्मा जी के खाते में" or "नकद" while "ऑर्डर में डालूं?" waits settles the bill (seen on the Railway run).
 const COMMANDS = new Set<Intent['type']>(['nav', 'bill.add', 'bill.remove', 'bill.total', 'bill.cancel', 'bill.pay', 'demand', 'stockout', 'stockin', 'order.add', 'order.remove', 'order.list',
   'ask.stock', 'ask.sales', 'ask.expiry', 'ask.substitute', 'ask.udhaar', 'ask.udhaarAll', 'ask.top', 'ask.stockAll', 'ask.meaning', 'chat',
-  'udhaar.give', 'udhaar.pay', 'ambiguous', 'many', 'brief', 'customer.add', 'supplier.add', 'medicine.add']);
+  'udhaar.give', 'udhaar.pay', 'ambiguous', 'many', 'brief', 'customer.add', 'supplier.add', 'medicine.add',
+  'supplier.bill', 'supplier.pay', 'supplier.money', 'ask.supplier', 'ask.day']);
 
 // "क्रोसिन की जगह डोलो", "क्रोसिन के बदले डोलो", "क्रोसिन नहीं, डोलो देना", "dolo instead of crocin": the medicine on the
 // bill goes and the other comes. Only in that order around the marker; a question or a "not ... is fine" changes nothing.
@@ -1485,6 +1487,7 @@ const GUIDE: Record<Screen, [string, string]> = {
   udhaar: ['जी, ये रहा उधार का खाता। किसका कितना बाकी है, यहीं दिखेगा।', "Here's the credit book. Who owes how much is right here."],
   insights: ['जी, ये रही रिपोर्ट। सेल, छूटी बिक्री और सबसे ज़्यादा माँगी गई दवाएं यहाँ हैं।', "Here's the report: sales, missed sales and the most asked-for medicines."],
   more: ['जी, ये रही सेटिंग। भाषा, थीम और दुकान की जानकारी यहाँ बदलिए।', 'Here are the settings: language, theme and shop details.'],
+  suppliers: ['जी, ये रहा सप्लायरों का हिसाब। किसका कितना बाकी है, क्या माल आया और कौन से ऑर्डर गए।', "Here are your suppliers: what you owe each, what they sent, and the orders placed with them."],
   customer: ['जी, ये रहा ग्राहक वाला पेज।', "Here's the customer's view."],
   help: ['जी, ये रहे उदाहरण। जो काम करना हो, ऐसे ही बोलिए।', "Here are examples. Say what you need just like this."],
 };
@@ -1663,6 +1666,16 @@ function routeOnce(i: Intent): Reply {
       }
       return salesAnswer(i.period ?? 'today');
     case 'ask.top': return topAnswer();
+    case 'ask.day': return dayAnswer(i.day);
+    case 'ask.supplier': return supplierAnswer(i.supplierName);
+    case 'supplier.money': return supplierWhich(i.supplierName, i.amount);
+    case 'supplier.bill':
+    case 'supplier.pay': {
+      const asked = supplierEntry(i.type === 'supplier.bill' ? 'bill' : 'pay', i.supplierName, i.amount);
+      // "नहीं, 4000": the amount said again.
+      if (pending) pending.amount = (n) => route({ ...i, amount: n });
+      return asked;
+    }
     case 'ask.meaning': return meaningAnswer(i.item);
     case 'ask.stockAll': {
       const s = store.getState();

@@ -133,7 +133,7 @@ export function withCustomer(spoken: string, then: (customerId: string, who: str
   const supplier = matchName(spoken, s.suppliers);
   if (supplier) {
     const n = s.suppliers.find((x) => x.id === supplier.id)!.name;
-    return reply(`${n} आपके सप्लायर हैं। सप्लायर का हिसाब अभी यहाँ नहीं रखा जाता, कुछ नहीं लिखा।`, `${n} is your supplier. Supplier payments are not kept here yet, so nothing was written.`);
+    return reply(`${n} आपके सप्लायर हैं, ग्राहक नहीं। सप्लायर का हिसाब ऐसे बोलिए: "${n} को 5000 दिए" या "${n} का 5000 का बिल आया"।`, `${n} is your supplier, not a customer. For the supplier account, say "Paid ${n} 5000" or "${n} bill of 5000".`, { nav: 'suppliers' });
   }
   if (onlyPointing(spoken)) return reply('किस ग्राहक का? नाम के साथ दोबारा बोलिए।', 'Which customer? Say it again with the name.', { again: true });
   return confirm(

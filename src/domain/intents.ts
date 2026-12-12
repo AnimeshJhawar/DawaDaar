@@ -5,6 +5,9 @@ export { canon } from './vocabulary';
 export { numbersSaid } from './line';
 import type { Period } from './periods';
 import type { Medicine, SaleUnit, Screen } from './types';
+import { SALE_W, TO_COME } from './vocabulary';
+import { dayKey } from './insights';
+import { DATE_WORD, daySaid } from './days';
 import { ALL_SHOP, REPORTED, ASKED, BARE_WORDS, CAN_DO, GENERIC, GENERIC_SUPPLIER, GIVE, HAVE, HONORIFIC_WORDS, LETTERS, GO_AHEAD, LYING, ZERO_WORDS, MAKE_BILL, MEANING, MONTHS, N, NOT_A_PERSON, NAME_JOIN, NEGATION, cleanName, BOX, RELATIONS, NEW_CUSTOMER, NEW_MEDICINE, NEW_SUPPLIER, NOT_A_NAME, NOT_SALE, OPTION_WORDS, RECORD_WORDS, TAKE_BACK as TAKE_BACK_WORDS, TELL, UDHAAR, W, WHATSAPP, MONTH, WEEK, YESTERDAY } from './vocabulary';
 import { defaultUnit, firstNumber, Line, numbersSaid, one, unitOf, verbDo, withoutLeadIn } from './line';
 import { askedIfArrived, bulkWipe, creditQuestion, customerIn, recordsQuestion, stockAll } from './questions';
@@ -61,6 +64,12 @@ export type Intent =
   /** The whole shop's udhaar: "कितनी उधारी है". */
   | { type: 'ask.udhaarAll' }
   | { type: 'udhaar.give' | 'udhaar.pay'; customerName: string; amount: number }
+  /** The supplier account: a bill from them, a payment to them, or an amount said with neither (asked which). */
+  | { type: 'supplier.bill' | 'supplier.pay' | 'supplier.money'; supplierName: string; amount: number }
+  /** What the shop owes one supplier, or all of them (null). */
+  | { type: 'ask.supplier'; supplierName: string | null }
+  /** One calendar day's report (YYYY-MM-DD). */
+  | { type: 'ask.day'; day: string }
   /** "रमेश वर्मा को याद दिलाओ": a WhatsApp reminder of what they owe (null: the customer just discussed). */
   | { type: 'udhaar.remind'; customerName: string | null }
   | { type: 'nav'; screen: Screen }
@@ -94,7 +103,7 @@ export type Intent =
 
 const SCREENS: [Screen, string[]][] = [
   ['home', N(['होम', 'home'])], ['bill', N(['बिल', 'bill', 'billing'])], ['stock', N(['स्टॉक', 'stock', 'inventory', 'माल'])],
-  ['orders', N(['ऑर्डर', 'order', 'orders'])], ['udhaar', N(['उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'खाता', 'khata', 'credit'])],
+  ['orders', N(['ऑर्डर', 'order', 'orders'])], ['suppliers', N(['सप्लायर', 'supplier', 'suppliers'])], ['udhaar', N(['उधार', 'उधारी', 'udhaar', 'udhar', 'udhari', 'खाता', 'khata', 'credit'])],
   ['insights', N(['रिपोर्ट', 'रिपोर्ट्स', 'report', 'reports', 'insights', 'insight', 'इनसाइट', 'इनसाइट्स', 'trends'])], ['more', N(['more', 'सेटिंग', 'settings'])],
   ['customer', N(['ग्राहक', 'grahak', 'customer', 'customers'])],
   ['help', N(['मदद', 'madad', 'help', 'guide', 'गाइड', 'how to use'])],
@@ -175,17 +184,20 @@ function quantities(line: Line, m: MedMatch): { medicine: Medicine; qty: number 
 }
 
 /** Does the line name a supplier by its distinctive word ("Lakshmi", "Aastha", not "Pharma")? */
-export function supplierIn(text: string, suppliers: { id: string; name: string }[]): boolean {
+export const supplierIn = (text: string, suppliers: { id: string; name: string }[]): boolean => !!supplierNamed(text, suppliers);
+
+/** The supplier a line names by its distinctive word, if any. */
+export function supplierNamed<T extends { id: string; name: string }>(text: string, suppliers: T[]): T | null {
   const own = suppliers.map((sp) => ({ id: sp.id, name: normalize(sp.name).split(' ').filter((w) => !GENERIC_SUPPLIER.has(w)).join(' ') })).filter((sp) => sp.name);
   const m = nameInText(text, own);
-  if (m && m.score >= 0.85) return true;
+  if (m && m.score >= 0.85) return suppliers.find((sp) => sp.id === m.id) ?? null;
   // A name made only of common words ("Shree Pharma Distributors") must be said with at least two of them.
   const said = normalize(text).split(' ');
-  return suppliers.some((sp) => {
+  return suppliers.find((sp) => {
     const words = normalize(sp.name).split(' ');
     if (words.some((w) => !GENERIC_SUPPLIER.has(w))) return false;
     return words.filter((w) => said.some((t) => wordScore(t, w) >= 0.75)).length >= 2;
-  });
+  }) ?? null;
 }
 
 /** The known customer a said name is, when every word said is theirs ("Sunita's son" is not Sunita Didi). */
@@ -263,10 +275,10 @@ function tookBack(text: string, ctx: ParseCtx): Intent | null {
   return null;
 }
 /** Requests complete enough to stand as one half of "... and ...". */
-const WHOLE_REQUEST = new Set<Intent['type']>(['bill.add', 'order.add', 'udhaar.give', 'udhaar.pay', 'demand', 'stockout']);
+const WHOLE_REQUEST = new Set<Intent['type']>(['bill.add', 'order.add', 'udhaar.give', 'udhaar.pay', 'demand', 'stockout', 'supplier.bill', 'supplier.pay']);
 const isWhole = (i: Intent) => WHOLE_REQUEST.has(i.type) && (i.type !== 'bill.add' || i.items.every((x) => x.sure)) && (i.type !== 'order.add' || i.qty !== null) && ((i.type !== 'demand' && i.type !== 'stockout') || i.sure);
 /** Questions that can stand as one half of "... and ...": each is answered, nothing is saved. */
-const ASKS = new Set<Intent['type']>(['ask.stock', 'ask.udhaar', 'ask.udhaarAll', 'ask.sales', 'ask.expiry', 'ask.top', 'ask.stockAll', 'order.list', 'brief', 'bill.total']);
+const ASKS = new Set<Intent['type']>(['ask.stock', 'ask.udhaar', 'ask.udhaarAll', 'ask.sales', 'ask.supplier', 'ask.day', 'ask.expiry', 'ask.top', 'ask.stockAll', 'order.list', 'brief', 'bill.total']);
 const standsAlone = (i: Intent): boolean => isWhole(i) || ASKS.has(i.type) || (i.type === 'many' && i.intents.every(standsAlone));
 const THEIRS = /(?:^|\s)(?:उनका|उनकी|उनके|उसका|उसकी|उसके|इनका|इनकी|इनके|unka|unki|unke|uska|uski|uske|inka|inki|inke|his|her|their)(?=\s|$)/i;
 const JOINER = /\s+(?:और फिर|aur phir|aur fir|and then|और|aur|and|फिर|phir|then)\s+/i;
@@ -1120,6 +1132,52 @@ function interpretHeard(heardLine: string, ctx: ParseCtx): Intent {
   return intent;
 }
 
+const SUPPLIER_W = N(['सप्लायर', 'सप्लायरों', 'supplier', 'suppliers', 'vendor', 'vendors', 'wholesaler', 'wholesalers', 'distributor', 'distributors']);
+// With an amount: a bill from the supplier (owed more), or a payment to them.
+const SUP_BILL = N(['बिल', 'bill', 'invoice', 'माल', 'maal', 'mal', 'उधार', 'udhaar', 'udhar', 'देने', 'dene', 'देना', 'dena', 'बाकी', 'baaki', 'baki', 'owe', 'owes', 'due']);
+const SUP_PAID = N(['दिए', 'diye', 'दिया', 'diya', 'paid', 'pay', 'payment', 'पेमेंट', 'चुकाया', 'chukaya', 'चुका', 'chuka', 'भेजे', 'bheje', 'जमा', 'jama', 'gave', 'transfer', 'ट्रांसफर']);
+// With no amount: what is owed.
+const SUP_ASK = N(['कितना', 'kitna', 'kitne', 'how much', 'बाकी', 'baaki', 'baki', 'हिसाब', 'hisaab', 'hisab', 'खाता', 'khata', 'account', 'दिखाओ', 'dikhao', 'show',
+  'बताओ', 'batao', 'balance', 'owe', 'देना', 'dena', 'देने', 'dene', 'लिस्ट', 'list']);
+const REPORT_W = N(['रिपोर्ट', 'रिपोर्ट्स', 'report', 'reports', 'बिका', 'bika', 'बिकी', 'biki', 'कितने बिल', 'kitne bill', 'how many bills']);
+
+/** "लक्ष्मी को 5000 दिए", "Lakshmi ka 12000 ka bill aaya", "Lakshmi ka kitna baaki", "supplier dikhao": the supplier
+ * account. A line that names a medicine, an order or a customer is not about it. */
+function supplierLine(line: Line, ctx: ParseCtx): Intent | null {
+  if (line.has(W.orderW) || line.has(TO_COME) || customerIn(line, ctx.customers) || findMedicine(line.tokens, ctx.meds).status !== 'none') return null;
+  const sp = supplierNamed(line.tokens.join(' '), ctx.suppliers ?? []);
+  // "5 tarikh ko 5000 diye", "5 december ko ...": the day said is not the amount.
+  const dates = new Set(line.tokens.flatMap((_, i) => (DATE_WORD.includes(line.tokens[i + 1]) || Object.hasOwn(MONTHS, line.tokens[i + 1] ?? '') || Object.hasOwn(MONTHS, line.tokens[i - 1] ?? '') ? [i] : [])));
+  const amount = firstNumber(line, dates);
+  if (sp) {
+    // "how much do we owe Lakshmi": a question (the "do" is not two).
+    if (line.has(N(['कितना', 'कितने', 'kitna', 'kitne', 'how much']))) return { type: 'ask.supplier', supplierName: sp.name };
+    if (amount) {
+      if (amount.unit) return null;
+      // "5000 nahi diye" is not a payment; a phone number or a crore is not a bill. Both go to the AI as unclear.
+      if (line.has(NEGATION) || amount.value < 1 || amount.value > 1000000) return { type: 'unclear', guesses: [] };
+      const bill = line.has(SUP_BILL);
+      const paid = line.has(SUP_PAID);
+      return { type: bill && !paid ? 'supplier.bill' : paid && !bill ? 'supplier.pay' : 'supplier.money', supplierName: sp.name, amount: amount.value };
+    }
+    return line.has(SUP_ASK) ? { type: 'ask.supplier', supplierName: sp.name } : null;
+  }
+  if (line.has(SUPPLIER_W) && !amount && (line.has(SUP_ASK) || line.tokens.every((t) => SUPPLIER_W.includes(t)))) return { type: 'ask.supplier', supplierName: null };
+  return null;
+}
+
+/** "5 दिसंबर की रिपोर्ट", "pichhle somvar ki sale", "3 din pehle ka hisaab": one day's report. "आज" and "कल" keep the
+ * today and yesterday reports. Not about a medicine, a customer or a supplier. */
+function dayLine(line: Line, ctx: ParseCtx): Intent | null {
+  if (!line.has(SALE_W) && !line.has(W.hisab) && !line.has(REPORT_W)) return null;
+  if (findMedicine(line.tokens, ctx.meds).status !== 'none' || customerIn(line, ctx.customers) || supplierNamed(line.tokens.join(' '), ctx.suppliers ?? [])) return null;
+  const d = daySaid(line.tokens.join(' '));
+  if (!d) return null;
+  if (!d.plain) return { type: 'ask.day', day: d.day };
+  // "kal ki report": yesterday's report.
+  return d.day !== dayKey(new Date()) && line.has(N(['रिपोर्ट', 'रिपोर्ट्स', 'report', 'reports'])) ? { type: 'ask.sales', period: 'yesterday' } : null;
+}
+
 function interpretLine(text: string, ctx: ParseCtx): Intent {
   const line = new Line(ctx.pending ? text : dropCorrections(text));
   if (!line.size) return { type: 'unclear', guesses: [] };
@@ -1142,6 +1200,8 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
     // "डोलो नहीं चाहिए": that medicine is not wanted (the app asks before taking it off the bill).
     if (!before) return { type: 'unclear', guesses: med.status === 'one' ? [med.medicine] : [] };
   }
+  const money = supplierLine(line, ctx) ?? dayLine(line, ctx);
+  if (money) return money;
   // Credit asked about, in any of the ways people ask: one customer's, or the whole shop's.
   if (line.has(W.remind)) return { type: 'udhaar.remind', customerName: customerIn(line, ctx.customers) ?? customerName(line) };
   // "रमेश वर्मा को मैसेज भेजो", "व्हाट्सएप करो": a customer messaged is the credit reminder (a bill is "बिल भेजो").

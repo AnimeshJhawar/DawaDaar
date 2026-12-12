@@ -3,7 +3,7 @@ import type { Lang } from '../domain/types';
 const S = {
   appTagline: ['दुकान की आवाज़ वाली स्टॉक बुक', 'Voice-first pharmacy counter'],
   home: ['होम', 'Home'], bill: ['बिल', 'Bill'], stock: ['स्टॉक', 'Stock'], orders: ['ऑर्डर', 'Orders'],
-  udhaar: ['उधार', 'Credit'], insights: ['रिपोर्ट', 'Reports'], more: ['और', 'More'], customer: ['ग्राहक', 'Customer'],
+  suppliers: ['सप्लायर', 'Suppliers'], udhaar: ['उधार', 'Credit'], insights: ['रिपोर्ट', 'Reports'], more: ['और', 'More'], customer: ['ग्राहक', 'Customer'],
   holdToTalk: ['दबाकर बोलिए', 'Hold to talk'],
   help: ['मदद', 'Help'], talk: ['बोलिए', 'Talk'], talkTo: ['दवादार से बोलिए', 'Talk to DawaDaar'], assistantName: ['दवादार', 'DawaDaar'], you: ['आप', 'You'], clearChat: ['रजिस्टर मिटाएं', 'Clear the register'], conversation: ['बातचीत', 'Conversation'], talkHint: ['यहाँ दबाइए और बोलिए: बिल, स्टॉक, उधार, रिपोर्ट', 'Tap here and talk: bills, stock, credit, reports'],
   history: ['रजिस्टर', 'Register'], backToChat: ['बातचीत पर वापस', 'Back to the conversation'], today: ['आज', 'Today'], yesterday: ['कल', 'Yesterday'], linesCount: ['{n} लाइनें', '{n} lines'],

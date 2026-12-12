@@ -40,6 +40,8 @@ export type UIState = {
   spot: (Spot & { at: number }) | null;
   /** The period Reports shows, set when the voice answers a sales question. */
   reportPeriod: Period;
+  /** Reports open on one calendar day (YYYY-MM-DD), or null for the period tabs. */
+  reportDay: string | null;
   /** A conversation that just ended, asked about once: "did I understand everything right?" (src/domain/feedback.ts). */
   ask: string | null;
 };
@@ -54,7 +56,7 @@ const shown = (): Turn[] => {
 /** How many activity entries there were when the owner's line began: newer ones were saved by it. */
 let savedFrom = Infinity;
 
-let ui: UIState = { screen: 'home', reply: null, form: null, tapList: false, notice: null, status: 'closed', turns: [], interim: '', compact: false, saved: null, stockFilter: null, spokenPart: null, spot: null, reportPeriod: 'week', ask: null };
+let ui: UIState = { screen: 'home', reply: null, form: null, tapList: false, notice: null, status: 'closed', turns: [], interim: '', compact: false, saved: null, stockFilter: null, spokenPart: null, spot: null, reportPeriod: 'week', reportDay: null, ask: null };
 /** The newest activity when the current turn began: anything newer was saved by its reply. */
 let turnMark: string | null = null;
 const lastActivity = () => getState().activity.at(-1);
@@ -174,10 +176,12 @@ let spotTimer: ReturnType<typeof setTimeout> | undefined;
 /** Whether this row is the one a voice action just touched. */
 export const isSpot = (spot: UIState['spot'], kind: Spot['kind'], id: string) => !!spot && spot.kind === kind && spot.id === id;
 
-export const setReportPeriod = (reportPeriod: Period) => set({ reportPeriod });
+export const setReportPeriod = (reportPeriod: Period) => set({ reportPeriod, reportDay: null });
+export const setReportDay = (reportDay: string | null) => set({ reportDay });
 
 export function showReply(r: Reply) {
-  if (r.period) set({ reportPeriod: r.period });
+  if (r.period) set({ reportPeriod: r.period, reportDay: null });
+  if (r.day) set({ reportDay: r.day });
   // A screen opened by voice glows as a whole when the reply names no row of its own.
   const spot = r.spot ?? (r.nav ? { kind: 'screen' as const, id: r.nav } : null);
   if (spot) {

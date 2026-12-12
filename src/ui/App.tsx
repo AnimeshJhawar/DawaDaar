@@ -1,6 +1,6 @@
 import { Wordmark } from './Wordmark';
 import { pruneAudio } from '../data/audio';
-import { ChartColumn, CircleHelp, ClipboardList, House, Mic, Moon, Package, ReceiptIndianRupee, Search, Sun, Wallet } from 'lucide-react';
+import { ChartColumn, CircleHelp, ClipboardList, House, Mic, Moon, Package, ReceiptIndianRupee, Search, Sun, Truck, Wallet } from 'lucide-react';
 import { Component, useEffect, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { useOwner } from './owner';
 import { dayGreeting } from './greet';
@@ -18,6 +18,7 @@ import Home from './screens/Home';
 import Insights from './screens/Insights';
 import More from './screens/More';
 import Orders from './screens/Orders';
+import Suppliers from './screens/Suppliers';
 import Stock from './screens/Stock';
 import Udhaar from './screens/Udhaar';
 import { applyReply, getUI, say, setScreen, tap, useUI } from './ui';
@@ -33,12 +34,13 @@ const NAV: { screen: Screen; key: Key; icon: ComponentType<{ size?: number }> }[
   { screen: 'bill', key: 'bill', icon: ReceiptIndianRupee },
   { screen: 'stock', key: 'stock', icon: Package },
   { screen: 'orders', key: 'orders', icon: ClipboardList },
+  { screen: 'suppliers', key: 'suppliers', icon: Truck },
   { screen: 'udhaar', key: 'udhaar', icon: Wallet },
   { screen: 'insights', key: 'insights', icon: ChartColumn },
 ];
 const PHONE: Screen[] = ['home', 'bill', 'stock', 'udhaar'];
 
-const SCREENS: Record<Screen, ComponentType> = { home: Home, bill: Bill, stock: Stock, orders: Orders, udhaar: Udhaar, insights: Insights, more: More, customer: Customer, help: Help };
+const SCREENS: Record<Screen, ComponentType> = { home: Home, bill: Bill, stock: Stock, orders: Orders, suppliers: Suppliers, udhaar: Udhaar, insights: Insights, more: More, customer: Customer, help: Help };
 
 declare global {
   interface Window { __dw?: unknown }
@@ -118,6 +120,7 @@ export default function App() {
       </main>
 
       <Assistant />
+      {ui.status === 'closed' && <TalkButton lang={lang} />}
 
       {/* Phone: four tabs and the mic raised in the middle, like a normal app. */}
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
@@ -163,6 +166,18 @@ function SearchBox({ lang }: { lang: 'hi' | 'en' }) {
       <input ref={box} value={q} onChange={(e) => setQ(e.target.value)} placeholder={lang === 'hi' ? 'दवा या ग्राहक खोजें, या लिखकर बताएं: "डोलो कितना है"' : 'Search a medicine or customer, or type: "how much dolo"'} aria-label={lang === 'hi' ? 'खोजें' : 'Search'} className="h-10 min-w-0 flex-1 bg-transparent outline-none" />
       <kbd className="rounded border border-line px-1.5 text-xs text-muted">/</kbd>
     </form>
+  );
+}
+
+/** Talking is one press away on every screen (desktop; phones have the mic in the bottom bar). */
+function TalkButton({ lang }: { lang: 'hi' | 'en' }) {
+  const theme = useTheme();
+  return (
+    <button onClick={openAssistant} aria-label={t('talkTo', lang)} title={t('talkTo', lang)}
+      className="fixed bottom-6 right-6 z-30 hidden items-center gap-3 rounded-full bg-saffron py-2 pl-2 pr-5 font-bold text-saffron-ink shadow-lg ring-4 ring-saffron/25 transition hover:scale-[1.03] lg:flex">
+      <img src={theme === 'dark' ? '/brand/mark-dark.png' : '/brand/mark-light.png'} alt="" width={40} height={40} className="h-10 w-10 rounded-full bg-card" />
+      <span className="text-left leading-tight">{t('talkTo', lang)}<span className="block text-xs font-semibold opacity-80">{SPACE_SHORT[lang]}</span></span>
+    </button>
   );
 }
 

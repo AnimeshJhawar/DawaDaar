@@ -1,7 +1,7 @@
 import { periodRange, type Period, type Range } from './periods';
 import type { Bill, Demand, Medicine } from './types';
 
-const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export function salesByDay(bills: Bill[], today: Date = new Date(), days = 7): { date: string; total: number; count: number }[] {
   const rows = Array.from({ length: days }, (_, i) => {

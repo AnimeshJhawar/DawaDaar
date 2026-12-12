@@ -58,7 +58,7 @@ function rng(seed: number) {
 const month = (d: Date, plus: number) => { const x = new Date(d.getFullYear(), d.getMonth() + plus, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
 
 export function emptyState(): AppState {
-  return { version: 1, lang: 'en', shopName: 'Balaji Medical Store', meds: [], batches: [], bills: [], demand: [], stockouts: [], orders: [], suppliers: [], customers: [], ledger: [], requests: [], activity: [], chats: [], openBill: [] };
+  return { version: 1, lang: 'en', shopName: 'Balaji Medical Store', meds: [], batches: [], bills: [], demand: [], stockouts: [], orders: [], suppliers: [], customers: [], ledger: [], supplierLedger: [], requests: [], activity: [], chats: [], openBill: [] };
 }
 
 // Real numbers of the team that runs the demo, chosen by the owner, so a WhatsApp order or reminder from the demo shop
@@ -73,7 +73,7 @@ const LOW = new Set(['pan40', 'allegra120', 'montairlc', 'electral']);
 const SOON = new Set(['dolo650', 'cetzine', 'benadryl', 'limcee', 'glycomet500']);
 
 /** Raise when the demo shop changes, so returning visitors get the new one. */
-export const DEMO_VERSION = 4;
+export const DEMO_VERSION = 5;
 
 /** A date as YYYY-MM-DD in the device's own time zone. */
 export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -162,6 +162,14 @@ export function demoState(today: Date = new Date()): AppState {
     { id: 'o-digene', medicineId: 'digene', qty: 6, supplierId: 's-lakshmi', status: 'sent', at: ago(4) },
   ];
   s.orders = orders;
+  // The supplier account: Lakshmi's last bill is part paid, Shree's is still open, Aastha is settled.
+  s.supplierLedger = [
+    { id: 'e-lakshmi-bill', supplierId: 's-lakshmi', at: ago(12), amount: 18400 },
+    { id: 'e-aastha-bill', supplierId: 's-aastha', at: ago(20), amount: 6200 },
+    { id: 'e-aastha-paid', supplierId: 's-aastha', at: ago(8), amount: -6200 },
+    { id: 'e-lakshmi-paid', supplierId: 's-lakshmi', at: ago(5), amount: -10000 },
+    { id: 'e-shree-bill', supplierId: 's-shree', at: ago(3), amount: 9750 },
+  ];
   // Crocin 650 was short twice, and Dolo 650 (same salt) was given instead.
   for (const d of s.demand) if (d.medicineId === 'crocin650') d.sub = { medicineId: 'dolo650', taken: true };
   // Misses won back: a few medicines were asked for and not in stock, came in the next day, and sold the day after.

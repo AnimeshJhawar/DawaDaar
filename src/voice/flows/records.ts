@@ -4,6 +4,7 @@ import { nearExpiry, stockOf, stockSummary } from '../../domain/inventory';
 import { mostMissed, topSellers } from '../../domain/insights';
 import { missedSummary } from '../../domain/missed';
 import { billsIn, periodRange, salesSummary, type Period } from '../../domain/periods';
+import { dayReport } from '../../domain/days';
 import { balance } from '../../domain/ledger';
 import type { Medicine } from '../../domain/types';
 import { orderList } from './orders';
@@ -30,6 +31,34 @@ export function salesAnswer(period: Period): Reply {
   return reply(`${hi} ${money(total)} की सेल हुई, ${count} बिल।`, `${money(total)} in sales ${en}, from ${count} bills.`, {
     nav: 'insights', period, card: { kind: 'chart', title: L(`पिछले ${days} दिन की सेल`, `Sales, last ${days} days`), bars },
   });
+}
+
+/** "5 दिसंबर", with the year when it is not this year. */
+function dayWords(day: string): [string, string] {
+  const [y, m, d] = day.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', ...(y !== new Date().getFullYear() ? { year: 'numeric' } : {}) };
+  return [date.toLocaleDateString('hi-IN', opts), date.toLocaleDateString('en-IN', opts)];
+}
+
+/** One day's report: Reports opens on that day, and the chat gets the day as a table. */
+export function dayAnswer(day: string): Reply {
+  const s = store.getState();
+  const r = dayReport(s, day);
+  const [hi, en] = dayWords(day);
+  const rows = [
+    { name: L('बिक्री', 'Sales'), detail: L(`${money(r.total)}, ${r.count} बिल`, `${money(r.total)}, ${r.count} bills`) },
+    { name: L('नकद / UPI / उधार', 'Cash / UPI / Credit'), detail: `${money(r.byPay.cash)} / ${money(r.byPay.upi)} / ${money(r.byPay.udhaar)}` },
+    { name: L('उधार वापस मिला', 'Credit paid back'), detail: money(r.creditBack) },
+    { name: L('छूटी बिक्री', 'Missed sales'), detail: L(`${r.missed.count} बार, ${money(r.missed.value)}`, `${r.missed.count} times, ${money(r.missed.value)}`) },
+    ...(r.top[0] ? [{ name: L('सबसे ज़्यादा बिकी', 'Top seller'), detail: `${name(r.top[0].medicine)}, ${money(r.top[0].amount)}` }] : []),
+    ...(r.received ? [{ name: L('माल आया', 'Stock received'), detail: L(`${r.received} दवाएं`, `${r.received} medicines`) }] : []),
+    ...(r.supplierPaid ? [{ name: L('सप्लायर को दिए', 'Paid to suppliers'), detail: money(r.supplierPaid) }] : []),
+    ...(r.supplierBilled ? [{ name: L('सप्लायर के बिल', 'Supplier bills'), detail: money(r.supplierBilled) }] : []),
+  ];
+  const card: Card = { kind: 'list', title: L(`${hi} का हिसाब`, `${en}`), rows };
+  if (!r.count) return reply(`${hi} को कोई बिल नहीं बना।`, `No bills on ${en}.`, { nav: 'insights', day, card });
+  return reply(`${hi}: ${money(r.total)} की सेल, ${r.count} बिल।`, `${en}: ${money(r.total)} in sales from ${r.count} bills.`, { nav: 'insights', day, card });
 }
 
 /** What sells most, by amount over the last 30 days. */

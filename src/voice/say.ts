@@ -31,6 +31,8 @@ export type Reply = {
   spot?: Spot;
   /** The period the Reports screen should show. */
   period?: Period;
+  /** Reports opened on one day (YYYY-MM-DD). */
+  day?: string;
   /** Which step read the owner's line (shown under the reply); none for an answer to a question or a tap. */
   via?: Via;
   /** What the owner's line says about an earlier reply, or this one: noted as a quiet 👎 (src/domain/feedback.ts). */
@@ -52,7 +54,7 @@ export const VIA_TEXT: Record<Via, { hi: string; en: string }> = {
   notShop: { hi: 'AI ने समझा कि यह दुकान का काम नहीं', en: 'The AI judged this is not shop work' },
 };
 /** What a voice action just touched: a row, or (kind 'screen') a whole screen it opened. */
-export type Spot = { kind: 'bill' | 'order' | 'customer' | 'medicine' | 'screen'; id: string };
+export type Spot = { kind: 'bill' | 'order' | 'customer' | 'supplier' | 'medicine' | 'screen'; id: string };
 
 // ---------- language helpers ----------
 export const lang = () => store.getState().lang;

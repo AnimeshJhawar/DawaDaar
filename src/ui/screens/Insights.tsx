@@ -1,7 +1,8 @@
 // Reports as a small dashboard: pick a period, and every card follows it. Sales in numbers and by day (or by hour
 // for a single day), how people paid, what sold, what patients asked for and did not get, and the regular customers.
 // Credit due is always the current balance, since it is owed now whatever the period.
-import { ArrowDown, ArrowUp, ClipboardPlus, Mic } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarDays, ClipboardPlus, Mic } from 'lucide-react';
+import { useState } from 'react';
 import { balance } from '../../domain/ledger';
 import { changePct, mostMissed, previousRange, salesByDay, salesByHour, topSellers } from '../../domain/insights';
 import { missedSummary, wonBack } from '../../domain/missed';
@@ -12,14 +13,17 @@ import { money } from '../format';
 import { PersonIcon, phoneText } from '../Person';
 import PeriodTabs from '../reports/PeriodTabs';
 import SalesChart, { type Bar } from '../reports/SalesChart';
-import { setReportPeriod, tap, useUI } from '../ui';
+import { setReportDay, setReportPeriod, tap, useUI } from '../ui';
+import DayCalendar from '../reports/DayCalendar';
+import DayView from '../reports/DayView';
 
 type Kpi = { label: string; value: string; sub?: string; change?: number | null };
 
 export default function Insights() {
   const s = useAppState((x) => x);
   // Shared with the voice: "पिछले 7 दिन में कितना धंधा हुआ" opens Reports on 7 days.
-  const period = useUI().reportPeriod;
+  const { reportPeriod: period, reportDay: day } = useUI();
+  const [calendar, setCalendar] = useState(false);
   const setPeriod = setReportPeriod;
   const lang = s.lang;
   const hi = lang === 'hi';
@@ -84,9 +88,30 @@ export default function Insights() {
     { label: L('उधार बाकी', 'Credit due'), value: money(due), sub: L(`अभी, ${people.filter((x) => x.due > 0).length} ग्राहक`, `Now, ${people.filter((x) => x.due > 0).length} customers`) },
   ];
 
+  const top_ = (
+    <div className="flex gap-2">
+      <div className="min-w-0 flex-1"><PeriodTabs value={day ? null : period} onChange={setPeriod} label={(p) => NAME[p]} /></div>
+      <button type="button" onClick={() => setCalendar(!calendar)} aria-pressed={calendar || !!day} aria-label={L('एक दिन देखें', 'See one day')} title={L('एक दिन देखें', 'See one day')}
+        className={`flex shrink-0 items-center gap-1.5 rounded-2xl border border-line px-3 text-sm font-semibold ${calendar || day ? 'bg-green text-green-ink' : 'bg-card text-ink'}`}>
+        <CalendarDays size={18} /><span className="hidden sm:inline">{L('दिन चुनें', 'Pick a day')}</span>
+      </button>
+    </div>
+  );
+  const pick = (d: string) => setReportDay(d);
+  if (day) {
+    return (
+      <div className="space-y-4">
+        {top_}
+        {calendar && <DayCalendar key={day.slice(0, 7)} bills={s.bills} selected={day} onPick={pick} hi={hi} />}
+        <DayView s={s} day={day} hi={hi} onDay={pick} onClose={() => setReportDay(null)} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
-      <PeriodTabs value={period} onChange={setPeriod} label={(p) => NAME[p]} />
+      {top_}
+      {calendar && <DayCalendar bills={s.bills} selected={null} onPick={pick} hi={hi} />}
 
       <section className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line md:grid-cols-5">
         {kpis.map((k, i) => (

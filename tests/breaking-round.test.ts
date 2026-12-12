@@ -209,7 +209,13 @@ describe('money and reports said the everyday way', () => {
     expect(r.text).toMatch(/उधार|बाकी/);
     expect(r.text).not.toMatch(/बिल खाली/);
   });
-  it.each(['परसों की सेल', '2 दिन पहले की सेल', 'last 3 days sales', 'पिछले 15 दिन की सेल', 'सोमवार की सेल', 'this year sales', 'पिछले 14 दिन में कितना धंधा हुआ'])('"%s" is not answered with today\'s figure', async (line) => {
+  // One day said ("परसों", "2 दिन पहले", "सोमवार") is that day's own report.
+  it.each(['परसों की सेल', '2 दिन पहले की सेल', 'सोमवार की सेल'])('"%s" answers that one day, not today', async (line) => {
+    const r = await say(line);
+    expect(r.text).not.toMatch(/^आज ₹|in sales today/);
+    expect(r.day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+  it.each(['last 3 days sales', 'पिछले 15 दिन की सेल', 'this year sales', 'पिछले 14 दिन में कितना धंधा हुआ'])('"%s" is not answered with today\'s figure', async (line) => {
     store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
     const r = await say(line);
     expect(r.text).not.toMatch(/^आज ₹|in sales today/);

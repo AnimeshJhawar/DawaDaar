@@ -1,7 +1,7 @@
 export type Lang = 'hi' | 'en';
 export type Unit = 'strip' | 'bottle' | 'tube';
 export type SaleUnit = 'strip' | 'tablet' | 'piece';
-export type Screen = 'home' | 'bill' | 'stock' | 'orders' | 'udhaar' | 'insights' | 'more' | 'customer' | 'help';
+export type Screen = 'home' | 'bill' | 'stock' | 'orders' | 'suppliers' | 'udhaar' | 'insights' | 'more' | 'customer' | 'help';
 
 export interface Medicine {
   id: string;
@@ -76,6 +76,14 @@ export interface Demand {
 }
 
 export interface Supplier { id: string; name: string; phone: string | null }
+/** The shop's account with a supplier. */
+export interface SupplierEntry {
+  id: string;
+  supplierId: string;
+  at: number;
+  /** Positive for a bill from the supplier (the shop owes more), negative for a payment to them. */
+  amount: number;
+}
 export interface Customer { id: string; name: string; phone: string | null }
 export interface Stockout { id: string; medicineId: string; at: number }
 export interface OrderLine {
@@ -98,7 +106,7 @@ export interface RefillRequest {
 export interface OpenLine { medicineId: string; qty: number; saleUnit: SaleUnit }
 
 export type UndoOp =
-  | { kind: 'remove'; coll: 'demand' | 'orders' | 'ledger' | 'customers' | 'suppliers' | 'meds' | 'requests'; id: string }
+  | { kind: 'remove'; coll: 'demand' | 'orders' | 'ledger' | 'customers' | 'suppliers' | 'meds' | 'requests' | 'supplierLedger'; id: string }
   | { kind: 'bill'; billId: string }
   | { kind: 'stockout'; id: string; zeroed: { batchId: string; qty: number }[] }
   | { kind: 'stockin'; batchId: string; qty: number; reopened: string[]; prevMrp: number; trimmed?: { id: string; qty: number; left?: number }[] }
@@ -156,6 +164,8 @@ export interface AppState {
   suppliers: Supplier[];
   customers: Customer[];
   ledger: LedgerEntry[];
+  /** Bills from and payments to suppliers. Absent in a shop saved before they were kept. */
+  supplierLedger?: SupplierEntry[];
   requests: RefillRequest[];
   activity: Activity[];
   /** The assistant's conversations, oldest first. Absent in a shop saved before they were kept. */

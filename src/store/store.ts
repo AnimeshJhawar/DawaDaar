@@ -5,7 +5,7 @@ import { allocateFEFO, expiryProblem, lineAmount, stockOf } from '../domain/inve
 import { findMedicine, normalize } from '../domain/match';
 import { medicineWords } from '../domain/words';
 import { MISS_TEXT, REASON_TEXT, UNDO_SIGNAL_MS } from '../domain/feedback';
-import type { Activity, AppState, Batch, Bill, Chat, ChatTurn, Customer, Demand, Lang, LedgerEntry, Medicine, Miss, OrderLine, Reason, RefillRequest, SaleUnit, Supplier, UndoOp } from '../domain/types';
+import type { Activity, AppState, Batch, Bill, Chat, ChatTurn, Customer, Demand, Lang, LedgerEntry, Medicine, Miss, OrderLine, Reason, RefillRequest, SaleUnit, Supplier, SupplierEntry, UndoOp } from '../domain/types';
 
 let state: AppState = emptyState();
 let persistent = false;
@@ -406,6 +406,16 @@ export function addSupplier(name: string): Supplier {
     return x;
   });
 }
+/** A bill from a supplier (positive) or a payment to one (negative). */
+export function addSupplierEntry(supplierId: string, amount: number): SupplierEntry {
+  return update((s) => {
+    const e: SupplierEntry = { id: id(), supplierId, at: now(), amount };
+    (s.supplierLedger ??= []).push(e);
+    const n = s.suppliers.find((x) => x.id === supplierId)?.name ?? '';
+    log(s, amount >= 0 ? `${n}: ₹${amount} का बिल` : `${n} को ₹${-amount} दिए`, amount >= 0 ? `${n}: bill of ₹${amount}` : `Paid ${n} ₹${-amount}`, { kind: 'remove', coll: 'supplierLedger', id: e.id });
+    return e;
+  });
+}
 export function addLedger(customerId: string, amount: number, billId: string | null): LedgerEntry {
   return update((s) => {
     const e: LedgerEntry = { id: id(), customerId, at: now(), amount, billId };
@@ -471,7 +481,8 @@ function inUse(s: AppState, coll: string, recId: string): boolean {
       || s.requests.some((r) => r.items.some((i) => i.medicineId === recId));
   }
   if (coll === 'customers') return s.ledger.some((e) => e.customerId === recId) || s.bills.some((b) => b.customerId === recId);
-  if (coll === 'suppliers') return s.batches.some((b) => b.supplierId === recId) || s.orders.some((o) => o.supplierId === recId) || s.meds.some((m) => m.defaultSupplierId === recId);
+  if (coll === 'suppliers') return s.batches.some((b) => b.supplierId === recId) || s.orders.some((o) => o.supplierId === recId) || s.meds.some((m) => m.defaultSupplierId === recId)
+    || (s.supplierLedger ?? []).some((e) => e.supplierId === recId);
   return false;
 }
 export function undo(activityId: string): { ok: boolean; reasonKey?: string } {
@@ -486,7 +497,7 @@ export function undo(activityId: string): { ok: boolean; reasonKey?: string } {
   update((s) => {
     switch (op.kind) {
       case 'remove':
-        (s[op.coll] as { id: string }[]) = (s[op.coll] as { id: string }[]).filter((x) => x.id !== op.id);
+        (s[op.coll] as { id: string }[]) = ((s[op.coll] ?? []) as { id: string }[]).filter((x) => x.id !== op.id);
         break;
       case 'bill': {
         const bill = s.bills.find((b) => b.id === op.billId);

@@ -312,4 +312,5 @@ expectation changed. Each follows a deliberate product change or fixes a flaw in
 | 4967f57 | brain-path.test.ts | the line "वो डोलोवाली नई" became "वो नई वाली जो कल आई थी" | "डोलोवाली" is now understood as Dolo (joined words), so it no longer reaches the AI; the test is about what is sent to the AI |
 | (this round) | cards.test.ts (order share links, 3 cases) | the WhatsApp links go to 919315673710 (Lakshmi Traders) and 919755605857 (the other two) instead of the old made-up numbers | Product change: the demo shop's suppliers and customers now carry the team's own numbers, so a message from the demo never reaches a stranger |
 | (this round) | report-periods.test.ts (demo phones) | every demo number is one of the team's two numbers, instead of every number being different | Product change: the demo shop now uses the team's own numbers (see cards.test.ts above), so several share one |
+| (this round) | breaking-round.test.ts (one day's sales) | "परसों की सेल", "2 दिन पहले की सेल", "सोमवार की सेल" answer that day's report instead of offering the period buttons | Product change: Reports now has any single day (calendar and voice), so a day said is answered |
 

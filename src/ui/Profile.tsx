@@ -60,6 +60,7 @@ export function ProfileChip({ lang, shop }: { lang: Lang; shop: string }) {
           <p className="text-xs text-muted">{t('demoAccount', lang)}</p>
           <button role="menuitem" onClick={() => { setOpen(false); setScreen('more'); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold text-ink">{t('shopSettings', lang)}</button>
           <button role="menuitem" onClick={() => { setOpen(false); setScreen('orders'); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold lg:hidden">{t('orders', lang)}</button>
+          <button role="menuitem" onClick={() => { setOpen(false); setScreen('suppliers'); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold lg:hidden">{t('suppliers', lang)}</button>
           <button role="menuitem" onClick={() => { setOpen(false); setScreen('insights'); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold lg:hidden">{t('insights', lang)}</button>
           <button role="menuitem" onClick={() => { setOpen(false); setScreen('help'); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold">{t('help', lang)}</button>
           <button role="menuitem" onClick={() => { toggleTheme(); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold lg:hidden">{lang === 'hi' ? 'थीम बदलें' : 'Change theme'}</button>
