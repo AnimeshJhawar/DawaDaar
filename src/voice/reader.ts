@@ -4,7 +4,7 @@
 // every line behaves as it does without this file.
 import { ACTION_LINES, actionById } from '../domain/actions';
 import { canon, numbersSaid, type Intent } from '../domain/intents';
-import { toBase } from '../domain/inventory';
+import { stockOf, toBase } from '../domain/inventory';
 import { Line, unitOf } from '../domain/line';
 import { findMedicine, matchName } from '../domain/match';
 import { readNumber } from '../domain/numbers';
@@ -204,6 +204,14 @@ export function qtySaid(given: unknown, text: string, m: Medicine): number | nul
   return times > 1 || (times === 1 && (withUnit || !named)) ? given : null;
 }
 
+/** A reading that has nothing to act on right now: "customer requests" with none waiting, or a medicine already at
+ * zero noted as out of stock. Read so, a line is no second reading at all; it stays the rules' (on the live site on
+ * 12 Dec the AI read "क्रोसिन 650 नहीं है" as both, and the demo's opening line became a question). */
+export function nothingToDo(action: string, intent?: Intent | null): boolean {
+  if (action === 'requests') return store.requestsWaiting() === 0;
+  const s = store.getState();
+  return intent?.type === 'stockout' && stockOf(intent.medicine.id, s.batches) === 0;
+}
 /** The reader's one action as a reading: names checked against the line and the focus, numbers kept only if said.
  * null when it cannot be turned into exactly one thing to do. */
 export function readingFromAI(action: string, d: Record<string, string | number>, text: string): Reading | null {

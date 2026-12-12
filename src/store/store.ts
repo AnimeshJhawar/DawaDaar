@@ -440,6 +440,8 @@ export function addMedicine(input: Omit<Medicine, 'id' | 'base' | 'variant'> & {
 }
 
 // ---------- customer refill requests ----------
+/** Medicines customers are still waiting to hear about. */
+export const requestsWaiting = (s: AppState = state): number => s.requests.reduce((n, r) => n + r.items.filter((i) => i.status === 'pending').length, 0);
 export function addRequest(transcript: string, audio: Blob | null): RefillRequest {
   return update((s) => {
     const match = transcript ? findMedicine(normalize(transcript).split(' '), s.meds) : { status: 'none' as const };

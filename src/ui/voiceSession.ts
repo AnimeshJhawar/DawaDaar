@@ -1,4 +1,4 @@
-import { getState } from '../store/store';
+import { getState, requestsWaiting } from '../store/store';
 import { askAgain, cancelPending, endConversation, getPending, handleAsync, meansDone, quickTurn, setVoiceSession } from '../voice/conversation';
 import { route } from '../voice/brain';
 import { readerFollows } from '../voice/reader';
@@ -20,7 +20,7 @@ function greeting(): string {
   if (greeted) return L('जी, बताइए, क्या करना है?', 'Yes, how can I help you?');
   greeted = true;
   const s = getState();
-  const waiting = s.requests.reduce((n, r) => n + r.items.filter((i) => i.status === 'pending').length, 0);
+  const waiting = requestsWaiting(s);
   // By name: "नमस्ते Animesh! बताइए, आज मैं आपकी कैसे मदद कर सकता हूँ?"
   return greetingText(getOwner()?.name ?? null, lang(), waiting);
 }

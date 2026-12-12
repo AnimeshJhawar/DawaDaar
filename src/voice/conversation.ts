@@ -25,7 +25,7 @@ import type { Button, Card, Reply, Via } from './say';
 import { bareName, customerFromAI, onlyName, PRONOUNS, resolveMedicine, saidInLine, screenNamed, withPronouns } from './understanding';
 import { followUp } from './followups';
 import { undoReasonReply } from '../ui/format';
-import { declined, flagOf, fuller, namedInLine, qtySaid, readerLimit, readerOn, readingFromAI, readsEvery, readingOf, readingsFromAI, requestFor, SIMPLE, type Flag, type Reading } from './reader';
+import { declined, flagOf, fuller, namedInLine, nothingToDo, qtySaid, readerLimit, readerOn, readingFromAI, readsEvery, readingOf, readingsFromAI, requestFor, SIMPLE, type Flag, type Reading } from './reader';
 
 export type { Button, Card, Reply, Spot } from './say';
 export { qtyLabel } from './say';
@@ -798,9 +798,15 @@ async function secondLook(text: string, intent: Intent, ask: (r: RouteReq) => Pr
   }
   if (!flag || !mine) return null;
   const at = ++turn;
-  const u = await within(ask(requestFor(text)), readerLimit()).catch(() => null);
+  const answer = await within(ask(requestFor(text)), readerLimit()).catch(() => null);
   via = 'asked';
   if (turn !== at) return { text: '', buttons: [], stale: true };
+  // What has nothing to act on ("customer requests" with none waiting, out of stock for a medicine already at zero) is
+  // left out of what it read; with nothing left it is no answer, and the line is the rules', as without the reader.
+  const idle = (x: { action: string; details: Record<string, string | number> }) => nothingToDo(x.action, readingFromAI(x.action, x.details, text)?.intent);
+  const kept = answer?.kind === 'action' ? (idle(answer) ? [] : [answer]) : answer?.kind === 'actions' ? answer.list.filter((x) => !idle(x)) : null;
+  if (kept && !kept.length) return null;
+  const u = answer?.kind === 'actions' && kept?.length === 1 ? { kind: 'action' as const, ...kept[0], sure: true } : answer?.kind === 'actions' && kept ? { ...answer, list: kept } : answer;
   let theirs = u?.kind === 'action' ? readingFromAI(u.action, u.details, text) : u?.kind === 'actions' ? readingsFromAI(u.list, text) : null;
   // Whose bill it is was read by the rules, and the reader is not asked that: its sale is in the same customer's name.
   const sales = theirs?.intent?.type === 'many' ? theirs.intent.intents : theirs?.intent ? [theirs.intent] : [];
@@ -959,10 +965,17 @@ async function lineAsync(text: string, ask?: (r: RouteReq) => Promise<Routed | U
     talkOffBill = changed || said === 'bill.add' ? false : said?.startsWith('ask.') ? true : talkOffBill;
     // A line that changed nothing on the bill ("kitne?", "aunty baith jao") keeps a quantity nobody said open to be said.
     if (!defaultQty && wasDefault && !otherMedicine && JSON.stringify(store.getState().openBill) === billBefore) defaultQty = wasDefault;
-    // A miss this line noted, with the medicine talked about at that moment: "इसको लिख लेना" next may mean it.
-    const misses = store.getState().demand;
-    if (misses.length > missesBefore) missedHere = { id: misses[misses.length - 1].id, focus: context().focus.medicines[0]?.id ?? null };
+    noteMissSince(missesBefore);
+    // A medicine named since the miss is what "इसको" means next, even one in focus before the miss (Dolo on the bill,
+    // then the Crocin miss, then "डोलो 650 कितना है").
+    if (store.getState().demand.length === missesBefore && findMedicine(new Line(text).tokens, store.getState().meds).status !== 'none') missedHere = null;
   }
+}
+/** A miss noted since `before` (by a line or a tap), with the medicine talked about at that moment: "इसको लिख लेना"
+ * next may mean it. */
+function noteMissSince(before: number) {
+  const misses = store.getState().demand;
+  if (misses.length > before) missedHere = { id: misses[misses.length - 1].id, focus: context().focus.medicines[0]?.id ?? null };
 }
 async function readLine(text: string, ask?: (r: RouteReq) => Promise<Routed | Understood>, find?: Find): Promise<Reply> {
   const s = store.getState();
@@ -1633,7 +1646,9 @@ export function tapPress(intent: Intent): Reply {
   pointed = false;
   if (pending && !ANSWERS.has(intent.type)) cancelPending();
   wanted = null;
+  const missesBefore = store.getState().demand.length;
   const r = press(intent);
+  noteMissSince(missesBefore);
   spoke(r.text);
   return r;
 }
