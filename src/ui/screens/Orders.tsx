@@ -4,6 +4,8 @@ import type { Medicine, OrderLine } from '../../domain/types';
 import { t } from '../../i18n/strings';
 import { markSent, removeOrder, setOrderQty, useAppState } from '../../store/store';
 import { openForm, tap } from '../ui';
+import { canDo } from '../../domain/roles';
+import { useRole } from '../owner';
 import { SpotItem } from '../Spot';
 import { money } from '../format';
 import { supplierOrderLink } from '../../voice/say';
@@ -14,6 +16,7 @@ const unitWord = (m: Medicine, qty: number, hi: boolean) => (m.unit === 'strip' 
 export default function Orders() {
   const s = useAppState((x) => x);
   const lang = s.lang;
+  const canSend = canDo(useRole(), 'order.send');
   const hi = lang === 'hi';
   const med = (id: string) => s.meds.find((m) => m.id === id)!;
   const open = s.orders.filter((o) => o.status === 'open');
@@ -49,8 +52,8 @@ export default function Orders() {
                 <span className="shrink-0 rounded-full bg-bg px-2 py-0.5 text-xs font-semibold text-muted">{lines.length}</span>
               </h3>
               <div className="flex shrink-0 gap-2">
-                <a href={shareText(supId, lines)} target="_blank" rel="noreferrer" aria-label={t('share', lang)} title={t('share', lang)} className="flex items-center gap-1 rounded-xl border border-line px-3 py-2 text-sm font-semibold text-ink"><Share2 size={16} /><span className="hidden sm:inline">{t('share', lang)}</span></a>
-                <button onClick={() => markSent(lines.map((o) => o.id))} className="rounded-xl bg-green px-3 text-sm font-semibold text-green-ink">{t('markSent', lang)}</button>
+                {canSend && <a href={shareText(supId, lines)} target="_blank" rel="noreferrer" aria-label={t('share', lang)} title={t('share', lang)} className="flex items-center gap-1 rounded-xl border border-line px-3 py-2 text-sm font-semibold text-ink"><Share2 size={16} /><span className="hidden sm:inline">{t('share', lang)}</span></a>}
+                <button onClick={() => markSent(lines.map((o) => o.id))} disabled={!canSend} title={canSend ? undefined : t('ownerOnly', lang)} className="rounded-xl bg-green px-3 text-sm font-semibold text-green-ink disabled:opacity-40">{canSend ? t('markSent', lang) : `${t('markSent', lang)} · ${t('ownerOnly', lang)}`}</button>
               </div>
             </div>
             <ul className="divide-y divide-line">

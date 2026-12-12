@@ -3,6 +3,8 @@
 import { orderSuggestions } from '../../domain/missed';
 import type { Medicine, OrderLine } from '../../domain/types';
 import * as store from '../../store/store';
+import { getRole } from '../../data/profile';
+import { canDo } from '../../domain/roles';
 import { L, lang, name, orderQtyLabel, prefix, reply, supplierOrderLink } from '../say';
 import type { Reply } from '../say';
 import { ask, askQty, clearPending, confirm } from '../conversation';
@@ -67,6 +69,8 @@ export function orderList(): Reply {
   let sentTo = 0;
   // One supplier at a time: their own message to their own chat, then "sent?" marks only their lines.
   const step = (i: number): Reply => {
+    // Offered to the Owner, answered after switching to Staff: nothing more is sent.
+    if (!canDo(getRole(), 'order.send')) return reply(`ऑर्डर भेजना मालिक का काम है, मालिक के व्यू में भेजिए।`, `Sending orders is the owner's job: switch to Owner to send.`, { nav: 'orders' });
     if (i >= list_.length) return reply(`${g} में से ${sentTo} सप्लायर को भेजा।`, `Sent to ${sentTo} of ${g} ${g === 1 ? 'supplier' : 'suppliers'}.`, { nav: 'orders' });
     const [supId, lines] = list_[i];
     const sup = supOf(supId);
@@ -82,6 +86,11 @@ export function orderList(): Reply {
     );
     return { ...r, share: link };
   };
+  // Staff sees the list; sending it is the Owner's.
+  if (!canDo(getRole(), 'order.send')) {
+    const r = reply(`${said}${sugg} ऑर्डर भेजना मालिक का काम है, मालिक के व्यू में भेजिए।`, `${said}${sugg} Sending orders is the owner's job: switch to Owner to send.`, { nav: 'orders' });
+    return { ...r, card: { kind: 'list', title: L('ऑर्डर बुक', 'Order book'), rows: list_.flatMap(([supId, lines]) => rows(lines).map((x) => ({ ...x, group: supOf(supId).name }))) } };
+  }
   return confirm(
     () => L(`${said}${sugg} हर सप्लायर को उसकी लिस्ट भेज दूँ?`, `${said}${sugg} Shall I send each supplier their list?`),
     () => step(0),

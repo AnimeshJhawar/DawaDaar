@@ -8,6 +8,8 @@ import { money } from '../format';
 import { inputCls } from '../forms/Field';
 import { phoneText } from '../Person';
 import { SpotItem } from '../Spot';
+import { canDo } from '../../domain/roles';
+import { useRole } from '../owner';
 
 const SHOWN = 6;
 
@@ -15,6 +17,7 @@ const SHOWN = 6;
 export default function Suppliers() {
   const s = useAppState((x) => x);
   const lang = s.lang;
+  const canPay = canDo(useRole(), 'supplier.pay');
   const hi = lang === 'hi';
   const [open, setOpen] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
@@ -70,7 +73,7 @@ export default function Suppliers() {
                   <div className="flex flex-wrap gap-2">
                     <input type="number" min={1} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={`${t('amount', lang)} (₹)`} aria-label={t('amount', lang)} className={`${inputCls} max-w-40`} />
                     <button onClick={() => entry(sp.id, 1)} className="rounded-xl border border-danger px-3 font-semibold text-danger">{hi ? 'बिल आया' : 'Bill came'}</button>
-                    <button onClick={() => entry(sp.id, -1)} className="rounded-xl bg-green px-3 font-semibold text-green-ink">{hi ? 'पैसे दिए' : 'Paid them'}</button>
+                    <button onClick={() => entry(sp.id, -1)} disabled={!canPay} title={canPay ? undefined : t('ownerOnly', lang)} className="rounded-xl bg-green px-3 font-semibold text-green-ink disabled:opacity-40">{hi ? 'पैसे दिए' : 'Paid them'}{canPay ? '' : ` · ${t('ownerOnly', lang)}`}</button>
                   </div>
                   <section>
                     <h3 className="mb-1 text-sm font-bold">{hi ? 'हिसाब' : 'Account'}</h3>

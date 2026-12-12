@@ -1,7 +1,8 @@
 import { Store } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { getOwner } from '../data/profile';
-import { useOwner } from './owner';
+import { getOwner, setRole } from '../data/profile';
+import type { Role } from '../domain/roles';
+import { useOwner, useRole } from './owner';
 import type { Lang } from '../domain/types';
 import { t } from '../i18n/strings';
 import { toggleTheme } from './theme';
@@ -19,13 +20,28 @@ function Avatar({ size = 36 }: { size?: number }) {
   );
 }
 
-const RoleBadge = ({ lang }: { lang: Lang }) => (
-  <span className="rounded-md bg-line px-1.5 py-0.5 text-[11px] font-bold leading-none text-ink">{t('roleAdmin', lang)}</span>
-);
+const roleName = (r: Role, lang: Lang) => t(r === 'owner' ? 'roleOwner' : 'roleStaff', lang);
+function RoleBadge({ lang }: { lang: Lang }) {
+  const role = useRole();
+  return <span className="rounded-md bg-line px-1.5 py-0.5 text-[11px] font-bold leading-none text-ink">{roleName(role, lang)}</span>;
+}
+
+/** Owner or Staff: who is holding the shop's phone. A plain switch; sending orders and paying suppliers are the Owner's. */
+export function RoleSwitch({ lang }: { lang: Lang }) {
+  const role = useRole();
+  return (
+    <div role="group" aria-label={t('viewAs', lang)} className="grid grid-cols-2 overflow-hidden rounded-xl border border-line text-sm font-semibold">
+      {(['owner', 'staff'] as const).map((r) => (
+        <button key={r} type="button" onClick={() => setRole(r)} aria-pressed={role === r} className={`min-h-[40px] px-3 ${role === r ? 'bg-green text-green-ink' : 'text-muted'}`}>{roleName(r, lang)}</button>
+      ))}
+    </div>
+  );
+}
 
 /** Header: who is signed in (a demo account, no login). Opens a small account menu. */
 export function ProfileChip({ lang, shop }: { lang: Lang; shop: string }) {
   useOwner();
+  const role = roleName(useRole(), lang);
   const OWNER = who(lang);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -39,12 +55,12 @@ export function ProfileChip({ lang, shop }: { lang: Lang; shop: string }) {
   }, [open]);
   return (
     <div ref={box} className="relative">
-      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" aria-label={`${t('account', lang)}: ${OWNER.name}, ${t('roleAdmin', lang)}`} title={`${t('account', lang)}: ${OWNER.name}, ${t('roleAdmin', lang)}`}
+      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" aria-label={`${t('account', lang)}: ${OWNER.name}, ${role}`} title={`${t('account', lang)}: ${OWNER.name}, ${role}`}
         className="flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl lg:border lg:border-line lg:bg-card lg:px-1.5 lg:pr-3">
         <Avatar size={32} />
         <span className="hidden text-left leading-tight lg:block">
           <span className="block text-sm font-semibold">{OWNER.name}</span>
-          <span className="block text-[11px] text-muted">{t('roleOwner', lang)}, {t('roleAdmin', lang)}</span>
+          <span className="block text-[11px] text-muted">{role}</span>
         </span>
       </button>
       {open && (
@@ -57,6 +73,10 @@ export function ProfileChip({ lang, shop }: { lang: Lang; shop: string }) {
             </div>
           </div>
           <p className="flex items-center gap-2 rounded-xl bg-bg px-3 py-2 text-sm font-semibold"><Store size={16} className="shrink-0 text-muted" /><span className="truncate">{shop}</span></p>
+          <div className="space-y-1">
+            <p className="text-xs text-muted">{t('viewAs', lang)}</p>
+            <RoleSwitch lang={lang} />
+          </div>
           <p className="text-xs text-muted">{t('demoAccount', lang)}</p>
           <button role="menuitem" onClick={() => { setOpen(false); setScreen('more'); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold text-ink">{t('shopSettings', lang)}</button>
           <button role="menuitem" onClick={() => { setOpen(false); setScreen('orders'); }} className="w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold lg:hidden">{t('orders', lang)}</button>

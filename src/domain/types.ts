@@ -1,3 +1,4 @@
+import type { Role } from './roles';
 export type Lang = 'hi' | 'en';
 export type Unit = 'strip' | 'bottle' | 'tube';
 export type SaleUnit = 'strip' | 'tablet' | 'piece';
@@ -115,7 +116,8 @@ export type UndoOp =
   | { kind: 'restoreOrder'; line: OrderLine }
   | { kind: 'answer'; reqId: string; index: number; demandId: string | null };
 
-export interface Activity { id: string; at: number; textHi: string; textEn: string; undo: UndoOp | null; undone: boolean }
+/** by: who was holding the phone (older entries have none). */
+export interface Activity { id: string; at: number; textHi: string; textEn: string; undo: UndoOp | null; undone: boolean; by?: { name: string; role: Role } }
 
 /** One line of a conversation with the assistant. card: the table or chart the reply showed, kept for the newest few. */
 export interface ChatTurn {

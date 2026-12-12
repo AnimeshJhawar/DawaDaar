@@ -50,6 +50,7 @@ export default function More() {
               <span className="min-w-0">
                 <span className="mr-2 text-xs text-muted">{new Date(a.at).toLocaleTimeString(lang === 'hi' ? 'hi-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
                 {lang === 'hi' ? a.textHi : a.textEn}
+                {a.by && <span className="ml-2 text-xs text-muted">· {a.by.name ? `${a.by.name}, ` : ''}{t(a.by.role === 'owner' ? 'roleOwner' : 'roleStaff', lang)}</span>}
               </span>
               {a.undo && !a.undone && (
                 <button onClick={() => undoFromScreen(a.id)} className="shrink-0 rounded-lg border border-line px-3 text-sm">{t('undo', lang)}</button>

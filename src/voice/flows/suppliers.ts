@@ -3,6 +3,8 @@
 import { supplierBalance, supplierSummary } from '../../domain/suppliers';
 import type { Supplier } from '../../domain/types';
 import * as store from '../../store/store';
+import { getRole } from '../../data/profile';
+import { canDo } from '../../domain/roles';
 import { L, money, reply } from '../say';
 import type { Reply } from '../say';
 import { confirm } from '../conversation';
@@ -23,6 +25,9 @@ export function supplierEntry(kind: 'bill' | 'pay', supplierName: string, amt: n
   const sp = supplierCalled(supplierName);
   if (!sp) return reply('यह सप्लायर नहीं मिला।', 'That supplier was not found.');
   const spot = { kind: 'supplier' as const, id: sp.id };
+  const staffPays = () => kind === 'pay' && !canDo(getRole(), 'supplier.pay');
+  const ownersJob = () => reply(`सप्लायर को पैसे देना मालिक का काम है, मालिक के व्यू में लिखिए। ${standing(sp)[0]}`, `Paying a supplier is the owner's job: switch to Owner to record it. ${standing(sp)[1]}`, { nav: 'suppliers', spot });
+  if (staffPays()) return ownersJob();
   return confirm(
     () => {
       if (kind === 'bill') return L(`सप्लायर ${sp.name} का ${money(amt)} का बिल, लिख दूं?`, `Record a ${money(amt)} bill from supplier ${sp.name}?`);
@@ -32,6 +37,8 @@ export function supplierEntry(kind: 'bill' | 'pay', supplierName: string, amt: n
       return L(`सप्लायर ${sp.name} को ${money(amt)} दिए, लिख दूं?`, `Record ${money(amt)} paid to supplier ${sp.name}?`);
     },
     () => {
+      // Asked as Owner, answered after switching to Staff: still the Owner's.
+      if (staffPays()) return ownersJob();
       store.addSupplierEntry(sp.id, kind === 'bill' ? amt : -amt);
       const [hi, en] = standing(sp);
       return reply(`लिख दिया। ${hi}`, `Done. ${en}`, { nav: 'suppliers', spot });

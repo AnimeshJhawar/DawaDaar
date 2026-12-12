@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { loadState, saveState } from '../data/db';
+import { getOwner, getRole } from '../data/profile';
 import { DEMO_VERSION, dayKey, demoState, emptyState } from '../data/seed';
 import { allocateFEFO, expiryProblem, lineAmount, stockOf } from '../domain/inventory';
 import { findMedicine, normalize } from '../domain/match';
@@ -77,7 +78,7 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { void flush().catch(() => {}); });
 
 function log(s: AppState, textHi: string, textEn: string, undo: UndoOp | null): Activity {
-  const a: Activity = { id: id(), at: now(), textHi, textEn, undo, undone: false };
+  const a: Activity = { id: id(), at: now(), textHi, textEn, undo, undone: false, by: { name: getOwner()?.name ?? '', role: getRole() } };
   s.activity.push(a);
   return a;
 }
@@ -488,6 +489,9 @@ function inUse(s: AppState, coll: string, recId: string): boolean {
 export function undo(activityId: string): { ok: boolean; reasonKey?: string } {
   const a = state.activity.find((x) => x.id === activityId);
   if (!a || a.undone || !a.undo) return { ok: false, reasonKey: 'undoNotPossible' };
+  // Staff cannot take back what the Owner wrote; the Owner can take back anyone's.
+  // An entry from before roles has no stamp: it was the Owner's, as every device was.
+  if ((a.by?.role ?? 'owner') === 'owner' && getRole() === 'staff') return { ok: false, reasonKey: 'undoOwnerOnly' };
   const op = a.undo;
   if (op.kind === 'stockin') {
     const b = state.batches.find((x) => x.id === op.batchId);

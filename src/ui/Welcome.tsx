@@ -2,6 +2,7 @@
 import { Wordmark } from './Wordmark';
 import { useState } from 'react';
 import { setOwner } from '../data/profile';
+import { RoleSwitch } from './Profile';
 import { setLang, useAppState } from '../store/store';
 import { useTheme } from './theme';
 
@@ -30,6 +31,8 @@ export default function Welcome() {
         <label className="mt-5 block text-sm font-semibold" htmlFor="owner-name">{L('आपका नाम', 'Your name')}</label>
         <input id="owner-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={30} placeholder={L('जैसे अनिमेष', 'e.g. Animesh')}
           className="mt-1 min-h-[48px] w-full rounded-xl border border-line bg-bg px-3 text-lg" />
+        <p className="mt-4 text-sm font-semibold">{L('आप कौन हैं?', 'Who are you?')}</p>
+        <div className="mt-1"><RoleSwitch lang={lang} /></div>
         <button disabled={!name.trim()} className="mt-4 min-h-[48px] w-full rounded-xl bg-green text-lg font-semibold text-green-ink disabled:opacity-50">{L('शुरू करें', 'Start')}</button>
       </form>
     </main>

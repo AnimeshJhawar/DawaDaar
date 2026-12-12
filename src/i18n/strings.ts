@@ -32,7 +32,7 @@ const S = {
   addMedicine: ['दवा जोड़ें', 'Add medicine'], searchMedicine: ['दवा खोजें', 'Search medicine'], inStock: ['स्टॉक', 'in stock'], outOfStock: ['स्टॉक खत्म', 'out of stock'],
   todayBills: ['आज के बिल', "Today's bills"],
   all: ['सब', 'All'], low: ['कम', 'Low'], expiring: ['एक्सपायरी', 'Expiring'], newMedicine: ['नई दवा', 'New medicine'],
-  roleAdmin: ['एडमिन', 'Admin'], roleOwner: ['मालिक', 'Owner'], signedInAs: ['लॉग इन', 'Signed in as'], shopSettings: ['दुकान की सेटिंग', 'Shop settings'],
+  roleAdmin: ['एडमिन', 'Admin'], roleOwner: ['मालिक', 'Owner'], roleStaff: ['स्टाफ', 'Staff'], viewAs: ['किस रूप में', 'View as'], ownerOnly: ['सिर्फ मालिक', 'Owner only'], signedInAs: ['लॉग इन', 'Signed in as'], shopSettings: ['दुकान की सेटिंग', 'Shop settings'],
   demoAccount: ['डेमो खाता: बदलाव सिर्फ़ इस ब्राउज़र में रहते हैं।', 'Demo account: changes stay in this browser.'], account: ['खाता', 'Account'],
   invMedicines: ['दवाएं', 'Medicines'], invLow: ['कम स्टॉक', 'Low stock'], invOut: ['खत्म', 'Out of stock'], invExpiring: ['जल्द एक्सपायरी', 'Expiring in 60 days'],
   invValue: ['स्टॉक की कीमत', 'Stock value'], invStatus: ['हालत', 'Status'], invStock: ['स्टॉक', 'Stock'], invNearest: ['पहली एक्सपायरी', 'Nearest expiry'],
