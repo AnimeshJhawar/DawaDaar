@@ -61,15 +61,19 @@ export function emptyState(): AppState {
   return { version: 1, lang: 'en', shopName: 'Balaji Medical Store', meds: [], batches: [], bills: [], demand: [], stockouts: [], orders: [], suppliers: [], customers: [], ledger: [], requests: [], activity: [], chats: [], openBill: [] };
 }
 
-// Demo phone numbers (not real people), so every card on screen has something in it.
-const SUPPLIERS = [{ id: 's-lakshmi', name: 'Lakshmi Traders', phone: '9893407215' }, { id: 's-aastha', name: 'Aastha Medicos', phone: '8120654739' }, { id: 's-shree', name: 'Shree Pharma Distributors', phone: '7000948123' }];
+// Real numbers of the team that runs the demo, chosen by the owner, so a WhatsApp order or reminder from the demo shop
+// reaches someone in the room and never a stranger. Lakshmi Traders gets the first open order, so it goes to the
+// teammate who plays the supplier; everyone else is the team's own number.
+const TEAM = '9755605857';
+const SUPPLIER_DESK = '9315673710';
+const SUPPLIERS = [{ id: 's-lakshmi', name: 'Lakshmi Traders', phone: SUPPLIER_DESK }, { id: 's-aastha', name: 'Aastha Medicos', phone: TEAM }, { id: 's-shree', name: 'Shree Pharma Distributors', phone: TEAM }];
 // Stock levels that make the demo interesting: out of stock, low, and a few expiring soon.
 const ZERO = new Set(['crocin650', 'zincovit']);
 const LOW = new Set(['pan40', 'allegra120', 'montairlc', 'electral']);
 const SOON = new Set(['dolo650', 'cetzine', 'benadryl', 'limcee', 'glycomet500']);
 
 /** Raise when the demo shop changes, so returning visitors get the new one. */
-export const DEMO_VERSION = 3;
+export const DEMO_VERSION = 4;
 
 /** A date as YYYY-MM-DD in the device's own time zone. */
 export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -95,8 +99,8 @@ export function demoState(today: Date = new Date()): AppState {
   }
   s.batches = batches;
   s.customers = [
-    { id: 'c-sharma', name: 'शर्मा जी', phone: '9827145630' }, { id: 'c-gupta', name: 'गुप्ता जी', phone: '8839201746' },
-    { id: 'c-ramesh', name: 'रमेश वर्मा', phone: '7389562014' }, { id: 'c-sunita', name: 'सुनीता दीदी', phone: '9425318867' },
+    { id: 'c-sharma', name: 'शर्मा जी', phone: TEAM }, { id: 'c-gupta', name: 'गुप्ता जी', phone: TEAM },
+    { id: 'c-ramesh', name: 'रमेश वर्मा', phone: TEAM }, { id: 'c-sunita', name: 'सुनीता दीदी', phone: TEAM },
   ];
   const bills: Bill[] = [];
   const ledger: LedgerEntry[] = [];

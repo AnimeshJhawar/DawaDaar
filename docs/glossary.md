@@ -17,6 +17,7 @@ of herself in the masculine, or if a short English label is in Title Case.
 | Who sells to the shop | सप्लायर | Supplier | Vendor, Distributor |
 | The assistant | दवादार (she: "सुन रही है", "बोलती हूँ") | DawaDaar | Bot, Assistant |
 | The person using the app | आप | You | User |
+| Past conversations with DawaDaar, kept to look back on | रजिस्टर | Register | History |
 
 ## Style
 

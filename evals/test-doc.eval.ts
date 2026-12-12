@@ -73,6 +73,8 @@ expectation changed. Each follows a deliberate product change or fixes a flaw in
 | (this round) | personal.test.ts (greeting) | "2 ग्राहक जवाब का इंतज़ार कर रहे हैं" became "2 ग्राहक पूछ रहे हैं कि दवा है या नहीं, जवाब देने के लिए "ग्राहक के सवाल" बोलिए" | Product change: "a customer request is waiting" did not say what was waiting or how to answer it |
 | (this round) | understanding-v2.test.ts ("register") | the choice offers Bill, Order book, Both and Cancel instead of Order book and Bill | Product change: "add" alone asks the same question, and "both" is a real answer |
 | 4967f57 | brain-path.test.ts | the line "वो डोलोवाली नई" became "वो नई वाली जो कल आई थी" | "डोलोवाली" is now understood as Dolo (joined words), so it no longer reaches the AI; the test is about what is sent to the AI |
+| (this round) | cards.test.ts (order share links, 3 cases) | the WhatsApp links go to 919315673710 (Lakshmi Traders) and 919755605857 (the other two) instead of the old made-up numbers | Product change: the demo shop's suppliers and customers now carry the team's own numbers, so a message from the demo never reaches a stranger |
+| (this round) | report-periods.test.ts (demo phones) | every demo number is one of the team's two numbers, instead of every number being different | Product change: the demo shop now uses the team's own numbers (see cards.test.ts above), so several share one |
 `;
 
 it('writes docs/test-cases.md', async () => {

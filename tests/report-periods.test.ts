@@ -81,9 +81,9 @@ describe('the demo shop has a month of bills', () => {
     const credit = new Set(s.bills.filter((b) => b.payment === 'udhaar').map((b) => b.id));
     for (const l of s.ledger) if (l.billId) expect(credit.has(l.billId)).toBe(true);
   });
-  it('customers and suppliers have varied 10-digit mobile numbers', () => {
+  it('customers and suppliers have 10-digit mobile numbers, all the team\'s own, so the demo never messages a stranger', () => {
     const phones = [...s.customers, ...s.suppliers].map((x) => x.phone ?? '');
     for (const p of phones) expect(p).toMatch(/^[789]\d{9}$/);
-    expect(new Set(phones).size).toBe(phones.length);
+    expect(new Set(phones)).toEqual(new Set(['9755605857', '9315673710']));
   });
 });
