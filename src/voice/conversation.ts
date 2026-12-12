@@ -346,8 +346,13 @@ function missedNote(text: string, intent: Intent): Reply | null {
 // once (it touches no money or stock, and the reply carries Undo): at the medicine's usual quantity unless one is said,
 // under its usual supplier. Never the bill ("बिल में लिख लो" is the bill), never credit (a customer, an amount, उधार).
 const WRITE_IT = N(['लिख लो', 'लिख लेना', 'लिख लीजिए', 'likh lo', 'likh lena', 'likh lijiye', 'likhlo', 'लिखलो',
+  // Cut short or said politely: "इसको लिख ले", "लिख लें", "लिख लेंगे".
+  'लिख ले', 'लिख लें', 'लिख लेंगे', 'लिख लीजिये', 'likh le', 'likh lein', 'likh lenge',
   // "टेल्मा 40 मंगवाना है": wanted from the supplier, the usual quantity unless one is said.
   'मंगवाना है', 'मंगाना है', 'mangwana hai', 'mangana hai', 'मंगवा लेना', 'mangwa lena']);
+// "इसको लिख दो": the order book only right after a miss, pointing at it. Otherwise "लिख दो" stays the bill ("इसको भी
+// लिख दो" after a sale is one more on the bill).
+const WRITE_POINTED = N(['लिख दो', 'लिख दीजिए', 'लिख दीजिये', 'likh do', 'likh dijiye']);
 const NOT_WRITE = N(['नहीं', 'नही', 'nahi', 'nahin', 'मत', 'mat', 'क्या', 'kya',
   // Money: "500 जमा लिख लो" is a payment.
   'जमा', 'jama', 'दिए', 'diye', 'दिया', 'diya', 'payment', 'पेमेंट', 'वापस', 'wapas', 'रुपये', 'रुपए', 'rupaye', 'rupees']);
@@ -360,7 +365,8 @@ const MEDICINE_POINTERS = new Set(PRONOUNS.filter(([, kind]) => kind === 'medici
 /** What "लिख लो" writes in the order book, or null when the line is not that. Changes nothing. */
 function planWrite(text: string, intent: Intent): Intent | null {
   const line = new Line(text);
-  if (!line.has(WRITE_IT) || line.has(W.bill) || line.has(NOTE_NOT) || line.has(NOT_WRITE) || /₹/.test(text)) return null;
+  const pointed = canon(text).split(' ').some((w) => MEDICINE_POINTERS.has(w));
+  if (!(line.has(WRITE_IT) || (pointed && line.has(WRITE_POINTED))) || line.has(W.bill) || line.has(NOTE_NOT) || line.has(NOT_WRITE) || /₹/.test(text)) return null;
   // "रजिस्टर में लिख लो": the order book or the bill? Asked, as before.
   if (line.tokens.some((w) => AMBIGUOUS_PLACE.has(w)) && !line.tokens.some((w) => CLEAR_PLACE.has(w))) return null;
   // "ek madam maang rahi thi, likh lo", "demand में लिख लो": a customer did not get it, noted as missed (asked first).
@@ -371,11 +377,11 @@ function planWrite(text: string, intent: Intent): Intent | null {
   if (!WRITE_ABOUT.has(intent.type)) return null;
   // "इसको": the medicine just talked about. Right after a miss (nothing else named since, or only the alternative taken
   // for it), the missed one: the miss itself is not kept as "talked about" while its alternative is being asked.
-  const pointed = canon(text).split(' ').some((w) => MEDICINE_POINTERS.has(w));
   const recent = context().focus.medicines[0] ?? null;
   const miss = missedHere ? s.demand.find((d) => d.id === missedHere!.id) : undefined;
   const missedMed = miss ? s.meds.find((m) => m.id === miss.medicineId) ?? null : null;
   const stillOnMiss = !!missedMed && ((recent?.id ?? null) === missedHere!.focus || (!!miss!.sub?.taken && miss!.sub.medicineId === recent?.id));
+  if (!line.has(WRITE_IT) && !stillOnMiss) return null;
   const target = pointed ? (stillOnMiss ? missedMed : recent) : null;
   // A quantity is one the owner said: not a medicine's strength ("डोलो 650", "टेल्मा 40"), nor the 1 put in when none is said.
   const named = [...(intent.type === 'bill.add' ? intent.items.map((x) => x.medicine) : []), ...(target ? [target] : [])];
@@ -814,6 +820,10 @@ async function secondLook(text: string, intent: Intent, ask: (r: RouteReq) => Pr
     theirs = readingOf({ type: 'bill.add', items: sales.flatMap((x) => (x.type === 'bill.add' ? x.items : [])), customerName: intent.customerName, askName: intent.askName });
   }
   if (theirs?.same === mine.same) { via = 'agreed'; return null; }
+  // "क्रोसिन 650 नहीं है भैया" read as "how much Crocin 650 is left", with none left: the line already answers that, so it
+  // is the miss the rules read (live on 12 Dec this made the demo's opening line a question).
+  const asked = theirs?.intent;
+  if (intent.type === 'demand' && asked?.type === 'ask.stock' && !/[?]|(^|\s)(क्या|kya)(\s|$)/i.test(text) && asked.medicine.id === intent.medicine.id && stockOf(intent.medicine.id, store.getState().batches) === 0) { via = 'agreed'; return null; }
   // The same action with a detail one side left out is not a second reading. With every line shown, a change on a line
   // the rules read as a question counts only if the line itself names what it changes (not the bill's medicines again).
   const full = theirs ? fuller(mine, theirs) : null;

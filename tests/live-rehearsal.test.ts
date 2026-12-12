@@ -94,3 +94,102 @@ describe('after the review', () => {
     expect(open).not.toContain('crocin650');
   });
 });
+
+describe('slips at the counter, found trying to break the demo', () => {
+  const crocinOpen = () => store.getState().orders.filter((o) => o.medicineId === 'crocin650' && o.status === 'open');
+  const billQty = () => store.getState().openBill.reduce((n, l) => n + l.qty, 0);
+  it.each(['इसको लिख दो', 'isko likh do', 'इसको लिख ले', 'isko likh le', 'इसको लिख लें', 'इसको लिख लेंगे'])('"%s" after the miss writes the missed medicine in the order book, and leaves the bill alone', async (v) => {
+    await conv.handleAsync('क्रोसिन 650 नहीं है', none);
+    await conv.handleAsync('हाँ', none);
+    const bill = billQty();
+    const r = await conv.handleAsync(v, none);
+    expect(r.text).toContain('क्रोसिन 650, 10 पत्ते Aastha Medicos से ऑर्डर में डाले');
+    expect(crocinOpen().map((o) => o.qty)).toEqual([10]);
+    expect(billQty()).toBe(bill);
+  });
+  it('"डोलो 650 का दो पत्ता बिल में लिख दो" is still the bill', async () => {
+    await conv.handleAsync('डोलो 650 का दो पत्ता बिल में लिख दो', none);
+    expect(store.getState().openBill.find((l) => l.medicineId === 'dolo650')?.qty).toBe(30);
+  });
+  it('"शर्मा जी का दो सौ उधार लिख दो" is still credit', async () => {
+    const r = await conv.handleAsync('शर्मा जी का दो सौ उधार लिख दो', none);
+    expect(r.text).toMatch(/₹200 उधार/);
+  });
+});
+
+describe('the miss said together with the offer to the customer', () => {
+  const misses = (id: string) => store.getState().demand.filter((d) => d.medicineId === id).length;
+  it.each(['क्रोसिन 650 नहीं है, डोलो दे दूँ?', 'क्रोसिन 650 नहीं है डोलो दे दूं', 'क्रोसिन 650 नहीं है, डोलो 650 ले लो', 'crocin 650 nahi hai, dolo de du?', 'क्रोसिन 650 नहीं है, डोलो चलेगा?'])('"%s" notes the Crocin miss only, and offers the alternative', async (v) => {
+    const crocin = misses('crocin650');
+    const r = await conv.handleAsync(v, none);
+    expect(misses('crocin650')).toBe(crocin + 1);
+    expect(misses('dolo650')).toBe(0);
+    expect(r.text).toContain('मिस नोट किया');
+    expect(r.text).toContain('डोलो 650 है, वो दे दूं?');
+  });
+  it('"डोलो 650 नहीं है, कैलपोल दे दो" is still a change of mind: Calpol on the bill', async () => {
+    await conv.handleAsync('डोलो 650 नहीं है, कैलपोल दे दो', none);
+    expect(store.getState().openBill.some((l) => l.medicineId === 'calpol500')).toBe(true);
+  });
+  it('"डोलो 650 नहीं है, कैलपोल चलेगा दो पत्ते दे दो" is still the Calpol sale', async () => {
+    await conv.handleAsync('डोलो 650 नहीं है, कैलपोल चलेगा दो पत्ते दे दो', none);
+    expect(store.getState().openBill.find((l) => l.medicineId === 'calpol500')?.qty).toBe(30);
+  });
+  it('"डोलो 650 नहीं है, कैलपोल के दो पत्ते दे दूं" is still the Calpol sale', async () => {
+    await conv.handleAsync('डोलो 650 नहीं है, कैलपोल के दो पत्ते दे दूं', none);
+    expect(store.getState().openBill.find((l) => l.medicineId === 'calpol500')?.qty).toBe(30);
+  });
+  it('"क्रोसिन 650 नहीं है, कैलपोल दे दूँ?" never offers Dolo in place of the Calpol the owner named', async () => {
+    const r = await conv.handleAsync('क्रोसिन 650 नहीं है, कैलपोल दे दूँ?', none);
+    expect(r.text).not.toContain('डोलो');
+  });
+});
+
+describe('the demo as the live speech-to-text wrote it on 12 Dec', () => {
+  it('"Crocin 650 नहीं है।", "हाँ।", "इसको लिख लेना।" run the demo', async () => {
+    expect((await conv.handleAsync('Crocin 650 नहीं है।', none)).text).toContain('क्रोसिन 650, मिस नोट किया');
+    expect((await conv.handleAsync('हाँ।', none)).text).toBe('डोलो 650 बिल में जोड़ा।');
+    expect((await conv.handleAsync('इसको लिख लेना।', none)).text).toContain('क्रोसिन 650, 10 पत्ते Aastha Medicos से ऑर्डर में डाले');
+  });
+  it('"Crocin 650 नहीं है, Dolo 650 दे दूँ?" notes the Crocin miss and offers Dolo', async () => {
+    const r = await conv.handleAsync('Crocin 650 नहीं है, Dolo 650 दे दूँ?', none);
+    expect(r.text).toContain('मिस नोट किया');
+    expect(store.getState().demand.filter((d) => d.medicineId === 'dolo650').length).toBe(0);
+  });
+});
+
+describe('the AI reading a miss as a stock question', () => {
+  const stockQ = (medicine: string) => ai({ kind: 'action', action: 'ask.stock', details: { medicine }, sure: true });
+  it.each(['क्रोसिन 650 नहीं है भैया', 'Crocin 650 अभी नहीं है।'])('"%s", read by the AI as "how much Crocin 650 is left" with none left, is the miss', async (v) => {
+    const before = crocinMisses();
+    const r = await conv.handleAsync(v, stockQ('Crocin 650'));
+    expect(r.text).toContain('मिस नोट किया');
+    expect(crocinMisses()).toBe(before + 1);
+  });
+  it('"डोलो 650 नहीं है", read so with Dolo in stock, is still asked', async () => {
+    const r = await conv.handleAsync('डोलो 650 नहीं है', stockQ('Dolo 650'));
+    expect(r.text).toContain('स्टॉक बताऊँ');
+  });
+});
+
+describe('"लिख दो" stays the bill when nothing was just missed', () => {
+  const doloOrders = () => store.getState().orders.filter((o) => o.medicineId === 'dolo650' && o.status === 'open').length;
+  it.each(['इसको भी लिख दो', 'वही लिख दो', 'उसको लिख दो'])('a Dolo sale, then "%s", adds to the bill', async (v) => {
+    await conv.handleAsync('डोलो 650 के दो पत्ते दे दो', none);
+    const orders = doloOrders();
+    await conv.handleAsync(v, none);
+    expect(doloOrders()).toBe(orders);
+    expect(store.getState().openBill.find((l) => l.medicineId === 'dolo650')!.qty).toBeGreaterThan(30);
+  });
+  it('"डोलो 650 कितना बचा है", then "इसको लिख दो", writes no order', async () => {
+    await conv.handleAsync('डोलो 650 कितना बचा है', none);
+    const orders = doloOrders();
+    await conv.handleAsync('इसको लिख दो', none);
+    expect(doloOrders()).toBe(orders);
+  });
+  it('"क्रोसिन 650 है नहीं क्या", read by the AI as a stock question, is still asked', async () => {
+    const r = await conv.handleAsync('क्रोसिन 650 है नहीं क्या', ai({ kind: 'action', action: 'ask.stock', details: { medicine: 'Crocin 650' }, sure: true }));
+    expect(r.text).toContain('स्टॉक बताऊँ');
+  });
+});
+

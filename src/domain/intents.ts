@@ -938,6 +938,8 @@ const PRICE = N(['कितने का', 'कितने की', 'कित�
 const LEFT_ASKED = N(['left', 'remaining', 'in stock', 'बचा', 'बची', 'बचे', 'bacha', 'bachi', 'bache', 'stock', 'स्टॉक']);
 /** How many words the line had as heard, before a lead-in ("accha", "हाँ तो") was set aside. */
 let heardWords = -1;
+/** Offered to the customer, first person: "डोलो दे दूँ?", "dolo de du?". */
+const OFFER = N(['दे दूँ', 'दे दूं', 'दे दू', 'de du', 'de doon', 'de dun']);
 export function interpret(heardLine: string, ctx: ParseCtx): Intent {
   heardWords = new Line(heardLine).tokens.length;
   let i: Intent;
@@ -998,6 +1000,17 @@ function interpretHeard(heardLine: string, ctx: ParseCtx): Intent {
       const own = interpret(sale.join(', '), ctx);
       if (own.type === 'bill.add') return own;
     }
+  }
+  // "क्रोसिन 650 नहीं है, डोलो दे दूँ?": not a change of mind but a miss, and another brand of the same salt offered to
+  // the customer. The miss is the request; the app offers that same alternative itself. Any other medicine offered, or
+  // a sale said ("दो पत्ते दे दूं"), is read as before.
+  if (!ctx.pending && parts.length === 2 && new Line(parts[0]).has(LACK) && new Line(parts[1]).has(OFFER)) {
+    const missed = interpret(parts[0], ctx);
+    const offered = interpret(parts[1], ctx);
+    const one = offered.type === 'bill.add' && offered.items.length === 1 ? offered.items[0].medicine : null;
+    const strength = new Set((one?.name.match(/\d+/g) ?? []).map(Number));
+    const alt = one && numbersSaid(parts[1]).every((x) => strength.has(x)) ? one : null;
+    if (missed.type === 'demand' && alt && alt.id !== missed.medicine.id && alt.salt && alt.salt === missed.medicine.salt) return missed;
   }
   if (!ctx.pending && parts.length >= 2 && parts.slice(0, -1).every((p) => new Line(p).has(NEGATION)) && new Line(parts[parts.length - 1]).has(GIVE)) {
     return interpret(parts[parts.length - 1], ctx);
