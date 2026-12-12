@@ -15,12 +15,12 @@ import type { RouteReq, Routed, Understood } from './brain';
 import { context, heardLine, namedAgain, onContextEnd, panelClosed, pointingIsCold, recall, remember, resetContext, touch } from './memory';
 import { list, monthWords } from './spoken';
 import { addMedicineByVoice, addPerson, Find, newMedicineForm, offerAdd, offerAddOnly, offerAddStock, onListAs, realNotStocked, stockFromCatalogue, swap, within } from './flows/catalogue';
-import { addItems, billSummary, meaningAnswer, pay, sendLastBill, setBillFor, withCustomer } from './flows/billing';
+import { addItems, afterShort, billSummary, meaningAnswer, pay, sendLastBill, setBillFor, withCustomer } from './flows/billing';
 import { stockInFlow, stockout } from './flows/stock';
 import { orderFlow, orderList, orderRemove } from './flows/orders';
 import { brief, salesAnswer, stockAnswer, topAnswer } from './flows/records';
 import { L, cancelButton, example, lang, merge, money, name, orderQtyLabel, prefix, qtyLabel, reminderLink, reply, startOfDay, yesNo } from './say';
-import type { Button, Card, Reply } from './say';
+import type { Button, Card, Reply, Via } from './say';
 import { bareName, customerFromAI, onlyName, PRONOUNS, resolveMedicine, saidInLine, screenNamed, withPronouns } from './understanding';
 import { followUp } from './followups';
 import { undoReasonReply } from '../ui/format';
@@ -709,6 +709,7 @@ async function secondLook(text: string, intent: Intent, ask: (r: RouteReq) => Pr
   if (!flag || !mine) return null;
   const at = ++turn;
   const u = await within(ask(requestFor(text)), readerLimit()).catch(() => null);
+  via = 'asked';
   if (turn !== at) return { text: '', buttons: [], stale: true };
   let theirs = u?.kind === 'action' ? readingFromAI(u.action, u.details, text) : u?.kind === 'actions' ? readingsFromAI(u.list, text) : null;
   // Whose bill it is was read by the rules, and the reader is not asked that: its sale is in the same customer's name.
@@ -716,11 +717,11 @@ async function secondLook(text: string, intent: Intent, ask: (r: RouteReq) => Pr
   if (intent.type === 'bill.add' && intent.customerName && sales.length && sales.every((x) => x.type === 'bill.add' && !x.customerName)) {
     theirs = readingOf({ type: 'bill.add', items: sales.flatMap((x) => (x.type === 'bill.add' ? x.items : [])), customerName: intent.customerName, askName: intent.askName });
   }
-  if (theirs?.same === mine.same) return null;
+  if (theirs?.same === mine.same) { via = 'agreed'; return null; }
   // The same action with a detail one side left out is not a second reading. With every line shown, a change on a line
   // the rules read as a question counts only if the line itself names what it changes (not the bill's medicines again).
   const full = theirs ? fuller(mine, theirs) : null;
-  if (full === mine) return null;
+  if (full === mine) { via = 'agreed'; return null; }
   if (flag === 'every' && theirs && !full && !mine.changes && theirs.changes && !namedInLine(theirs, text)) return null;
   if (!theirs) {
     // It read another action, but one that cannot be done as said (the medicine was not named, what "the same" meant
@@ -728,11 +729,13 @@ async function secondLook(text: string, intent: Intent, ask: (r: RouteReq) => Pr
     // (A sale with an unread word is already asked about by the rules.)
     const another = (u?.kind === 'action' && u.action !== mine.same.split('|')[0]) || u?.kind === 'actions';
     if (!another || !mine.changes || mine.asks || flag === 'unread') return null;
+    via = 'reader';
     pending = null;
     queue = [];
     wanted = null;
     return confirm(mine.ask, mine.run, () => reply('ठीक है, नहीं किया। दोबारा बोलिए।', 'OK, not done. Please say it again.', { again: true }));
   }
+  via = 'reader';
   pending = null;
   queue = [];
   wanted = null;
@@ -744,6 +747,8 @@ async function secondLook(text: string, intent: Intent, ask: (r: RouteReq) => Pr
   if (flag === 'unread') return confirm(theirs.ask, theirs.run, () => reply('ठीक है, नहीं किया। दोबारा बोलिए।', 'OK, not done. Please say it again.', { again: true }));
   return either(theirs, mine);
 }
+/** The line could not be read: the reply asks again, and the line is noted as a quiet 👎 for improving the app. */
+const unclear = (...a: Parameters<typeof reply>): Reply => ({ ...reply(...a), miss: 'unclear' });
 const symptomReply = () => reply('बीमारी सुनकर दवा मैं नहीं सुझाता, यह डॉक्टर या फ़ार्मासिस्ट तय करते हैं। दवा का नाम बोलिए, मैं जोड़ दूँगा।',
   "I don't suggest medicines for symptoms; that is the doctor's or pharmacist's call. Say the medicine's name and I'll add it.", { again: true });
 /** "... ऑर्डर बुक में डालूँ? या ... बिल में जोड़ दूं?": two readings of one line, neither done until one is picked. */
@@ -843,13 +848,20 @@ let defaultQty: { id: string; base: number } | null = null;
 /** The line being read now; null for a button. */
 let lineText: string | null = null;
 let otherMedicine = false;
+/** Which step read the line being handled; null while it answers a question the app asked. */
+let via: Via | null = null;
 async function lineAsync(text: string, ask?: (r: RouteReq) => Promise<Routed | Understood>, find?: Find): Promise<Reply> {
   lineText = text;
   otherMedicine = false;
   const wasDefault = defaultQty;
   const billBefore = JSON.stringify(store.getState().openBill);
   lineIntent = null;
-  try { return await readLine(text, ask, find); } finally {
+  // A reply's buttons are only offered (a soft pick): the next line is still read as a new line.
+  via = pending && pending.parse.kind !== 'pick' ? null : 'rules';
+  try {
+    const r = await readLine(text, ask, find);
+    return via && r.text && !r.stale ? { ...r, via } : r;
+  } finally {
     lineText = null;
     const changed = JSON.stringify(store.getState().openBill) !== billBefore;
     const said = lineIntent as Intent['type'] | null;
@@ -1173,8 +1185,9 @@ async function readLine(text: string, ask?: (r: RouteReq) => Promise<Routed | Un
       remember({ type: 'ask.stock', medicine: m }, s.customers);
       namedAgain();
       const u = await ask({ mode: 'route', text, lang: lang(), memory: { medicine: m.name }, actions: ACTION_LINES }).catch(() => null);
+      via = 'asked';
       if (turn !== mine) return { text: '', buttons: [], stale: true };
-      if (u?.kind === 'action') { const r = fromAI(u, text); if (r) { fails = 0; return pickable(r); } }
+      if (u?.kind === 'action') { const r = fromAI(u, text); if (r) { fails = 0; via = 'ai'; return pickable(r); } }
     }
     return pickable(medicineMenu(m));
   }
@@ -1183,7 +1196,7 @@ async function readLine(text: string, ask?: (r: RouteReq) => Promise<Routed | Un
   if (intent.type === 'unclear' && !intent.notStocked && s.meds.length) {
     const id = matchExample(text);
     const r = id ? byExample(id) : null;
-    if (r) { turn++; return pickable(r); }
+    if (r) { turn++; via = 'example'; return pickable(r); }
   }
   // Stock of a medicine not on the list: found in the catalogue and added in the same conversation (day-one setup).
   if (intent.type === 'stockin' && !intent.medicine && intent.spokenName && !pending && find) {
@@ -1192,7 +1205,7 @@ async function readLine(text: string, ask?: (r: RouteReq) => Promise<Routed | Un
     if (turn !== mine) return { text: '', buttons: [], stale: true };
     const own = hit?.picked ? onListAs(hit.picked) : null;
     if (own) return press({ ...intent, medicine: own });
-    if (hit) return pickable(stockFromCatalogue(hit, intent));
+    if (hit) { via = 'catalogue'; return pickable(stockFromCatalogue(hit, intent)); }
     return press(intent);
   }
   if (intent.type !== 'unclear' || pending || !s.meds.length) {
@@ -1213,8 +1226,8 @@ async function readLine(text: string, ask?: (r: RouteReq) => Promise<Routed | Un
   }
   // Already on the shop's list under another spelling ("Meftal Spas" for Meftal-Spas): answer about the shop's own.
   const own = hit?.picked ? onListAs(hit.picked) : null;
-  if (own) return press({ type: 'ask.stock', medicine: own });
-  if (hit) return pickable(realNotStocked(hit));
+  if (own) { via = 'catalogue'; return press({ type: 'ask.stock', medicine: own }); }
+  if (hit) { via = 'catalogue'; return pickable(realNotStocked(hit)); }
   if (!ask) return press(intent);
   // No medicine or customer list goes to the AI: the line, what was just discussed, and the action
   // list. The names it returns are checked here, against the shop's own lists.
@@ -1223,23 +1236,26 @@ async function readLine(text: string, ask?: (r: RouteReq) => Promise<Routed | Un
   // With the second reader on, the names in focus and the owner's last lines go too, and the answer is given 2.5 s.
   // Today's path waits at most 5 s: a slow or hung relay leaves the line to the rules, as with no AI.
   const u = readerOn() ? (await within(ask(requestFor(text)), readerLimit()).catch(() => null)) ?? { kind: 'none' as const } : (await within(ask({ mode: 'route', text, lang: lang(), memory, actions: ACTION_LINES }), AI_MS).catch(() => null)) ?? { kind: 'none' as const };
+  via = 'asked';
   // A tap, another line or closing the panel happened while the AI was thinking: its answer no longer applies.
   if (turn !== mine) return { text: '', buttons: [], stale: true };
   if (u.kind === 'not_shop') {
     fails = 0;
+    via = 'notShop';
     return reply('यह दुकान का काम नहीं लगता। दवा, बिल, स्टॉक, ऑर्डर या उधार के बारे में बोलिए।', "That doesn't sound like shop work. Ask me about medicines, bills, stock, orders or credit.", { again: true });
   }
   if (u.kind === 'command') {
     const cmd = u.text.replace(/["“”]/g, '');
+    via = 'ai';
     // Showing a screen or answering a question changes nothing: run it at once. Anything that saves is read back first.
     const st = store.getState();
     const seen = interpret(cmd, { pending: null, meds: st.meds, customers: st.customers, suppliers: st.suppliers });
     if (READ_ONLY.has(seen.type)) { fails = 0; return press(seen); }
     return confirm(() => L(`समझा: "${cmd}"। सही है?`, `Understood: "${cmd}". Is that right?`), () => handle(cmd), () => reply('ठीक है, दोबारा बोलिए।', 'OK, please say it again.', { again: true }));
   }
-  if (readerOn() && (u.kind === 'action' || u.kind === 'actions')) { const r = fromReader(u, text); if (r) { fails = 0; return pickable(r); } }
-  if (u.kind === 'action') { const r = fromAI(u, text); if (r) { fails = 0; return pickable(r); } }
-  if (u.kind === 'choices') { const r = whichAction(u.actions); if (r) { fails = 0; return pickable(r); } }
+  if (readerOn() && (u.kind === 'action' || u.kind === 'actions')) { const r = fromReader(u, text); if (r) { fails = 0; via = 'ai'; return pickable(r); } }
+  if (u.kind === 'action') { const r = fromAI(u, text); if (r) { fails = 0; via = 'ai'; return pickable(r); } }
+  if (u.kind === 'choices') { const r = whichAction(u.actions); if (r) { fails = 0; via = 'ai'; return pickable(r); } }
   return press(intent);
 }
 
@@ -1617,9 +1633,11 @@ function routeOnce(i: Intent): Reply {
       }
       return pay(i.payment, i.customerName);
     case 'demand': return ifSure(i.medicine, i.sure, () => {
-      store.recordDemand(i.medicine.id, i.medicine.packSize, 'counter');
-      const n = store.getState().demand.filter((d) => d.medicineId === i.medicine.id && d.at >= startOfDay()).length;
-      return reply(`${i.medicine.nameHi}, मिस नोट किया। आज ${n} बार।`, `${i.medicine.name}, noted as missed. ${n} today.`);
+      const d = store.recordDemand(i.medicine.id, i.medicine.packSize, 'counter');
+      const n = store.getState().demand.filter((x) => x.medicineId === i.medicine.id && x.at >= startOfDay()).length;
+      // A same-salt medicine in stock is offered, as when the bill runs short; nothing is billed without a yes.
+      const note = L(`${i.medicine.nameHi}, मिस नोट किया। आज ${n} बार।`, `${i.medicine.name}, noted as missed. ${n} today.`);
+      return prefix(note, afterShort(i.medicine, i.medicine.packSize, d.id, () => reply('', ''), false, true));
     });
     case 'stockout': return ifSure(i.medicine, i.sure, () => stockout(i.medicine));
     case 'stockin': {
@@ -1831,10 +1849,10 @@ function routeOnce(i: Intent): Reply {
         // Never a row of guessed medicines here: a loose sound-alike from a line about something else ("request") is
         // not a medicine the owner meant.
         // Buttons keep the conversation open and sit inside the panel, where the owner is looking.
-        return reply(`किस बारे में? दवा और कितना बोलिए, जैसे ${example('hi')}, या नीचे से चुनिए। दवा लिस्ट में न हो तो "नई दवा" से जोड़िए।`, `Which is it about? Say a medicine and how much, like ${example('en')}, or pick below. Not on the list? Add it as a New medicine.`, { buttons: guided(), again: true });
+        return unclear(`किस बारे में? दवा और कितना बोलिए, जैसे ${example('hi')}, या नीचे से चुनिए। दवा लिस्ट में न हो तो "नई दवा" से जोड़िए।`, `Which is it about? Say a medicine and how much, like ${example('en')}, or pick below. Not on the list? Add it as a New medicine.`, { buttons: guided(), again: true });
       }
       // A question back, not "didn't understand".
-      return reply('दवा, बिल, स्टॉक, ऑर्डर या उधार, किस बारे में?', 'Medicines, bills, stock, orders or credit: which one?', { buttons: guided(), again: true });
+      return unclear('दवा, बिल, स्टॉक, ऑर्डर या उधार, किस बारे में?', 'Medicines, bills, stock, orders or credit: which one?', { buttons: guided(), again: true });
     }
     // "हाँ", "yes go ahead" with nothing asked: ready for the next request.
     case 'yes': return reply('जी, बताइए, क्या करना है?', 'Yes, how can I help you?', { again: true });

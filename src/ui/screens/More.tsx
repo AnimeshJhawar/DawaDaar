@@ -1,7 +1,10 @@
-import { CircleHelp, Moon, Store, Sun, Users } from 'lucide-react';
+import { CircleHelp, Copy, Moon, Store, Sun, ThumbsDown, ThumbsUp, Users } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '../../i18n/strings';
-import { resetDemo, setLang, startEmpty, useAppState } from '../../store/store';
+import { clearAudio, KEEP_DAYS } from '../../data/audio';
+import type { Feedback } from '../../domain/types';
+import { byStep, MISS_TEXT, REASON_TEXT, STEP_NAME } from '../../domain/feedback';
+import { feedbackText, resetDemo, setKeepAudio, setLang, startEmpty, useAppState } from '../../store/store';
 import { cancelPending } from '../../voice/conversation';
 import { startOfDay } from '../format';
 import { closeForm, setScreen, undoFromScreen } from '../ui';
@@ -12,12 +15,16 @@ export default function More() {
   const lang = s.lang;
   const theme = useTheme();
   const [confirming, setConfirming] = useState<'reset' | 'empty' | null>(null);
+  const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
+  const ratings = [...(s.feedback ?? [])].reverse();
+  const copy = () => navigator.clipboard?.writeText(feedbackText(lang)).then(() => setCopied('yes'), () => setCopied('no')) ?? setCopied('no');
   const today = s.activity.filter((a) => a.at >= startOfDay()).reverse();
 
   function doReset(kind: 'reset' | 'empty') {
     cancelPending();
     closeForm();
     if (kind === 'reset') resetDemo(); else startEmpty();
+    void clearAudio();
     setConfirming(null);
     setScreen('home');
   }
@@ -52,6 +59,37 @@ export default function More() {
         </ul>
       </section>
 
+      <section>
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <h2 className="text-lg font-bold">{lang === 'hi' ? 'आपकी राय (👍 / 👎)' : 'Your ratings (👍 / 👎)'}</h2>
+          {ratings.length > 0 && (
+            <button onClick={copy} className="flex shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 py-1 text-sm">
+              <Copy size={14} />{copied === 'yes' ? (lang === 'hi' ? 'कॉपी हुआ' : 'Copied') : (lang === 'hi' ? 'शेयर के लिए कॉपी' : 'Copy to share')}
+            </button>
+          )}
+        </div>
+        {copied === 'no' && <p className="mb-2 text-sm text-danger">{lang === 'hi' ? 'कॉपी नहीं हो सका।' : 'Could not copy.'}</p>}
+        {ratings.length === 0 && <p className="text-muted">{lang === 'hi' ? 'जवाब के नीचे 👍 या 👎 दबाइए। यह इसी डिवाइस पर रहता है, कहीं भेजा नहीं जाता।' : 'Tap 👍 or 👎 under a reply. It stays on this device and is never sent anywhere.'}</p>}
+        {ratings.length > 0 && <StepTable ratings={ratings} lang={lang} />}
+        <ul className="space-y-2">
+          {ratings.slice(0, 30).map((f) => (
+            <li key={f.id} className="flex items-start gap-2 rounded-xl border border-line bg-card px-3 py-2 text-sm">
+              {f.good ? <ThumbsUp size={16} className="mt-0.5 shrink-0 text-green" /> : <ThumbsDown size={16} className="mt-0.5 shrink-0 text-danger" />}
+              <span className="min-w-0">
+                {f.turnId.startsWith('chat:')
+                  ? <span className="font-semibold">{lang === 'hi' ? `पूरी बातचीत: "${f.said}" से` : `Whole conversation: from "${f.said}"`}</span>
+                  : <><span className="font-semibold">"{f.said}"</span> <span className="text-muted">→ {f.reply}</span></>}
+                {(f.reason || f.auto) && (
+                  <span className="mt-0.5 block text-xs text-muted">
+                    {[f.reason ? REASON_TEXT[f.reason][lang] : '', f.auto ? `${lang === 'hi' ? 'आपके किए से नोट' : 'Noted from what you did'}: ${MISS_TEXT[f.auto][lang]}` : ''].filter(Boolean).join('. ')}
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <section className="space-y-3 rounded-2xl border border-line bg-card p-4">
         <h2 className="flex items-center gap-2 text-lg font-bold"><Store size={20} />{t('settings', lang)}</h2>
         <div className="flex gap-2">
@@ -65,6 +103,14 @@ export default function More() {
             </button>
           ))}
         </div>
+        <label className="flex items-start gap-3 rounded-xl border border-line p-3">
+          <input type="checkbox" className="mt-1 h-5 w-5 accent-green" checked={s.keepAudio !== false}
+            onChange={(e) => { setKeepAudio(e.target.checked); if (!e.target.checked) void clearAudio(); }} />
+          <span>
+            <span className="block font-semibold">{lang === 'hi' ? 'अपनी बोली हुई लाइनें सुनने के लिए रखें' : 'Keep my spoken lines to hear again'}</span>
+            <span className="block text-sm text-muted">{lang === 'hi' ? `इसी डिवाइस पर ${KEEP_DAYS} दिन, फिर अपने आप मिट जाती हैं। कहीं भेजी नहीं जातीं। बंद करने पर अभी सब मिट जाती हैं।` : `On this device for ${KEEP_DAYS} days, then deleted. Never sent anywhere. Turning this off deletes them now.`}</span>
+          </span>
+        </label>
         {confirming ? (
           <div className="space-y-2 rounded-xl bg-saffron/15 p-3">
             <p className="font-semibold">{t('sure', lang)} {lang === 'hi' ? 'अभी का सारा डेटा हट जाएगा।' : 'All current data on this device will be replaced.'}</p>
@@ -81,6 +127,27 @@ export default function More() {
         )}
         <p className="text-sm text-muted">{lang === 'hi' ? 'सारा डेटा इसी फ़ोन या कंप्यूटर में रहता है।' : 'All data stays on this phone or computer.'}</p>
       </section>
+    </div>
+  );
+}
+
+/** 👍 and 👎 for each step that reads a line, the one with most 👎 first: where the app goes wrong most. */
+function StepTable({ ratings, lang }: { ratings: Feedback[]; lang: 'hi' | 'en' }) {
+  const { steps, chats } = byStep(ratings);
+  const hi = lang === 'hi';
+  return (
+    <div className="mb-3 overflow-x-auto rounded-xl border border-line bg-card">
+      <table className="w-full text-sm">
+        <thead><tr className="text-left text-xs text-muted"><th className="px-3 py-1.5 font-semibold">{hi ? 'कैसे समझा' : 'Read by'}</th><th className="px-3 py-1.5 text-right font-semibold">👍</th><th className="px-3 py-1.5 text-right font-semibold">👎</th></tr></thead>
+        <tbody>
+          {steps.map((x) => (
+            <tr key={x.via} className="border-t border-line"><td className="px-3 py-1.5">{STEP_NAME[x.via]?.[lang] ?? x.via}</td><td className="px-3 py-1.5 text-right tabular-nums">{x.good}</td><td className={`px-3 py-1.5 text-right tabular-nums ${x.bad ? 'font-semibold text-danger' : ''}`}>{x.bad}</td></tr>
+          ))}
+          {chats.good + chats.bad > 0 && (
+            <tr className="border-t border-line"><td className="px-3 py-1.5">{hi ? 'पूरी बातचीत' : 'Whole conversations'}</td><td className="px-3 py-1.5 text-right tabular-nums">{chats.good}</td><td className={`px-3 py-1.5 text-right tabular-nums ${chats.bad ? 'font-semibold text-danger' : ''}`}>{chats.bad}</td></tr>
+          )}
+        </tbody>
+      </table>
     </div>
   );
 }

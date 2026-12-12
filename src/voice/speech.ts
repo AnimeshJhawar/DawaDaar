@@ -18,7 +18,8 @@ function ctor(): RecognitionCtor | null {
 
 export const canListen = () => ctor() !== null;
 
-export type ListenResult = { text: string; error: string | null };
+/** audio: the owner's own recording of the line, where the browser recorded one (kept on the device to hear again). */
+export type ListenResult = { text: string; error: string | null; audio?: Blob };
 
 /** Starts listening; stop() ends it and resolves with the final transcript. Never throws. */
 export function listen(lang: Lang, onInterim: (text: string) => void): { stop(): Promise<ListenResult> } {

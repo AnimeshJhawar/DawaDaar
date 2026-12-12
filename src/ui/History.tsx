@@ -6,6 +6,8 @@ import { useAppState } from '../store/store';
 import type { Card } from '../voice/conversation';
 import { ChatCard } from './cards';
 import { byDay } from './chats';
+import { VIA_TEXT, type Via } from '../voice/say';
+import PlayLine from './PlayLine';
 import { clearChat } from './ui';
 
 export default function History() {
@@ -53,8 +55,9 @@ export default function History() {
                         <div key={i} className={`flex ${x.who === 'app' ? '' : 'justify-end'}`}>
                           <div className={`min-w-0 max-w-[88%] rounded-xl px-2.5 py-1.5 text-sm leading-snug ${x.who === 'app' ? 'bg-green/10' : 'bg-saffron/20'}`}>
                             <p className="text-xs font-semibold text-muted">{x.who === 'app' ? t('assistantName', lang) : t('you', lang)}</p>
-                            <p>{x.text}</p>
+                            <p className="flex items-start gap-1.5">{x.who === 'me' && x.audio && x.id ? <PlayLine id={x.id} lang={lang} /> : null}<span className="min-w-0">{x.text}</span></p>
                             {x.card ? <ChatCard card={x.card as Card} lang={lang} /> : null}
+                            {x.who === 'app' && x.via && VIA_TEXT[x.via as Via] ? <p className="mt-0.5 text-xs text-muted">{VIA_TEXT[x.via as Via][lang]}{x.rated ? (x.rated === 'up' ? '  👍' : '  👎') : ''}</p> : null}
                           </div>
                         </div>
                       ))}

@@ -51,7 +51,7 @@ export const assistant = createSession({
   greeting,
   lang,
   onStatus: (st) => { setVoiceSession(voiceActive(st)); setStatus(st); },
-  onTurn: (who, text) => addTurn({ who, text }),
+  onTurn: (who, text, audio) => addTurn({ who, text }, audio),
   onInterim: setInterim,
   onNotice: setNotice,
   cancel: endConversation,

@@ -62,6 +62,7 @@ export function followUp(text: string): Reply | null {
   const said = bare(text);
   if (sets.next.has(said)) return nextCustomer();
   if (sets.what.has(said)) return ran(whatWasDone());
+  // Taking back what the last reply did says that reply got it wrong: noted as a quiet 👎 on it.
   if (sets.undo.has(said)) return POINTING_UNDO.has(said) && !stillOnIt() && context().lastDone ? null : undoLast(POINTING_UNDO.has(said));
   if (undoInside(said)) return undoLast();
   if (sets.more.has(said) || sets.more.has(said.split(' ').filter((w) => !MORE_FILL.has(w)).join(' '))) return oneMore();
@@ -138,7 +139,15 @@ export function undoPlan(one = false): Plan | null {
 function undoLast(one = false): Reply {
   cancelPending();
   const p = undoPlan(one);
-  return p ? confirm(p.ask, p.run, p.no) : nothing();
+  if (!p) return nothing();
+  // Taking back what a reply did says that reply got it wrong: once it is taken back (on the yes), it is noted as a
+  // quiet 👎 on the reply that did it (src/domain/feedback.ts).
+  const done = context().lastDone;
+  return confirm(p.ask, () => {
+    const r = p.run();
+    const took = done?.kind === 'bill' || (done?.kind === 'activity' && !!store.getState().activity.find((a) => a.id === done.id)?.undone);
+    return took && done ? { ...r, miss: 'tookBack', about: done } : r;
+  }, p.no);
 }
 
 /** More of the one medicine just put on the bill, while it is still what is being talked about. A unit that medicine

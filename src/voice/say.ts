@@ -1,7 +1,7 @@
 // Replies, cards and the language helpers every part of the conversation uses.
 
 import { type Intent, type Payment } from '../domain/intents';
-import type { Medicine, Screen } from '../domain/types';
+import type { Medicine, Miss, Screen } from '../domain/types';
 import * as store from '../store/store';
 import type { Period } from '../domain/periods';
 
@@ -31,6 +31,25 @@ export type Reply = {
   spot?: Spot;
   /** The period the Reports screen should show. */
   period?: Period;
+  /** Which step read the owner's line (shown under the reply); none for an answer to a question or a tap. */
+  via?: Via;
+  /** What the owner's line says about an earlier reply, or this one: noted as a quiet 👎 (src/domain/feedback.ts). */
+  miss?: Miss;
+  /** For a take-back: what was taken back (the conversation's lastDone), so the 👎 goes on the reply that did it. */
+  about?: object;
+};
+/** Which step read a line: the rules on the phone, the AI's agreeing second look, an example phrase, the catalogue,
+ * the AI (its names and numbers checked here), or the AI reading it differently from the rules. */
+export type Via = 'rules' | 'asked' | 'agreed' | 'example' | 'catalogue' | 'ai' | 'reader' | 'notShop';
+export const VIA_TEXT: Record<Via, { hi: string; en: string }> = {
+  rules: { hi: 'फ़ोन पर नियमों से समझा, बिना AI', en: 'Read on this phone by its rules, no AI' },
+  asked: { hi: 'नियमों से समझा; AI से भी पूछा, उसने कुछ नहीं बदला', en: 'Read by the rules; the AI was also asked and changed nothing' },
+  agreed: { hi: 'नियमों से समझा, AI ने भी यही समझा', en: 'Read by the rules; the AI read it the same way' },
+  example: { hi: 'ऐप के उदाहरण वाक्यों से मिलाया', en: "Matched one of the app's example phrases" },
+  catalogue: { hi: 'दवाओं की सूची (1.3 लाख ब्रांड) में मिला', en: 'Found in the medicine catalogue (1.3 lakh brands)' },
+  ai: { hi: 'AI ने समझा; नाम आपकी लिस्ट से और संख्या आपके बोले से जाँची', en: 'Read by the AI; names checked against your list, numbers against what you said' },
+  reader: { hi: 'AI ने नियमों से अलग समझा, इसलिए पहले पूछा', en: 'The AI read it differently from the rules, so it asks first' },
+  notShop: { hi: 'AI ने समझा कि यह दुकान का काम नहीं', en: 'The AI judged this is not shop work' },
 };
 /** What a voice action just touched: a row, or (kind 'screen') a whole screen it opened. */
 export type Spot = { kind: 'bill' | 'order' | 'customer' | 'medicine' | 'screen'; id: string };

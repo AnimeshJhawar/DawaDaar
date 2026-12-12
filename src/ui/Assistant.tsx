@@ -1,12 +1,16 @@
-import { Check, History, Keyboard, Maximize2, Mic, Minus, Share2, X } from 'lucide-react';
+import { Check, History, Keyboard, Maximize2, Mic, Minus, Share2, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { t, type Key } from '../i18n/strings';
 import { useAppState } from '../store/store';
 import { ChatCard } from './cards';
 import PastChats from './History';
+import PlayLine from './PlayLine';
 import { useTheme } from './theme';
 import { assistant } from './voiceSession';
-import { addTurn, collapse, expand, say, tap, undoFromScreen, useUI } from './ui';
+import { VIA_TEXT, type Via } from '../voice/say';
+import { REASON_TEXT } from '../domain/feedback';
+import type { Reason } from '../domain/types';
+import { addTurn, answerAsk, collapse, expand, giveReason, rate, say, tap, undoFromScreen, useUI } from './ui';
 
 const STATUS_KEY: Record<string, Key> = { listening: 'stListening', speaking: 'stSpeaking', thinking: 'stThinking', typing: 'stTyping', done: 'stDone' };
 
@@ -129,11 +133,14 @@ export default function Assistant() {
                   <p aria-live={live ? 'polite' : undefined}>{turn.text}</p>
                   {turn.card && <ChatCard card={turn.card} lang={lang} />}
                 </div>
+                {app && turn.via && <ReadBy via={turn.via} id={turn.id} rated={turn.rated} reason={turn.reason} lang={lang} />}
+                {!app && turn.audio && turn.id && <div className="mt-0.5 flex justify-end px-1"><PlayLine id={turn.id} lang={lang} /></div>}
               </div>
             </div>
             </div>
           );
         })}
+        {!past && ui.ask && <AskCard lang={lang} />}
         {/* What is being heard, live, in the owner's own bubble. */}
         {!past && (ui.interim || listening) && (
           <div className="flex flex-row-reverse items-end gap-2">
@@ -179,5 +186,56 @@ export default function Assistant() {
         <span className="w-14 text-center text-xs leading-tight text-muted">{orbLabel}</span>
       </footer>
     </section>
+  );
+}
+
+/** Under a reply: which step read the owner's line, and 👍 / 👎 kept on this device. */
+function ReadBy({ via, id, rated, reason, lang }: { via: string; id?: string; rated?: 'up' | 'down'; reason?: Reason; lang: 'hi' | 'en' }) {
+  const text = VIA_TEXT[via as Via]?.[lang];
+  if (!text) return null;
+  const thumb = (good: boolean) => {
+    const on = rated === (good ? 'up' : 'down');
+    const Icon = good ? ThumbsUp : ThumbsDown;
+    const label = good ? (lang === 'hi' ? 'सही समझा' : 'Read right') : (lang === 'hi' ? 'गलत समझा' : 'Read wrong');
+    return (
+      <button type="button" onClick={() => id && rate(id, good)} disabled={!id} aria-label={label} aria-pressed={on} title={label}
+        className={`grid h-7 w-7 place-items-center rounded-full ${on ? (good ? 'bg-green/15 text-green' : 'bg-danger/15 text-danger') : 'text-muted hover:bg-bg'}`}>
+        <Icon size={14} />
+      </button>
+    );
+  };
+  return (
+    <div className="mt-0.5 px-1">
+      <div className="flex items-center gap-1">
+        <p className="min-w-0 flex-1 text-xs text-muted">{text}</p>
+        {thumb(true)}
+        {thumb(false)}
+      </div>
+      {/* After a 👎, one tap says what was wrong. Nothing to type, nothing spoken. */}
+      {rated === 'down' && id && (
+        <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label={lang === 'hi' ? 'क्या गलत था?' : 'What was wrong?'}>
+          {(Object.keys(REASON_TEXT) as Reason[]).map((r) => (
+            <button key={r} type="button" onClick={() => giveReason(id, r)} aria-pressed={reason === r}
+              className={`min-h-8 rounded-full border px-3 text-xs font-semibold ${reason === r ? 'border-danger bg-danger/10 text-danger' : 'border-line text-muted hover:bg-bg'}`}>
+              {REASON_TEXT[r][lang]}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Once a conversation has ended, now and then: one tap-only question about the whole of it. Never spoken. */
+function AskCard({ lang }: { lang: 'hi' | 'en' }) {
+  const hi = lang === 'hi';
+  const btn = 'grid h-10 w-10 place-items-center rounded-full border border-line hover:bg-bg';
+  return (
+    <div className="ml-9 flex items-center gap-2 rounded-xl border border-line bg-card px-3 py-2" role="group" aria-label={hi ? 'बातचीत पर राय' : 'Rate this conversation'}>
+      <p className="min-w-0 flex-1 text-sm">{hi ? 'इस ग्राहक की बातचीत में सब सही समझा?' : 'Did I understand everything right for this customer?'}</p>
+      <button type="button" onClick={() => answerAsk(true)} aria-label={hi ? 'हाँ, सब सही' : 'Yes, all right'} title={hi ? 'हाँ, सब सही' : 'Yes, all right'} className={`${btn} text-green`}><ThumbsUp size={16} /></button>
+      <button type="button" onClick={() => answerAsk(false)} aria-label={hi ? 'नहीं, कुछ गलत था' : 'No, something was wrong'} title={hi ? 'नहीं, कुछ गलत था' : 'No, something was wrong'} className={`${btn} text-danger`}><ThumbsDown size={16} /></button>
+      <button type="button" onClick={() => answerAsk(null)} aria-label={hi ? 'छोड़िए' : 'Skip'} title={hi ? 'छोड़िए' : 'Skip'} className={`${btn} text-muted`}><X size={16} /></button>
+    </div>
   );
 }

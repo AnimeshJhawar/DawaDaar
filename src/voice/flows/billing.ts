@@ -53,17 +53,17 @@ export function addItems(items: BillItem[], k: number, bigOk = false, subs: stri
  * After a shortfall: offer a same-salt substitute that is in stock, then offer to add the medicine to the order book.
  * Whether the substitute was taken is kept on the missed sale (demandId), quietly: the reply does not say it.
  */
-function afterShort(m: Medicine, missing: number, demandId: string, next: (sub?: string) => Reply): Reply {
+export function afterShort(m: Medicine, missing: number, demandId: string, next: (sub?: string) => Reply, orderWithoutSub = true, sayAdded = false): Reply {
   const s = store.getState();
   const sub = substitutes(m, s.meds, s.batches).find((x) => available(x.id) > 0);
   if (sub) {
     return confirm(
       () => L(`${sub.nameHi} है, वो दे दूं?`, `${sub.name} is in stock. Give that instead?`),
-      () => { const give = Math.min(missing, available(sub.id)); store.addToBill(sub.id, give, unitFor(sub, give)); store.noteSubstitute(demandId, sub.id, true); return offerOrder(m, () => next(sub.id)); },
+      () => { const give = Math.min(missing, available(sub.id)); store.addToBill(sub.id, give, unitFor(sub, give)); store.noteSubstitute(demandId, sub.id, true); const r = offerOrder(m, () => next(sub.id)); return sayAdded ? prefix(L(`${sub.nameHi} बिल में जोड़ा।`, `${sub.name} added to the bill.`), r) : r; },
       () => { store.noteSubstitute(demandId, sub.id, false); return offerOrder(m, () => next()); },
     );
   }
-  return offerOrder(m, () => next());
+  return orderWithoutSub ? offerOrder(m, () => next()) : next();
 }
 function offerOrder(m: Medicine, next: () => Reply): Reply {
   if (store.getState().orders.some((o) => o.medicineId === m.id && o.status === 'open')) return next();

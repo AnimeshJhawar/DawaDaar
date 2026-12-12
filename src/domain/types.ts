@@ -110,7 +110,32 @@ export type UndoOp =
 export interface Activity { id: string; at: number; textHi: string; textEn: string; undo: UndoOp | null; undone: boolean }
 
 /** One line of a conversation with the assistant. card: the table or chart the reply showed, kept for the newest few. */
-export interface ChatTurn { who: 'me' | 'app'; text: string; card?: unknown }
+export interface ChatTurn {
+  who: 'me' | 'app';
+  text: string;
+  card?: unknown;
+  /** Set when the line is added; older lines have none. */
+  id?: string;
+  /** Which step read the line this replies to. */
+  via?: string;
+  /** The owner's 👍 / 👎 on this reply. */
+  rated?: 'up' | 'down';
+  /** The owner's own recording of this line is kept on the device (src/data/audio.ts). */
+  audio?: boolean;
+  /** The reason tapped on this reply's 👎. */
+  reason?: Reason;
+  /** The activity entries this reply's line saved. */
+  made?: string[];
+}
+/** A 👍 / 👎 on a reply, kept on this device only: the line it answered, the reply, and which step read the line. */
+/** What the owner did that says a reply was wrong, noted with no question: the line could not be read, a "no" to how it
+ * was read, "remove that" right after, or Undo within two minutes of what it saved. */
+export type Miss = 'unclear' | 'declined' | 'tookBack' | 'undone';
+/** The one reason the owner can tap on a 👎. */
+export type Reason = 'medicine' | 'quantity' | 'customer' | 'understood' | 'slow';
+/** A rating of one reply (turnId), or of a whole conversation (turnId "chat:<id>"). auto: noted from what the owner
+ * did, not tapped; the owner's own rating replaces it. */
+export interface Feedback { id: string; at: number; turnId: string; said: string; reply: string; via: string | null; good: boolean; reason?: Reason; auto?: Miss }
 /** A past conversation, one customer each, kept for looking back. saved: the activity entries its lines made. */
 export interface Chat { id: string; startedAt: number; turns: ChatTurn[]; saved: string[] }
 
@@ -135,6 +160,12 @@ export interface AppState {
   activity: Activity[];
   /** The assistant's conversations, oldest first. Absent in a shop saved before they were kept. */
   chats?: Chat[];
+  /** Keep the owner's recording of each spoken line on the device for seven days. Unset means on. */
+  keepAudio?: boolean;
+  /** When the owner was last asked "did I understand everything right?" (at most once an hour). */
+  feedbackAskedAt?: number;
+  /** 👍 / 👎 on replies, newest last. */
+  feedback?: Feedback[];
   openBill: OpenLine[];
   /** Who the open bill is for ("शर्मा जी का बिल बनाओ"); null or absent for a walk-in customer. */
   billFor?: string | null;

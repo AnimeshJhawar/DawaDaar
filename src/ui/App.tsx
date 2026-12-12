@@ -1,4 +1,5 @@
 import { Wordmark } from './Wordmark';
+import { pruneAudio } from '../data/audio';
 import { ChartColumn, CircleHelp, ClipboardList, House, Mic, Moon, Package, ReceiptIndianRupee, Search, Sun, Wallet } from 'lucide-react';
 import { Component, useEffect, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { useOwner } from './owner';
@@ -58,7 +59,7 @@ export default function App() {
   const stockAlerts = sum.low.length + sum.out.length;
 
   useEffect(() => {
-    void init().then(() => { setReady(true); });
+    void init().then(() => { setReady(true); void pruneAudio(); });
     window.__dw = { handle: say, press: tap, getState, getUI, startRequests: () => applyReply(startRequests()), open: openAssistant };
   }, []);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);

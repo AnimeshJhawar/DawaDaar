@@ -286,4 +286,5 @@ export function namedInLine(r: Reading, text: string): boolean {
   const words = new Line(text).tokens;
   return !!r.intent && medicinesOf(r.intent).every((m) => findMedicine(words, [m]).status !== 'none');
 }
-export const declined = () => reply('ठीक है, नहीं किया।', 'OK, not done.');
+/** A "no" to how a line was read: that reading was wrong, noted as a quiet 👎 on the question. */
+export const declined = (): Reply => ({ ...reply('ठीक है, नहीं किया।', 'OK, not done.'), miss: 'declined' });

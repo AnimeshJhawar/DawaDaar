@@ -4,7 +4,8 @@ import { DEMO_VERSION, dayKey, demoState, emptyState } from '../data/seed';
 import { allocateFEFO, expiryProblem, lineAmount, stockOf } from '../domain/inventory';
 import { findMedicine, normalize } from '../domain/match';
 import { medicineWords } from '../domain/words';
-import type { Activity, AppState, Batch, Bill, ChatTurn, Customer, Demand, Lang, LedgerEntry, Medicine, OrderLine, RefillRequest, SaleUnit, Supplier, UndoOp } from '../domain/types';
+import { MISS_TEXT, REASON_TEXT, UNDO_SIGNAL_MS } from '../domain/feedback';
+import type { Activity, AppState, Batch, Bill, Chat, ChatTurn, Customer, Demand, Lang, LedgerEntry, Medicine, Miss, OrderLine, Reason, RefillRequest, SaleUnit, Supplier, UndoOp } from '../domain/types';
 
 let state: AppState = emptyState();
 let persistent = false;
@@ -106,6 +107,8 @@ export async function init(): Promise<{ persistent: boolean }> {
 export const isPersistent = () => persistent;
 
 export function setLang(lang: Lang) { update((s) => { s.lang = lang; }); }
+/** Whether the owner's recording of each spoken line is kept on the device (src/data/audio.ts). */
+export function setKeepAudio(on: boolean) { update((s) => { s.keepAudio = on; }); }
 
 // ---------- the assistant's conversations ----------
 const KEEP_CHATS = 200;
@@ -124,13 +127,84 @@ export function addToChat(turn: ChatTurn, saved: string[] = []): void {
   update((s) => {
     const c = s.chats?.at(-1);
     if (!c) return;
-    c.turns = [...c.turns, turn].slice(-KEEP_TURNS);
+    c.turns = [...c.turns, saved.length ? { ...turn, made: saved } : turn].slice(-KEEP_TURNS);
     c.saved.push(...saved.filter((x) => !c.saved.includes(x)));
   });
 }
-export function clearChats(): void { update((s) => { s.chats = []; }); }
-export function resetDemo() { breaks++; update((s) => Object.assign(s, demoState(new Date()), { lang: s.lang })); }
-export function startEmpty() { breaks++; update((s) => { Object.assign(s, emptyState(), { lang: s.lang }); delete s.demo; delete s.demoDay; }); }
+/** 👍 (good) or 👎 on a reply. One rating per reply: a second tap changes it. */
+export function rateTurn(turnId: string, good: boolean): void {
+  update((s) => {
+    const found = turnIn(s, turnId);
+    if (!found) return;
+    const { turn, said } = found;
+    turn.rated = good ? 'up' : 'down';
+    if (good) delete turn.reason;
+    const list = (s.feedback ??= []);
+    const had = list.find((f) => f.turnId === turnId);
+    // The owner's own tap replaces anything noted from what they did.
+    if (had) { had.good = good; had.at = now(); delete had.auto; if (good) delete had.reason; } else list.push({ id: id(), at: now(), turnId, said, reply: turn.text, via: turn.via ?? null, good });
+  });
+}
+/** A reply, the chat it is in, and the owner's line it answered. */
+function turnIn(s: AppState, turnId: string): { chat: Chat; turn: ChatTurn; said: string } | null {
+  for (const c of s.chats ?? []) {
+    const i = c.turns.findIndex((t) => t.id === turnId);
+    if (i < 0) continue;
+    return { chat: c, turn: c.turns[i], said: [...c.turns.slice(0, i)].reverse().find((t) => t.who === 'me')?.text ?? '' };
+  }
+  return null;
+}
+/** The reply where the line behind turns[i] was read: the reply itself, or (when it answered a question, "yes") the
+ * nearest reply before it that says how its line was read. */
+export function readingOf(turns: ChatTurn[], i: number): string | null {
+  for (let k = i; k >= 0; k--) if (turns[k].who === 'app' && turns[k].via && turns[k].id) return turns[k].id!;
+  return turns[i]?.id ?? null;
+}
+/** A 👎 noted from what the owner did (see Miss), with no question. Never over a rating the owner gave, never twice. */
+export function noteMiss(turnId: string, kind: Miss): void {
+  if ((state.feedback ?? []).some((f) => f.turnId === turnId)) return;
+  update((s) => {
+    const found = turnIn(s, turnId);
+    if (!found || found.turn.who !== 'app') return;
+    (s.feedback ??= []).push({ id: id(), at: now(), turnId, said: found.said, reply: found.turn.text, via: found.turn.via ?? null, good: false, auto: kind });
+  });
+}
+/** The one reason tapped on a 👎. */
+export function setReason(turnId: string, reason: Reason): void {
+  update((s) => {
+    const f = (s.feedback ?? []).find((x) => x.turnId === turnId && !x.good);
+    const found = turnIn(s, turnId);
+    if (!f || !found) return;
+    f.reason = reason;
+    found.turn.reason = reason;
+  });
+}
+/** The owner's answer to "did I understand everything right?" about a whole conversation. */
+export function rateChat(chatId: string, good: boolean): void {
+  update((s) => {
+    const c = (s.chats ?? []).find((x) => x.id === chatId);
+    if (!c) return;
+    const list = (s.feedback ??= []);
+    const turnId = `chat:${chatId}`;
+    const had = list.find((f) => f.turnId === turnId);
+    const first = c.turns.find((t) => t.who === 'me')?.text ?? '';
+    if (had) { had.good = good; had.at = now(); } else list.push({ id: id(), at: now(), turnId, said: first, reply: '', via: null, good });
+  });
+}
+/** The question about a conversation was shown now. */
+export function markAsked(at: number): void { update((s) => { s.feedbackAskedAt = at; }); }
+/** The ratings as plain text, for the owner to copy and share if they choose. */
+export function feedbackText(l: Lang): string {
+  const hi = l === 'hi';
+  return (state.feedback ?? []).map((f) => {
+    const what = f.turnId.startsWith('chat:') ? (hi ? `पूरी बातचीत, "${f.said}" से` : `whole conversation from "${f.said}"`) : `"${f.said}" → "${f.reply}"`;
+    const why = [f.via ? `(${f.via})` : '', f.reason ? REASON_TEXT[f.reason][l] : '', f.auto ? `${hi ? 'नोट' : 'noted'}: ${MISS_TEXT[f.auto][l]}` : ''].filter(Boolean).join(', ');
+    return `${f.good ? '👍' : '👎'} ${what}${why ? ` ${why}` : ''}, ${new Date(f.at).toLocaleString(hi ? 'hi-IN' : 'en-IN')}`;
+  }).join('\n');
+}
+export function clearChats(): void { update((s) => { s.chats = []; delete s.feedback; }); }
+export function resetDemo() { breaks++; update((s) => { Object.assign(s, demoState(new Date()), { lang: s.lang }); delete s.feedback; }); }
+export function startEmpty() { breaks++; update((s) => { Object.assign(s, emptyState(), { lang: s.lang }); delete s.demo; delete s.demoDay; delete s.feedback; }); }
 
 // ---------- open bill ----------
 const inBill = (s: AppState, medId: string) => s.openBill.filter((l) => l.medicineId === medId).reduce((n, l) => n + l.qty, 0);
@@ -455,5 +529,11 @@ export function undo(activityId: string): { ok: boolean; reasonKey?: string } {
     const act = s.activity.find((x) => x.id === activityId);
     if (act) act.undone = true;
   });
+  // Undone soon after a spoken line saved it: that line was most likely read wrong.
+  if (now() - a.at <= UNDO_SIGNAL_MS) {
+    const chat = (state.chats ?? []).find((c) => c.turns.some((t) => t.made?.includes(activityId)));
+    const by = chat ? readingOf(chat.turns, chat.turns.findIndex((t) => t.made?.includes(activityId))) : null;
+    if (by) noteMiss(by, 'undone');
+  }
   return { ok: true };
 }

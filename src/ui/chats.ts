@@ -35,6 +35,8 @@ export function record(turn: ChatTurn, saved: string[] = []): void {
 }
 /** What the app has said with no line from the owner yet, and when. */
 export const held = (): { turns: ChatTurn[]; at: number } => ({ turns: lead, at: leadAt });
+/** Whether the newest conversation is still going on: false once its customer is done (bill saved, "next customer"). */
+export const isOpen = (): boolean => bound !== null;
 export function forget(): void { bound = null; waiting = null; lead = []; }
 
 /** The records as one list of lines, newest last, each conversation's first line carrying when it started. */

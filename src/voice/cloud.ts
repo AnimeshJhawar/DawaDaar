@@ -349,7 +349,7 @@ export function cloudListen(lang: Lang, onInterim: (t: string) => void, terms: s
       if (now() === 'cancel') return { text: '', error: 'aborted' };
       const out = turnResult(spoke, heard, transcript, navigator.onLine !== false);
       if (out.text) say(out.text);
-      return out;
+      return out.text ? { ...out, audio } : out;
     } catch {
       // A browser without MediaRecorder or Web Audio after all: the session hears nothing and asks again.
       return { text: '', error: 'audio-capture' };

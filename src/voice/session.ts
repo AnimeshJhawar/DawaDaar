@@ -19,7 +19,8 @@ export type SessionDeps = {
   greeting(): string;
   lang(): Lang;
   onStatus(s: SessionStatus): void;
-  onTurn(who: 'me' | 'app', text: string): void;
+  /** audio: the owner's recording of the line, when there is one. */
+  onTurn(who: 'me' | 'app', text: string, audio?: Blob): void;
   onInterim(t: string): void;
   onNotice(n: SessionNotice): void;
   /** True when a short line that sounds like "stop" means something here ("बस" to "और कुछ?" with a bill open). */
@@ -153,7 +154,7 @@ export function createSession(d: SessionDeps) {
     }
     silences = 0;
     held = false;
-    d.onTurn('me', text);
+    d.onTurn('me', text, r.audio);
     // A goodbye, not a slammed door: "ठीक है।", seen for a moment as well as heard, then the panel closes.
     if (!d.takes?.(text) && isStop(text, asking)) { await say(g, L('ठीक है जी।', 'Okay.')); await d.wait(900); if (alive(g)) close(); return; }
     set('thinking');

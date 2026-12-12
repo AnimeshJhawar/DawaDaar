@@ -7,13 +7,17 @@ import { catalogueFor } from './catalogue';
 import { route } from '../voice/brain';
 import type { SessionNotice, SessionStatus } from '../voice/session';
 import { speak } from '../voice/speech';
-import { breakCount, clearChats, getState, startChat, subscribe, undo } from '../store/store';
+import { clearAudio, keepAudio } from '../data/audio';
+import { shouldAsk } from '../domain/feedback';
+import type { Reason } from '../domain/types';
+import { breakCount, clearChats, getState, markAsked, noteMiss, rateChat, rateTurn, readingOf, setReason, startChat, subscribe, undo } from '../store/store';
+import { context } from '../voice/memory';
 import { undoReasonReply } from './format';
-import { forget, fromOldList, held, lines, record } from './chats';
+import { forget, fromOldList, held, isOpen, lines, record } from './chats';
 
 export type Notice = SessionNotice;
 /** first: when a conversation started (on its first line), so the chat can show where each one begins. */
-export type Turn = { who: 'me' | 'app'; text: string; card?: Card; first?: number };
+export type Turn = { who: 'me' | 'app'; text: string; card?: Card; first?: number; id?: string; via?: string; rated?: 'up' | 'down'; audio?: boolean; reason?: Reason };
 export type UIState = {
   screen: Screen;
   reply: Reply | null;
@@ -36,6 +40,8 @@ export type UIState = {
   spot: (Spot & { at: number }) | null;
   /** The period Reports shows, set when the voice answers a sales question. */
   reportPeriod: Period;
+  /** A conversation that just ended, asked about once: "did I understand everything right?" (src/domain/feedback.ts). */
+  ask: string | null;
 };
 
 // The chat shows the newest lines of the conversations kept in the shop's data (see chats.ts), and what the app has
@@ -48,7 +54,7 @@ const shown = (): Turn[] => {
 /** How many activity entries there were when the owner's line began: newer ones were saved by it. */
 let savedFrom = Infinity;
 
-let ui: UIState = { screen: 'home', reply: null, form: null, tapList: false, notice: null, status: 'closed', turns: [], interim: '', compact: false, saved: null, stockFilter: null, spokenPart: null, spot: null, reportPeriod: 'week' };
+let ui: UIState = { screen: 'home', reply: null, form: null, tapList: false, notice: null, status: 'closed', turns: [], interim: '', compact: false, saved: null, stockFilter: null, spokenPart: null, spot: null, reportPeriod: 'week', ask: null };
 /** The newest activity when the current turn began: anything newer was saved by its reply. */
 let turnMark: string | null = null;
 const lastActivity = () => getState().activity.at(-1);
@@ -65,24 +71,67 @@ export const setTapList = (tapList: boolean) => set({ tapList });
 export const setStatus = (status: SessionStatus) => set({ status, ...(status === 'closed' ? { interim: '' } : {}) });
 export const setInterim = (interim: string) => set({ interim });
 /** A new opening: earlier lines stay, and the conversation goes on unless its customer is done (see chats.ts). */
-export const resetTurns = () => { turnMark = lastActivity()?.id ?? null; set({ interim: '', reply: null, notice: null, compact: false, saved: null, spokenPart: null }); };
-/** Removes every past conversation from this device. */
-export const clearChat = () => { forget(); clearChats(); set({ turns: [] }); };
+export const resetTurns = () => { turnMark = lastActivity()?.id ?? null; set({ interim: '', reply: null, notice: null, compact: false, saved: null, spokenPart: null, ask: null }); };
+/** 👍 / 👎 on a reply in the chat. */
+export const rate = (turnId: string, good: boolean) => { rateTurn(turnId, good); set({ turns: shown() }); };
+/** The one reason tapped on a 👎. */
+export const giveReason = (turnId: string, reason: Reason) => { setReason(turnId, reason); set({ turns: shown() }); };
+/** The answer to "did I understand everything right?"; null puts the question away unanswered. */
+export const answerAsk = (good: boolean | null) => { if (ui.ask) { markAsked(Date.now()); if (good !== null) rateChat(ui.ask, good); } set({ ask: null }); };
+/** Removes every past conversation from this device, with its ratings and recordings. */
+export const clearChat = () => { forget(); clearChats(); void clearAudio(); set({ turns: [] }); };
 export const setSpokenPart = (spokenPart: number | null) => set({ spokenPart });
 export const expand = () => set({ compact: false });
 /** The owner folds the conversation into the slim bar; it keeps listening and talking. */
 export const collapse = () => set({ compact: true });
-export const addTurn = (turn: Turn) => {
+export const addTurn = (turn: Turn, audio?: Blob) => {
   const log = getState().activity;
-  if (turn.who === 'me') { turnMark = lastActivity()?.id ?? null; savedFrom = log.length; }
+  if (turn.who === 'me') { turnMark = lastActivity()?.id ?? null; savedFrom = log.length; doneBefore = context().lastDone; }
+  // Seen and put away by the next line: that counts as asked.
+  if (turn.who === 'me' && ui.ask) markAsked(Date.now());
   // The app's line keeps the card of the reply it came from (the voice says only the line).
   if (turn.who === 'app' && !turn.card && ui.reply?.card && ui.reply.text === turn.text) turn = { ...turn, card: ui.reply.card };
+  // And which step read the owner's line, shown under the reply.
+  if (turn.who === 'app' && !turn.via && ui.reply?.via && ui.reply.text === turn.text) turn = { ...turn, via: ui.reply.via };
+  const isReply = turn.who === 'app' && !!ui.reply && ui.reply.text === turn.text;
+  const miss = isReply ? ui.reply!.miss ?? null : null;
+  const about = isReply ? ui.reply!.about : undefined;
+  const tid = turn.id ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  // The owner's own recording of a spoken line stays on this device, unless keeping it is turned off.
+  const kept = turn.who === 'me' && !!audio && audio.size > 0 && getState().keepAudio !== false;
+  if (kept) void keepAudio(tid, audio!);
   // What the owner's line saved goes in the record with the reply to it.
   const saved = turn.who === 'app' ? log.slice(savedFrom).map((a) => a.id) : [];
   if (turn.who === 'app') savedFrom = Infinity;
-  record({ who: turn.who, text: turn.text, ...(turn.card ? { card: turn.card } : {}) }, saved);
-  set({ turns: shown(), ...(turn.who === 'me' ? { interim: '', compact: false, saved: null } : {}) });
+  record({ who: turn.who, text: turn.text, id: tid, ...(turn.card ? { card: turn.card } : {}), ...(turn.via ? { via: turn.via } : {}), ...(kept ? { audio: true } : {}) }, saved);
+  if (turn.who === 'app') {
+    // What this line did (a bill line, a saved entry) is remembered with the reply where it was read.
+    const d = context().lastDone;
+    const t = getState().chats?.at(-1)?.turns ?? [];
+    if (d && d !== doneBefore && !doneBy.has(d) && t.at(-1)?.id === tid) doneBy.set(d, readingOf(t, t.length - 1) ?? tid);
+  }
+  if (miss) {
+    const on = miss === 'unclear' ? tid : miss === 'declined' ? lastReply : about ? doneBy.get(about) ?? null : null;
+    if (on) noteMiss(on, miss);
+  }
+  if (isReply) lastReply = tid;
+  set({ turns: shown(), ...(turn.who === 'me' ? { interim: '', compact: false, saved: null, ask: null } : { ask: askAbout(tid) ?? ui.ask }) });
 };
+
+/** The newest reply the conversation gave (not a prompt such as "I didn't hear"): a "no" answers that one. */
+let lastReply: string | null = null;
+/** What the conversation had done when the owner's newest line began, and which reply did each later thing. */
+let doneBefore: object | null = null;
+const doneBy = new WeakMap<object, string>();
+/** The conversation this reply just ended, when it is worth one question about it (never mid-conversation, never spoken). */
+function askAbout(tid: string): string | null {
+  const chat = getState().chats?.at(-1);
+  if (isOpen() || !chat || chat.turns.at(-1)?.id !== tid) return null;
+  const s = getState();
+  const now = Date.now();
+  // Counted as asked once it is answered or seen and put away (answerAsk, the next line), not when the panel closes first.
+  return shouldAsk(chat, s.feedback ?? [], s.feedbackAskedAt, now, Math.random()) ? chat.id : null;
+}
 
 // The lines an older version kept in localStorage become records, once, when the shop has loaded.
 const OLD_KEY = 'dawadar-chat';
