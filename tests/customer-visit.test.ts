@@ -80,11 +80,10 @@ describe('odd single words', () => {
 });
 
 describe('paying while a question waits', () => {
-  it('"शर्मा जी के खाते में" during "ऑर्डर में डालूं?" settles the bill on udhaar and drops the question', async () => {
+  it('"शर्मा जी के खाते में" during "वो दे दूं?" settles the bill on udhaar and drops the question', async () => {
     await say('दो पत्ते डोलो');
     let r = await say('एक पत्ता क्रोसिन 650');
-    for (let i = 0; i < 3 && !/ऑर्डर में डालूं/.test(r.text); i++) r = await say('नहीं');
-    expect(r.text).toMatch(/ऑर्डर में डालूं/);
+    expect(r.text).toMatch(/वो दे दूं/);
     r = await say('शर्मा जी के खाते में');
     expect(r.text).not.toMatch(/समझ नहीं/);
     expect(r.text).toMatch(/शर्मा जी के खाते में/);

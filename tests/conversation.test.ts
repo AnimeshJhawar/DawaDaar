@@ -41,16 +41,15 @@ describe('voice billing', () => {
     expect(stockOf(crocin.id, s().batches)).toBe(90);
   });
 
-  it('offers what is left, logs the rest as missed, and orders only on yes', () => {
+  it('offers what is left, logs the rest as missed, and asks nothing about ordering', () => {
     const { dolo } = setup(10, 0);
     const q = conv.handle('तीन पत्ते डोलो');
     expect(q.text).toMatch(/सिर्फ 1 पत्ता/);
     conv.handle('हाँ');
     expect(s().openBill).toEqual([{ medicineId: dolo.id, qty: 10, saleUnit: 'strip' }]);
     expect(s().demand.map((d) => d.qty)).toEqual([20]);
-    const order = conv.getPending();
-    expect(order).not.toBeNull();
-    conv.handle('नहीं');
+    // Ordering is decided from the order book, not at the counter ("इसको लिख लेना" writes it there).
+    expect(conv.getPending()).toBeNull();
     expect(s().orders).toHaveLength(0);
   });
 

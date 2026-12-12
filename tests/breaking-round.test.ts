@@ -513,7 +513,8 @@ describe('round 2: the demo said other natural ways', () => {
   it.each(['दे दो', 'डाल दो', 'जोड़ दो', 'करो'])('"%s" is a yes to "डोलो 650 है, वो दे दूं?"', async (line) => {
     await say('क्रोसिन 650 एक पत्ता');
     const r = await say(line);
-    expect(r.text).toMatch(/ऑर्डर में डालूं/);
+    expect(store.getState().openBill.some((l) => l.medicineId === 'dolo650')).toBe(true);
+    expect(r.text).not.toMatch(/ऑर्डर में डालूं/);
   });
   it.each(['बाद में देंगे', 'बाद में दूंगा', 'कल देंगे'])('"%s" on Ramesh\'s bill is credit', async (line) => {
     await say('रमेश वर्मा के नाम बिल बनाओ, दो पत्ते डोलो');

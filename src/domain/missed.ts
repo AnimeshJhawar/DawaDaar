@@ -60,6 +60,14 @@ export type Suggestion =
 
 const RANK = { today: 0, week: 1, runout: 2, often: 3 } as const;
 
+/** Strips (pieces for a non-strip medicine) sold a week over the last 30 days, and whole strips left now. */
+export function sellingRate(m: Medicine, s: Pick<AppState, 'bills' | 'batches'>, now: Date = new Date()): { perWeek: number; left: number } {
+  const t = now.getTime();
+  const sold = s.bills.filter((b) => b.at >= t - 30 * DAY && b.at <= t).reduce((n, b) => n + b.lines.filter((l) => l.medicineId === m.id).reduce((k, l) => k + l.qty, 0), 0);
+  const per = m.unit === 'strip' ? m.packSize : 1;
+  return { perWeek: Math.round((sold / per / 30) * 7), left: Math.floor(stockOf(m.id, s.batches, now) / per) };
+}
+
 /**
  * What to order next, strongest reason first: asked for today, asked this week, runs out within a week at its own
  * selling rate over the last 30 days, asked twice or more in 30 days. Medicines with an open or sent order are
@@ -81,10 +89,7 @@ export function orderSuggestions(s: Pick<AppState, 'meds' | 'bills' | 'batches' 
     const onToday = since(today), inWeek = since(t - 7 * DAY), inMonth = since(t - 30 * DAY);
     if (onToday) { out.push({ medicine: m, why: 'today', count: onToday }); continue; }
     if (inWeek) { out.push({ medicine: m, why: 'week', count: inWeek }); continue; }
-    const sold = s.bills.filter((b) => b.at >= t - 30 * DAY && b.at <= t).reduce((n, b) => n + b.lines.filter((l) => l.medicineId === m.id).reduce((k, l) => k + l.qty, 0), 0);
-    const per = m.unit === 'strip' ? m.packSize : 1;
-    const perWeek = Math.round((sold / per / 30) * 7);
-    const left = Math.floor(stockOf(m.id, s.batches, now) / per);
+    const { perWeek, left } = sellingRate(m, s, now);
     if (perWeek >= 1 && left < perWeek) { out.push({ medicine: m, why: 'runout', perWeek, left }); continue; }
     if (inMonth >= 2) out.push({ medicine: m, why: 'often', count: inMonth });
   }

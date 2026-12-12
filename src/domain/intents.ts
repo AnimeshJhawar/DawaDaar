@@ -48,7 +48,7 @@ export type Intent =
   | { type: 'stockout'; medicine: Medicine; sure: boolean }
   | { type: 'stockin'; medicine: Medicine | null; spokenName: string | null; qty: number | null; unit: SaleUnit | null; supplierName: string | null; batchNo: string | null; expiry: string | null; mrp: number | null }
   | { type: 'order.add'; medicine: Medicine; qty: number | null; readBack?: boolean; supplierName?: string }
-  | { type: 'order.list' }
+  | { type: 'order.list'; supplierName?: string }
   /** "ज़िंकोविट ऑर्डर से हटाओ", "zincovit ka order cancel karo": off the order book (asked first). */
   | { type: 'order.remove'; medicine: Medicine }
   /** Customers' messages asking whether a medicine is in stock: answered one by one. */
@@ -70,6 +70,7 @@ export type Intent =
   | { type: 'ask.supplier'; supplierName: string | null }
   /** One calendar day's report (YYYY-MM-DD). */
   | { type: 'ask.day'; day: string }
+  | { type: 'ask.missed' }
   /** "रमेश वर्मा को याद दिलाओ": a WhatsApp reminder of what they owe (null: the customer just discussed). */
   | { type: 'udhaar.remind'; customerName: string | null }
   | { type: 'nav'; screen: Screen }
@@ -278,7 +279,7 @@ function tookBack(text: string, ctx: ParseCtx): Intent | null {
 const WHOLE_REQUEST = new Set<Intent['type']>(['bill.add', 'order.add', 'udhaar.give', 'udhaar.pay', 'demand', 'stockout', 'supplier.bill', 'supplier.pay']);
 const isWhole = (i: Intent) => WHOLE_REQUEST.has(i.type) && (i.type !== 'bill.add' || i.items.every((x) => x.sure)) && (i.type !== 'order.add' || i.qty !== null) && ((i.type !== 'demand' && i.type !== 'stockout') || i.sure);
 /** Questions that can stand as one half of "... and ...": each is answered, nothing is saved. */
-const ASKS = new Set<Intent['type']>(['ask.stock', 'ask.udhaar', 'ask.udhaarAll', 'ask.sales', 'ask.supplier', 'ask.day', 'ask.expiry', 'ask.top', 'ask.stockAll', 'order.list', 'brief', 'bill.total']);
+const ASKS = new Set<Intent['type']>(['ask.stock', 'ask.udhaar', 'ask.udhaarAll', 'ask.sales', 'ask.supplier', 'ask.day', 'ask.missed', 'ask.expiry', 'ask.top', 'ask.stockAll', 'order.list', 'brief', 'bill.total']);
 const standsAlone = (i: Intent): boolean => isWhole(i) || ASKS.has(i.type) || (i.type === 'many' && i.intents.every(standsAlone));
 const THEIRS = /(?:^|\s)(?:उनका|उनकी|उनके|उसका|उसकी|उसके|इनका|इनकी|इनके|unka|unki|unke|uska|uski|uske|inka|inki|inke|his|her|their)(?=\s|$)/i;
 const JOINER = /\s+(?:और फिर|aur phir|aur fir|and then|और|aur|and|फिर|phir|then)\s+/i;
@@ -1166,6 +1167,30 @@ function supplierLine(line: Line, ctx: ParseCtx): Intent | null {
   return null;
 }
 
+/** "लक्ष्मी ट्रेडर्स का ऑर्डर", "Lakshmi ka order bhej do": that supplier's card in the order book. Not a medicine ordered
+ * from them ("Aastha से डोलो 10 पत्ते मंगवाओ"), not a number, not a "don't". */
+function supplierOrder(line: Line, ctx: ParseCtx): Intent | null {
+  if (!line.has(N(['order', 'ऑर्डर', 'आर्डर', 'orders'])) || line.has(NEGATION) || firstNumber(line)) return null;
+  // "ka order cancel karo / hata do", "ka order aaya / kab aayega": about an order, not a request to read and send it.
+  if (line.has(W.cancel) || line.has(W.remove) || line.has(W.arrived) || line.has(W.notArrived) || line.has(TO_COME) || line.has(N(['कब', 'kab', 'when', 'आएगा', 'aayega', 'aaega', 'आएगी', 'aayegi']))) return null;
+  if (customerIn(line, ctx.customers) || findMedicine(line.tokens, ctx.meds).status !== 'none') return null;
+  const sp = supplierNamed(line.tokens.join(' '), ctx.suppliers ?? []);
+  return sp ? { type: 'order.list', supplierName: sp.name } : null;
+}
+
+/** "aaj kya kya miss hua", "आज क्या क्या नहीं मिला": today's missed medicines. Not about one medicine or customer. */
+const MISS_ASKED = N(['miss', 'मिस', 'missed', 'नहीं मिला', 'नहीं मिली', 'नहीं मिलीं', 'nahi mila', 'nahi mili', 'छूटा', 'छूटी', 'chhoota', 'chhuta']);
+const WHAT_ASKED = N(['क्या', 'kya', 'कौन', 'kaun', 'कौनसी', 'कौन सी', 'kaunsi', 'what', 'which', 'कितनी', 'kitni', 'कितने', 'kitne']);
+function missedAsk(line: Line, ctx: ParseCtx): Intent | null {
+  if (!line.has(MISS_ASKED) || !line.has(WHAT_ASKED) || line.has(NEGATION_NOT_MISS) || line.has(NOT_TODAYS_MISSES)) return null;
+  if (findMedicine(line.tokens, ctx.meds).status !== 'none' || customerIn(line, ctx.customers)) return null;
+  return { type: 'ask.missed' };
+}
+const NEGATION_NOT_MISS = N(['मत', 'mat', "don't", 'dont']);
+// Another day ("kal kya miss hua") or money and bills ("kya payment nahi mila"): not today's missed medicines.
+const NOT_TODAYS_MISSES = N(['कल', 'kal', 'परसों', 'parson', 'हफ्ते', 'हफ़्ते', 'hafte', 'week', 'महीने', 'mahine', 'month', 'yesterday',
+  'पहले', 'pehle', 'payment', 'पेमेंट', 'upi', 'यूपीआई', 'पैसे', 'paise', 'paisa', 'रुपये', 'रुपए', 'rupaye', 'बिल', 'bill', 'उधार', 'udhaar', 'udhar']);
+
 /** "5 दिसंबर की रिपोर्ट", "pichhle somvar ki sale", "3 din pehle ka hisaab": one day's report. "आज" and "कल" keep the
  * today and yesterday reports. Not about a medicine, a customer or a supplier. */
 function dayLine(line: Line, ctx: ParseCtx): Intent | null {
@@ -1200,7 +1225,7 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
     // "डोलो नहीं चाहिए": that medicine is not wanted (the app asks before taking it off the bill).
     if (!before) return { type: 'unclear', guesses: med.status === 'one' ? [med.medicine] : [] };
   }
-  const money = supplierLine(line, ctx) ?? dayLine(line, ctx);
+  const money = supplierOrder(line, ctx) ?? supplierLine(line, ctx) ?? dayLine(line, ctx) ?? missedAsk(line, ctx);
   if (money) return money;
   // Credit asked about, in any of the ways people ask: one customer's, or the whole shop's.
   if (line.has(W.remind)) return { type: 'udhaar.remind', customerName: customerIn(line, ctx.customers) ?? customerName(line) };

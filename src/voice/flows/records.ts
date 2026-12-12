@@ -126,3 +126,16 @@ export function brief(): Reply {
   if (!toOrder) return { text, buttons: [] };
   return confirm(() => `${text} ${L('ऑर्डर लिस्ट सप्लायर को भेज दूँ?', 'Shall I send the order list to the supplier?')}`, () => orderList(), () => reply('ठीक है।', 'OK.'));
 }
+
+/** "aaj kya miss hua": today's missed medicines, the most asked first, each with how many times. Opens the order book. */
+export function missedAnswer(): Reply {
+  const s = store.getState();
+  const top = mostMissed(s.demand.filter((d) => d.at >= startOfDay()), s.meds, 50);
+  if (!top.length) return reply('आज अभी तक कोई दवा मिस नहीं हुई।', 'Nothing missed so far today.', { nav: 'orders' });
+  const each = top.map((x) => `${name(x.medicine)}${x.count > 1 ? L(` (${x.count} बार)`, ` (${x.count} times)`) : ''}`);
+  return reply(
+    top.length === 1 ? `आज एक दवा नहीं मिली: ${list(each, 'hi')}।` : `आज ${top.length} दवाएं नहीं मिलीं: ${list(each, 'hi')}।`,
+    top.length === 1 ? `One medicine was missed today: ${list(each, 'en')}.` : `${top.length} medicines were missed today: ${list(each, 'en')}.`,
+    { nav: 'orders' },
+  );
+}

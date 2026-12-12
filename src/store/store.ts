@@ -110,6 +110,7 @@ export const isPersistent = () => persistent;
 export function setLang(lang: Lang) { update((s) => { s.lang = lang; }); }
 /** Whether the owner's recording of each spoken line is kept on the device (src/data/audio.ts). */
 export function setKeepAudio(on: boolean) { update((s) => { s.keepAudio = on; }); }
+export function setKeepAwake(on: boolean) { update((s) => { s.keepAwake = on; }); }
 
 // ---------- the assistant's conversations ----------
 const KEEP_CHATS = 200;

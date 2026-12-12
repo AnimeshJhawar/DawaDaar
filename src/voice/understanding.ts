@@ -118,6 +118,7 @@ export const PRONOUNS: [string, 'medicine' | 'customer' | 'either', string][] = 
 ] as [string, 'medicine' | 'customer' | 'either', string][]).map(([w, k, suffix]) => [canon(w), k, suffix]);
 
 const WALA = new Set(['wala', 'wali', 'wale', 'वाला', 'वाली', 'वाले'].map(canon));
+const SAME_ONE = new Set(['वही', 'wahi', 'vahi', 'यही', 'yahi', 'उसी', 'usi'].map(canon));
 const WHOLE_WITHOUT_A_NAME = new Set<Intent['type']>(['bill.total', 'bill.pay', 'bill.cancel', 'bill.send', 'nav', 'yes', 'no']);
 const CUSTOMER_INTENTS = new Set<Intent['type']>(['ask.udhaar', 'udhaar.give', 'udhaar.pay']);
 
@@ -153,6 +154,16 @@ export function withPronouns(text: string, ctx: { meds: Medicine[]; customers: C
     if (customer ? CUSTOMER_INTENTS.has(i.type) || theirBill : i.type === 'ask.udhaar') return t;
   }
   if (medicine) {
+    // "वही वाली नहीं है", "wahi wali": with no medicine named in the rest of the line, "that same one" is the medicine
+    // just talked about ("wali" alone would be misheard as a medicine). "wo wala dolo" names its medicine, so is left.
+    const at = tokens.findIndex((t, i) => SAME_ONE.has(t) && WALA.has(tokens[i + 1] ?? ''));
+    if (at >= 0 && findMedicine([...tokens.slice(0, at), ...tokens.slice(at + 2)], ctx.meds).status === 'none') {
+      const t = [...tokens.slice(0, at), medicine.name, ...tokens.slice(at + 2)].join(' ');
+      const i = interpret(t, { ...ctx, pending: null });
+      const guess = flatIntents(i).some((x) => ('sure' in x && x.sure === false) || (x.type === 'bill.add' && x.items.some((it) => !it.sure)));
+      const stale = pointingIsCold() && !flatIntents(i).every((x) => x.type === 'ask.stock' || x.type === 'ask.substitute');
+      if (mentions(i, medicine) && !guess && !stale) return t;
+    }
     const t = sub('medicine', medicine.name);
     // Only a sure reading: "register में डाल दो इसको" is a guess (bill or order book?), so the AI or a question decides.
     const i = interpret(t, { ...ctx, pending: null });

@@ -1,7 +1,8 @@
 // The order book and customer refill requests.
 
 import { orderSuggestions } from '../../domain/missed';
-import type { Medicine, OrderLine } from '../../domain/types';
+import type { Medicine, OrderLine, Supplier } from '../../domain/types';
+import { bookReason, orderBook } from '../../domain/orderBook';
 import * as store from '../../store/store';
 import { getRole } from '../../data/profile';
 import { canDo } from '../../domain/roles';
@@ -45,8 +46,12 @@ export function orderFlow(m: Medicine, qty: number | null, readBack = false, sup
   return add();
 }
 
-export function orderList(): Reply {
+/** The order book read aloud, and each supplier's list sent. With a supplier named ("लक्ष्मी ट्रेडर्स का ऑर्डर"):
+ * only that supplier's card, opened on screen, with what else it suggests for them. */
+export function orderList(supplierName?: string): Reply {
   const s = store.getState();
+  const sup = supplierName ? s.suppliers.find((x) => x.name === supplierName) ?? null : null;
+  if (sup) return supplierOrder(sup);
   const open = s.orders.filter((o) => o.status === 'open');
   // Said aloud: only today's misses not already ordered (the screen shows the full ranked list).
   const suggested = orderSuggestions(s).filter((x) => x.why === 'today').map((x) => x.medicine);
@@ -97,6 +102,43 @@ export function orderList(): Reply {
     () => reply('ठीक है।', 'OK.', { nav: 'orders' }),
     () => ({ kind: 'list', title: L('ऑर्डर बुक', 'Order book'), rows: list_.flatMap(([supId, lines]) => rows(lines).map((x) => ({ ...x, group: supOf(supId).name }))) }),
   );
+}
+
+/** One supplier's card: what is written for them, read with its quantities, then sent on a yes (the Owner's job). */
+function supplierOrder(sup: Supplier): Reply {
+  const s = store.getState();
+  const lg = lang();
+  const where = { nav: 'orders' as const, spot: { kind: 'supplier' as const, id: sup.id } };
+  const lines = s.orders.filter((o) => o.status === 'open' && o.supplierId === sup.id);
+  const med = (id: string) => s.meds.find((x) => x.id === id)!;
+  const rows = lines.map((o) => ({ name: name(med(o.medicineId)), detail: orderQtyLabel(med(o.medicineId), o.qty) }));
+  // What the order book suggests for this supplier, not written yet: named with its first reason.
+  const waiting = orderBook(s).cards.find((c) => c.supplierId === sup.id)?.lines.filter((l) => !l.order) ?? [];
+  const also = waiting.length ? list(waiting.slice(0, 4).map((l) => `${name(l.medicine)} (${bookReason(l.reasons[0], l.medicine, lg === 'hi')})`), lg) : '';
+  if (!lines.length) {
+    return reply(also ? `${sup.name} के लिए अभी कुछ नहीं लिखा। ज़रूरत लगती है: ${also}।` : `${sup.name} के लिए ऑर्डर बुक में कुछ नहीं है।`,
+      also ? `Nothing written for ${sup.name} yet. Looks needed: ${also}.` : `Nothing in the order book for ${sup.name}.`, where);
+  }
+  const said = `${sup.name}: ${list(rows.map((x) => `${x.name} ${x.detail}`), lg)}।`;
+  const saidEn = `${sup.name}: ${list(rows.map((x) => `${x.name} ${x.detail}`), lg)}.`;
+  const more = also ? L(` इनकी भी ज़रूरत लगती है: ${also}।`, ` Also looks needed: ${also}.`) : '';
+  const card = () => ({ kind: 'list' as const, title: sup.name, rows });
+  if (!canDo(getRole(), 'order.send')) {
+    return { ...reply(`${said}${more} ऑर्डर भेजना मालिक का काम है, मालिक के व्यू में भेजिए।`, `${saidEn}${more} Sending orders is the owner's job: switch to Owner to send.`, where), card: card() };
+  }
+  const send = (): Reply => {
+    if (!canDo(getRole(), 'order.send')) return reply('ऑर्डर भेजना मालिक का काम है, मालिक के व्यू में भेजिए।', "Sending orders is the owner's job: switch to Owner to send.", where);
+    const noNumber = sup.phone ? '' : L(' नंबर सेव नहीं है, चैट चुन लीजिए।', ' No number saved: pick their chat.');
+    const r = confirm(
+      () => L(`व्हाट्सऐप बटन दबाकर भेजिए।${noNumber} भेज दी?`, `Tap WhatsApp to send it.${noNumber} Sent?`),
+      () => { store.markSent(lines.map((o) => o.id)); return reply(`${sup.name} को भेज दिया।`, `Sent to ${sup.name}.`, where); },
+      () => reply('ठीक है, ऑर्डर बुक में रहने दिया।', 'OK, it stays in the order book.', where),
+      card,
+    );
+    return { ...r, share: supplierOrderLink(sup, lines.map((o) => ({ m: med(o.medicineId), qty: o.qty })), s.shopName) };
+  };
+  const r = confirm(() => L(`${said}${more} भेज दूँ?`, `${saidEn}${more} Send it?`), send, () => reply('ठीक है।', 'OK.', where), card);
+  return { ...r, ...where };
 }
 
 // ---------- customer refill requests ----------

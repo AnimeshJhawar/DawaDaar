@@ -3,6 +3,8 @@ import { pruneAudio } from '../data/audio';
 import { ChartColumn, CircleHelp, ClipboardList, House, Mic, Moon, Package, ReceiptIndianRupee, Search, Sun, Truck, Wallet } from 'lucide-react';
 import { Component, useEffect, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { useOwner } from './owner';
+import { holdScreen } from './wakeLock';
+import { orderBook, waitingCount } from '../domain/orderBook';
 import { dayGreeting } from './greet';
 import { SPACE_HELP, SPACE_SHORT } from './spaceHelp';
 import Welcome from './Welcome';
@@ -28,17 +30,18 @@ import { toggleTheme, useTheme } from './theme';
 import { ProfileChip } from './Profile';
 import { ScreenSpot } from './Spot';
 
-// The desktop menu; the phone bar is Home, Bill, the mic, Stock and Credit. Settings and Help sit in the avatar menu.
+// The desktop menu; the phone bar is Home, Bill, the mic, the order book and Credit. Stock, Settings and Help sit in the
+// avatar menu (stock questions work by voice, and low and out-of-stock items show in the order book).
 const NAV: { screen: Screen; key: Key; icon: ComponentType<{ size?: number }> }[] = [
   { screen: 'home', key: 'home', icon: House },
   { screen: 'bill', key: 'bill', icon: ReceiptIndianRupee },
   { screen: 'stock', key: 'stock', icon: Package },
-  { screen: 'orders', key: 'orders', icon: ClipboardList },
+  { screen: 'orders', key: 'orderBook', icon: ClipboardList },
   { screen: 'suppliers', key: 'suppliers', icon: Truck },
   { screen: 'udhaar', key: 'udhaar', icon: Wallet },
   { screen: 'insights', key: 'insights', icon: ChartColumn },
 ];
-const PHONE: Screen[] = ['home', 'bill', 'stock', 'udhaar'];
+const PHONE: Screen[] = ['home', 'bill', 'orders', 'udhaar'];
 
 const SCREENS: Record<Screen, ComponentType> = { home: Home, bill: Bill, stock: Stock, orders: Orders, suppliers: Suppliers, udhaar: Udhaar, insights: Insights, more: More, customer: Customer, help: Help };
 
@@ -59,7 +62,12 @@ export default function App() {
   const owner = useOwner();
   const sum = stockSummary(meds, batches);
   const stockAlerts = sum.low.length + sum.out.length;
+  // The order book's badge: the lines waiting for a decision.
+  const waiting = useAppState((s) => waitingCount(orderBook(s)));
+  const keepAwake = useAppState((s) => s.keepAwake !== false);
 
+  // The screen stays on while the app is open, so the next line needs no unlock (a setting in More turns it off).
+  useEffect(() => (keepAwake ? holdScreen({ wakeLock: (navigator as Navigator & { wakeLock?: Parameters<typeof holdScreen>[0]['wakeLock'] }).wakeLock, doc: document }) : undefined), [keepAwake]);
   useEffect(() => {
     void init().then(() => { setReady(true); void pruneAudio(); });
     window.__dw = { handle: say, press: tap, getState, getUI, startRequests: () => applyReply(startRequests()), open: openAssistant };
@@ -79,6 +87,7 @@ export default function App() {
     <button key={n.screen} onClick={() => setScreen(n.screen)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left font-semibold ${ui.screen === n.screen ? 'bg-green/10 text-green' : 'text-ink hover:bg-bg'}`}>
       <n.icon size={20} /> <span className="flex-1">{t(n.key, lang)}</span>
       {n.screen === 'stock' && stockAlerts > 0 && <span className="rounded-md bg-danger/10 px-1.5 text-xs font-bold text-danger">{stockAlerts}</span>}
+      {n.screen === 'orders' && waiting > 0 && <span className="rounded-md bg-danger/10 px-1.5 text-xs font-bold text-danger">{waiting}</span>}
     </button>
   );
 
@@ -129,7 +138,7 @@ export default function App() {
           <button onClick={openAssistant} aria-label={t('talk', lang)} title={t('talk', lang)} className="-mt-5 grid h-16 w-16 place-items-center rounded-full bg-saffron text-saffron-ink shadow-lg ring-4 ring-card"><Mic size={28} /></button>
           <span className="text-xs font-semibold text-voice">{t('talk', lang)}</span>
         </div>
-        {PHONE.slice(2).map((sc) => <PhoneTab key={sc} screen={sc} active={ui.screen === sc} lang={lang} badge={sc === 'stock' ? stockAlerts : 0} />)}
+        {PHONE.slice(2).map((sc) => <PhoneTab key={sc} screen={sc} active={ui.screen === sc} lang={lang} badge={sc === 'orders' ? waiting : 0} />)}
       </nav>
     </div>
   );
@@ -141,7 +150,7 @@ function PhoneTab({ screen, active, lang, badge }: { screen: Screen; active: boo
     <button onClick={() => setScreen(screen)} className={`relative flex h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${active ? 'text-green' : 'text-muted'}`}>
       <span className={`relative grid h-7 w-12 place-items-center rounded-full ${active ? 'bg-green/10' : ''}`}>
         <n.icon size={22} />
-        {badge > 0 && <span className="absolute right-2 top-0 h-2 w-2 rounded-full bg-danger" />}
+        {badge > 0 && <span className="absolute -right-1 -top-1 min-w-[18px] rounded-full bg-danger px-1 text-center text-[11px] font-bold leading-[18px] text-white" aria-label={`${badge}`}>{badge}</span>}
       </span>
       {t(n.key, lang)}
     </button>

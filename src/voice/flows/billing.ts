@@ -50,28 +50,21 @@ export function addItems(items: BillItem[], k: number, bigOk = false, subs: stri
 }
 
 /**
- * After a shortfall: offer a same-salt substitute that is in stock, then offer to add the medicine to the order book.
+ * After a shortfall: offer a same-salt substitute that is in stock. Nothing else is asked at the counter: ordering is
+ * decided later, from the order book ("इसको लिख लेना" writes it there).
  * Whether the substitute was taken is kept on the missed sale (demandId), quietly: the reply does not say it.
  */
-export function afterShort(m: Medicine, missing: number, demandId: string, next: (sub?: string) => Reply, orderWithoutSub = true, sayAdded = false): Reply {
+export function afterShort(m: Medicine, missing: number, demandId: string, next: (sub?: string) => Reply, sayAdded = false): Reply {
   const s = store.getState();
   const sub = substitutes(m, s.meds, s.batches).find((x) => available(x.id) > 0);
   if (sub) {
     return confirm(
       () => L(`${sub.nameHi} है, वो दे दूं?`, `${sub.name} is in stock. Give that instead?`),
-      () => { const give = Math.min(missing, available(sub.id)); store.addToBill(sub.id, give, unitFor(sub, give)); store.noteSubstitute(demandId, sub.id, true); const r = offerOrder(m, () => next(sub.id)); return sayAdded ? prefix(L(`${sub.nameHi} बिल में जोड़ा।`, `${sub.name} added to the bill.`), r) : r; },
-      () => { store.noteSubstitute(demandId, sub.id, false); return offerOrder(m, () => next()); },
+      () => { const give = Math.min(missing, available(sub.id)); store.addToBill(sub.id, give, unitFor(sub, give)); store.noteSubstitute(demandId, sub.id, true); const r = next(sub.id); return sayAdded ? prefix(L(`${sub.nameHi} बिल में जोड़ा।`, `${sub.name} added to the bill.`), r) : r; },
+      () => { store.noteSubstitute(demandId, sub.id, false); return next(); },
     );
   }
-  return orderWithoutSub ? offerOrder(m, () => next()) : next();
-}
-function offerOrder(m: Medicine, next: () => Reply): Reply {
-  if (store.getState().orders.some((o) => o.medicineId === m.id && o.status === 'open')) return next();
-  return confirm(
-    () => L(`${m.nameHi} ऑर्डर में डालूं?`, `Add ${m.name} to the order book?`),
-    () => { store.addOrder(m.id, m.reorderLevel); return prefix(L('ऑर्डर में डाला।', 'Added to orders.'), next()); },
-    next,
-  );
+  return next();
 }
 
 /** "दो पत्ते डोलो का मतलब?": what that quantity is in tablets and money, and an offer to bill it. */

@@ -31,7 +31,7 @@ export default function Home() {
   const suppliers = new Set(open.map((o) => o.supplierId)).size;
   const some = (list: Medicine[]) => (list.length > 2 ? L(`${list.slice(0, 2).map(name).join(', ')} और ${list.length - 2} और`, `${list.slice(0, 2).map(name).join(', ')} and ${list.length - 2} more`) : list.map(name).join(', '));
   const rows: Row[] = [
-    { key: 'low', count: short.length, title: L('कम स्टॉक', 'Low stock'), sub: some(short), action: L('मंगवाएं', 'Reorder'), tone: 'bg-danger/10 text-danger', go: () => setScreen('stock', 'low') },
+    { key: 'low', count: short.length, title: L('कम स्टॉक', 'Low stock'), sub: some(short), action: L('मंगवाएं', 'Reorder'), tone: 'bg-danger/10 text-danger', go: () => setScreen('orders') },
     { key: 'exp', count: expiring.length, title: L('60 दिन में एक्सपायर', 'Expiring in 60 days'), sub: L(`${expiring.length} बैच`, `${expiring.length} ${expiring.length === 1 ? 'batch' : 'batches'}`), action: L('देखें', 'Review'), tone: 'bg-amber/10 text-amber', go: () => setScreen('stock', 'expiring') },
     { key: 'missed', count: missedMeds.length, title: L('आज छूटी बिक्री', 'Missed sales today'), sub: some(missedMeds), action: L('ऑर्डर में डालें', 'Add to order'), tone: 'bg-line text-ink', go: () => setScreen('orders') },
     { key: 'orders', count: open.length, title: L('खुले ऑर्डर', 'Open orders'), sub: L(`${suppliers} सप्लायर से`, `From ${suppliers} ${suppliers === 1 ? 'supplier' : 'suppliers'}`), action: L('देखें', 'Track'), tone: 'bg-line text-ink', go: () => setScreen('orders') },

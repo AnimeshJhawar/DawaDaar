@@ -4,7 +4,7 @@ import { t } from '../../i18n/strings';
 import { clearAudio, KEEP_DAYS } from '../../data/audio';
 import type { Feedback } from '../../domain/types';
 import { byStep, MISS_TEXT, REASON_TEXT, STEP_NAME } from '../../domain/feedback';
-import { feedbackText, resetDemo, setKeepAudio, setLang, startEmpty, useAppState } from '../../store/store';
+import { feedbackText, resetDemo, setKeepAudio, setKeepAwake, setLang, startEmpty, useAppState } from '../../store/store';
 import { cancelPending } from '../../voice/conversation';
 import { startOfDay } from '../format';
 import { closeForm, setScreen, undoFromScreen } from '../ui';
@@ -104,6 +104,14 @@ export default function More() {
             </button>
           ))}
         </div>
+        <label className="flex items-start gap-3 rounded-xl border border-line p-3">
+          <input type="checkbox" className="mt-1 h-5 w-5 accent-green" checked={s.keepAwake !== false}
+            onChange={(e) => setKeepAwake(e.target.checked)} />
+          <span>
+            <span className="block font-semibold">{lang === 'hi' ? 'ऐप खुला हो तो स्क्रीन बंद न हो' : 'Keep the screen on while the app is open'}</span>
+            <span className="block text-sm text-muted">{lang === 'hi' ? 'काउंटर पर अगली बात के लिए फ़ोन खोलना नहीं पड़ेगा।' : 'Ready for the next line at the counter without unlocking the phone.'}</span>
+          </span>
+        </label>
         <label className="flex items-start gap-3 rounded-xl border border-line p-3">
           <input type="checkbox" className="mt-1 h-5 w-5 accent-green" checked={s.keepAudio !== false}
             onChange={(e) => { setKeepAudio(e.target.checked); if (!e.target.checked) void clearAudio(); }} />

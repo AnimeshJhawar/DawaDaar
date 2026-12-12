@@ -48,8 +48,8 @@ describe('a plain missed sale offers the same salt', () => {
 });
 
 describe('review: the yes is answered at once', () => {
-  it('says the substitute was added before asking about the order book', async () => {
+  it('says the substitute was added, and asks nothing about the order book', async () => {
     await say('someone wanted Crocin 650 but we had none');
-    expect((await say('yes')).text).toBe('Dolo 650 added to the bill. Add Crocin 650 to the order book?');
+    expect((await say('yes')).text).toBe('Dolo 650 added to the bill.');
   });
 });

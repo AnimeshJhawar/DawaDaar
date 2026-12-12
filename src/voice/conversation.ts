@@ -18,7 +18,7 @@ import { addMedicineByVoice, addPerson, Find, newMedicineForm, offerAdd, offerAd
 import { addItems, afterShort, billSummary, meaningAnswer, pay, sendLastBill, setBillFor, withCustomer } from './flows/billing';
 import { stockInFlow, stockout } from './flows/stock';
 import { orderFlow, orderList, orderRemove } from './flows/orders';
-import { brief, dayAnswer, salesAnswer, stockAnswer, topAnswer } from './flows/records';
+import { brief, dayAnswer, missedAnswer, salesAnswer, stockAnswer, topAnswer } from './flows/records';
 import { supplierAnswer, supplierEntry, supplierWhich } from './flows/suppliers';
 import { L, cancelButton, example, lang, merge, money, name, orderQtyLabel, prefix, qtyLabel, reminderLink, reply, startOfDay, yesNo } from './say';
 import type { Button, Card, Reply, Via } from './say';
@@ -282,7 +282,7 @@ const TAKES_BACK = ['वापस', 'undo', 'हटा', 'remove'].map(normalize
 const COMMANDS = new Set<Intent['type']>(['nav', 'bill.add', 'bill.remove', 'bill.total', 'bill.cancel', 'bill.pay', 'demand', 'stockout', 'stockin', 'order.add', 'order.remove', 'order.list',
   'ask.stock', 'ask.sales', 'ask.expiry', 'ask.substitute', 'ask.udhaar', 'ask.udhaarAll', 'ask.top', 'ask.stockAll', 'ask.meaning', 'chat',
   'udhaar.give', 'udhaar.pay', 'ambiguous', 'many', 'brief', 'customer.add', 'supplier.add', 'medicine.add',
-  'supplier.bill', 'supplier.pay', 'supplier.money', 'ask.supplier', 'ask.day']);
+  'supplier.bill', 'supplier.pay', 'supplier.money', 'ask.supplier', 'ask.day', 'ask.missed']);
 
 // "क्रोसिन की जगह डोलो", "क्रोसिन के बदले डोलो", "क्रोसिन नहीं, डोलो देना", "dolo instead of crocin": the medicine on the
 // bill goes and the other comes. Only in that order around the marker; a question or a "not ... is fine" changes nothing.
@@ -341,6 +341,94 @@ function missedNote(text: string, intent: Intent): Reply | null {
   if (!m) return null;
   pending = null;
   return confirm(() => L(`${name(m)}, ग्राहक को नहीं मिली: मिस नोट करूँ?`, `${name(m)}, the customer did not get it: note it as missed?`), () => route({ type: 'demand', medicine: m, sure: true }), () => reply('ठीक है, कुछ नहीं लिखा।', 'OK, nothing written.'));
+}
+// "डोलो 650 लिख लेना", "इसको लिख लेना", "shelcal likh lena yaar": the order book, in the shop's own words. Saved at
+// once (it touches no money or stock, and the reply carries Undo): at the medicine's usual quantity unless one is said,
+// under its usual supplier. Never the bill ("बिल में लिख लो" is the bill), never credit (a customer, an amount, उधार).
+const WRITE_IT = N(['लिख लो', 'लिख लेना', 'लिख लीजिए', 'likh lo', 'likh lena', 'likh lijiye', 'likhlo', 'लिखलो',
+  // "टेल्मा 40 मंगवाना है": wanted from the supplier, the usual quantity unless one is said.
+  'मंगवाना है', 'मंगाना है', 'mangwana hai', 'mangana hai', 'मंगवा लेना', 'mangwa lena']);
+const NOT_WRITE = N(['नहीं', 'नही', 'nahi', 'nahin', 'मत', 'mat', 'क्या', 'kya',
+  // Money: "500 जमा लिख लो" is a payment.
+  'जमा', 'jama', 'दिए', 'diye', 'दिया', 'diya', 'payment', 'पेमेंट', 'वापस', 'wapas', 'रुपये', 'रुपए', 'rupaye', 'rupees']);
+const NO_FIRST_WORD = new Set(N(['नहीं', 'नही', 'nahi', 'nahin', 'no', 'ना', 'na']));
+/** The last miss noted by voice in this conversation, and the medicine in focus when it was noted. */
+let missedHere: { id: string; focus: string | null } | null = null;
+const WRITE_ABOUT = new Set<Intent['type']>(['bill.add', 'order.add', 'ambiguous', 'ask.stock', 'stockout', 'demand', 'unclear']);
+// Only words that point at a thing: "उसका" may be a person ("उसका 500 जमा लिख लो").
+const MEDICINE_POINTERS = new Set(PRONOUNS.filter(([, kind]) => kind === 'medicine').map(([w]) => canon(w)));
+/** What "लिख लो" writes in the order book, or null when the line is not that. Changes nothing. */
+function planWrite(text: string, intent: Intent): Intent | null {
+  const line = new Line(text);
+  if (!line.has(WRITE_IT) || line.has(W.bill) || line.has(NOTE_NOT) || line.has(NOT_WRITE) || /₹/.test(text)) return null;
+  // "रजिस्टर में लिख लो": the order book or the bill? Asked, as before.
+  if (line.tokens.some((w) => AMBIGUOUS_PLACE.has(w)) && !line.tokens.some((w) => CLEAR_PLACE.has(w))) return null;
+  // "ek madam maang rahi thi, likh lo", "demand में लिख लो": a customer did not get it, noted as missed (asked first).
+  if (line.has(ASKED) || line.has(ASKED_PAST) || missWritten(line.tokens)) return null;
+  const s = store.getState();
+  if (customerIn(line, s.customers)) return null;
+  // Only a line about a medicine.
+  if (!WRITE_ABOUT.has(intent.type)) return null;
+  // "इसको": the medicine just talked about. Right after a miss (nothing else named since, or only the alternative taken
+  // for it), the missed one: the miss itself is not kept as "talked about" while its alternative is being asked.
+  const pointed = canon(text).split(' ').some((w) => MEDICINE_POINTERS.has(w));
+  const recent = context().focus.medicines[0] ?? null;
+  const miss = missedHere ? s.demand.find((d) => d.id === missedHere!.id) : undefined;
+  const missedMed = miss ? s.meds.find((m) => m.id === miss.medicineId) ?? null : null;
+  const stillOnMiss = !!missedMed && ((recent?.id ?? null) === missedHere!.focus || (!!miss!.sub?.taken && miss!.sub.medicineId === recent?.id));
+  const target = pointed ? (stillOnMiss ? missedMed : recent) : null;
+  // A quantity is one the owner said: not a medicine's strength ("डोलो 650", "टेल्मा 40"), nor the 1 put in when none is said.
+  const named = [...(intent.type === 'bill.add' ? intent.items.map((x) => x.medicine) : []), ...(target ? [target] : [])];
+  const strengths = new Set(named.flatMap((m) => (m.name.match(/\d+/g) ?? []).map(Number)));
+  const nums = numbersSaid(text).filter((n) => !strengths.has(n));
+  const qtySaid = (x: { qty: number }) => nums.includes(x.qty);
+  // No quantity said: what is already ordered (said back, nothing changes), else its usual quantity from its usual supplier.
+  const toOrder = (m: Medicine, qty: number | null): Intent => {
+    const open = s.orders.find((o) => o.medicineId === m.id && o.status === 'open');
+    const usual = s.suppliers.find((x) => x.id === m.defaultSupplierId)?.name;
+    return { type: 'order.add', medicine: m, qty: qty ?? open?.qty ?? m.reorderLevel, ...(qty === null && !open && usual ? { supplierName: usual } : {}) };
+  };
+  const strips = (m: Medicine, qty: number, unit: SaleUnit) => (unit === 'tablet' && m.unit === 'strip' ? Math.max(1, Math.round(qty / m.packSize)) : qty);
+  if (target && !(intent.type === 'bill.add' && intent.items.some((x) => x.medicine.id !== target.id && qtySaid(x)))) {
+    const item = intent.type === 'bill.add' ? intent.items.find((x) => x.medicine.id === target.id) : undefined;
+    return toOrder(target, item && qtySaid(item) ? strips(target, item.qty, item.unit) : null);
+  }
+  if (intent.type === 'bill.add' && intent.items.length) {
+    const all = intent.items.map((x) => toOrder(x.medicine, qtySaid(x) ? strips(x.medicine, x.qty, x.unit) : null));
+    return all.length === 1 ? all[0] : { type: 'many', intents: all };
+  }
+  if (intent.type === 'ambiguous' && intent.then.type === 'bill.add' && intent.then.items.length === 1) return { ...intent, then: toOrder(intent.candidates[0], null) };
+  if (intent.type === 'order.add') {
+    const o = toOrder(intent.medicine, intent.qty);
+    return intent.supplierName ? { ...o, supplierName: intent.supplierName } as Intent : o;
+  }
+  if (intent.type === 'ask.stock' || intent.type === 'stockout' || intent.type === 'demand') return toOrder(intent.medicine, null);
+  return null;
+}
+/** "डोलो 650 लिख लेना": written in the order book. A yes/no question that was waiting ("डोलो 650 है, वो दे दूं?",
+ * "पिछला बिल सेव करूँ?") still waits, asked again; "नहीं, इसको लिख लेना" answers it no first. */
+function writeDown(text: string, intent: Intent, waiting: Step | null): Reply | null {
+  if (waiting && waiting.parse.kind !== 'pick' && waiting.parse.kind !== 'yesno') return null;
+  const write = (order: Intent): Reply => { pending = null; lastAsked = 'order'; questionsSince = 0; return press(order); };
+  const words = canon(text).split(' ').filter(Boolean);
+  if (waiting?.parse.kind === 'yesno' && words.length > 1 && NO_FIRST_WORD.has(words[0])) {
+    const rest = words.slice(1).join(' ');
+    const st = store.getState();
+    const order = planWrite(rest, interpret(rest, { pending: null, meds: st.meds, customers: st.customers, suppliers: st.suppliers }));
+    if (!order) return null;
+    pending = null;
+    const no = waiting.on({ type: 'no' }) ?? reply('', '');
+    const next = pending as Step | null;
+    const r = merge(no, write(order));
+    if (next) { pending = next; return merge(r, next.ask()); }
+    return r;
+  }
+  const order = planWrite(text, intent);
+  if (!order) return null;
+  const keep = waiting?.parse.kind === 'yesno' ? waiting : null;
+  const r = write(order);
+  if (keep && !pending) { pending = keep; return merge(r, keep.ask()); }
+  return r;
 }
 // "ग्राहक डोलो मांग रहा है", "वो आदमी डोलो पूछ रहा था": someone asking for a medicine that is on the shelf. It is never
 // a missed sale. Asked now, it is offered for the bill after a yes; told as a story ("था"), only the stock is said.
@@ -785,7 +873,7 @@ let talkOffBill = false;
 let lineIntent: Intent['type'] | null = null;
 /** A sale said as one: the bill, giving, a customer. */
 const SALE_WORDS = new Set(['बिल', 'bill', 'दे', 'de', 'दो', 'देना', 'dena', 'दीजिए', 'give', 'him', 'her', 'ग्राहक', 'grahak', 'customer', 'उसे', 'use', 'को', 'ko', 'बेच', 'sell'].map(canon));
-onContextEnd(() => { lastAsked = null; lastSales = false; talkOffBill = false; });
+onContextEnd(() => { lastAsked = null; lastSales = false; talkOffBill = false; missedHere = null; });
 /** The line that raised it, and the two questions' own words: the medicines and customers they are about. */
 let twoWayLine = '';
 let twoWayText = '';
@@ -857,6 +945,7 @@ async function lineAsync(text: string, ask?: (r: RouteReq) => Promise<Routed | U
   otherMedicine = false;
   const wasDefault = defaultQty;
   const billBefore = JSON.stringify(store.getState().openBill);
+  const missesBefore = store.getState().demand.length;
   lineIntent = null;
   // A reply's buttons are only offered (a soft pick): the next line is still read as a new line.
   via = pending && pending.parse.kind !== 'pick' ? null : 'rules';
@@ -870,6 +959,9 @@ async function lineAsync(text: string, ask?: (r: RouteReq) => Promise<Routed | U
     talkOffBill = changed || said === 'bill.add' ? false : said?.startsWith('ask.') ? true : talkOffBill;
     // A line that changed nothing on the bill ("kitne?", "aunty baith jao") keeps a quantity nobody said open to be said.
     if (!defaultQty && wasDefault && !otherMedicine && JSON.stringify(store.getState().openBill) === billBefore) defaultQty = wasDefault;
+    // A miss this line noted, with the medicine talked about at that moment: "इसको लिख लेना" next may mean it.
+    const misses = store.getState().demand;
+    if (misses.length > missesBefore) missedHere = { id: misses[misses.length - 1].id, focus: context().focus.medicines[0]?.id ?? null };
   }
 }
 async function readLine(text: string, ask?: (r: RouteReq) => Promise<Routed | Understood>, find?: Find): Promise<Reply> {
@@ -885,6 +977,7 @@ async function readLine(text: string, ask?: (r: RouteReq) => Promise<Routed | Un
   if (which) { const p = pending!; pending = null; lineIntent = 'qty'; turn++; wanted = null; return p.qty!(which.value, which.unit); }
   // "बिल सेव कर दूं?" still waiting when the next customer's medicine is said.
   const saveStep = pending && pending.parse.kind === 'yesno' && SAVE_ASK.test(pending.ask().text) ? pending : null;
+  const waiting = pending;
   const intent = parseLine(text);
   lineIntent = intent.type;
   // "dolo 650 bees patte? ... nahi": talk about another medicine ends the open quantity for the first.
@@ -898,6 +991,9 @@ async function readLine(text: string, ask?: (r: RouteReq) => Promise<Routed | Un
   turn++;
   // The quick edits below answer the line themselves: a question asked before ("which medicine?") is dropped.
   const quick = (r: Reply): Reply => { wanted = null; return r; };
+  // "डोलो 650 लिख लेना", "इसको लिख लेना": the order book, never the bill (not even with a bill waiting to be saved).
+  const written = writeDown(text, intent, waiting);
+  if (written) return quick(written);
   // A change to this bill ("डोलो 3 पत्ते कर दो", "make it 3") is an edit, not the next customer.
   const said = canon(text).split(' ');
   const editing = intent.type === 'bill.add' && intent.items.every((it) => s.openBill.some((l) => l.medicineId === it.medicine.id)) && said.some((w) => SET_QTY.has(w) || NO_FIRST.has(w) || LESS.has(w));
@@ -1640,7 +1736,7 @@ function routeOnce(i: Intent): Reply {
       const n = store.getState().demand.filter((x) => x.medicineId === i.medicine.id && x.at >= startOfDay()).length;
       // A same-salt medicine in stock is offered, as when the bill runs short; nothing is billed without a yes.
       const note = L(`${i.medicine.nameHi}, मिस नोट किया। आज ${n} बार।`, `${i.medicine.name}, noted as missed. ${n} today.`);
-      return prefix(note, afterShort(i.medicine, i.medicine.packSize, d.id, () => reply('', ''), false, true));
+      return prefix(note, afterShort(i.medicine, i.medicine.packSize, d.id, () => reply('', ''), true));
     });
     case 'stockout': return ifSure(i.medicine, i.sure, () => stockout(i.medicine));
     case 'stockin': {
@@ -1655,7 +1751,7 @@ function routeOnce(i: Intent): Reply {
     }
     case 'order.add': return orderFlow(i.medicine, i.qty, i.readBack, i.supplierName);
     case 'order.remove': return orderRemove(i.medicine);
-    case 'order.list': return orderList();
+    case 'order.list': return orderList(i.supplierName);
     case 'requests': return startRequests();
     case 'ask.stock': return i.price ? priceAnswer(i.medicine) : stockAnswer(i.medicine);
     case 'ask.sales':
@@ -1667,6 +1763,7 @@ function routeOnce(i: Intent): Reply {
       return salesAnswer(i.period ?? 'today');
     case 'ask.top': return topAnswer();
     case 'ask.day': return dayAnswer(i.day);
+    case 'ask.missed': return missedAnswer();
     case 'ask.supplier': return supplierAnswer(i.supplierName);
     case 'supplier.money': return supplierWhich(i.supplierName, i.amount);
     case 'supplier.bill':
