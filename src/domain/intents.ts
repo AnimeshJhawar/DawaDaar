@@ -964,6 +964,24 @@ export function interpret(heardLine: string, ctx: ParseCtx): Intent {
   }
   return i;
 }
+/** A line as said, in the clauses its commas and joining words split it into. */
+const clausesOf = (text: string) => text.replace(/\b(came by|came in)\b(?!,)/gi, '$1,').split(/,|।|\?| but | लेकिन | instead /).map((p) => p.trim()).filter(Boolean);
+/**
+ * "क्रोसिन 650 नहीं है, डोलो दे दूँ?": not a change of mind but a miss, and another brand of the same salt offered to
+ * the customer. The miss is the request; the app offers that same alternative itself. Any other medicine offered, or a
+ * sale said ("दो पत्ते दे दूं"), is not this.
+ */
+function missAndOffer(parts: string[], ctx: ParseCtx): { missed: Extract<Intent, { type: 'demand' }>; offered: Medicine } | null {
+  if (parts.length !== 2 || !new Line(parts[0]).has(LACK) || !new Line(parts[1]).has(OFFER)) return null;
+  const missed = interpret(parts[0], ctx);
+  const offered = interpret(parts[1], ctx);
+  const one = offered.type === 'bill.add' && offered.items.length === 1 ? offered.items[0].medicine : null;
+  const strength = new Set((one?.name.match(/\d+/g) ?? []).map(Number));
+  const alt = one && numbersSaid(parts[1]).every((x) => strength.has(x)) ? one : null;
+  return missed.type === 'demand' && alt && alt.id !== missed.medicine.id && alt.salt && alt.salt === missed.medicine.salt ? { missed, offered: alt } : null;
+}
+/** The miss and the same-salt alternative offered with it, when a line with no question waiting is that (see above). */
+export const offeredWithMiss = (heardLine: string, ctx: ParseCtx) => (ctx.pending ? null : missAndOffer(clausesOf(withoutLeadIn(heardLine)), ctx));
 function interpretHeard(heardLine: string, ctx: ParseCtx): Intent {
   // "pan card" is not Pan 40.
   const said = heardLine.replace(/(^|\s)(pan|पैन|पेन)\s+(card|कार्ड)(?=\s|$)/gi, '$1pancard');
@@ -973,7 +991,7 @@ function interpretHeard(heardLine: string, ctx: ParseCtx): Intent {
   const shelf = ctx.pending || !SHELF_HINT.test(text) ? null : shelfLine(new Line(text), ctx);
   if (shelf) return shelf;
   // "डोलो नहीं, कैलपोल दे दो", "dolo mat dena, crocin de do": only the part being asked for acts.
-  const parts = text.replace(/\b(came by|came in)\b(?!,)/gi, '$1,').split(/,|।|\?| but | लेकिन | instead /).map((p) => p.trim()).filter(Boolean);
+  const parts = clausesOf(text);
   // "Sunita दीदी आई थी, डेढ़ सौ दे गई", "Ramesh Verma came by, paid 1000 cash": the first clause only says which known
   // customer came; the rest is what they did, read with them named.
   if (!ctx.pending && parts.length >= 2) {
@@ -1001,17 +1019,8 @@ function interpretHeard(heardLine: string, ctx: ParseCtx): Intent {
       if (own.type === 'bill.add') return own;
     }
   }
-  // "क्रोसिन 650 नहीं है, डोलो दे दूँ?": not a change of mind but a miss, and another brand of the same salt offered to
-  // the customer. The miss is the request; the app offers that same alternative itself. Any other medicine offered, or
-  // a sale said ("दो पत्ते दे दूं"), is read as before.
-  if (!ctx.pending && parts.length === 2 && new Line(parts[0]).has(LACK) && new Line(parts[1]).has(OFFER)) {
-    const missed = interpret(parts[0], ctx);
-    const offered = interpret(parts[1], ctx);
-    const one = offered.type === 'bill.add' && offered.items.length === 1 ? offered.items[0].medicine : null;
-    const strength = new Set((one?.name.match(/\d+/g) ?? []).map(Number));
-    const alt = one && numbersSaid(parts[1]).every((x) => strength.has(x)) ? one : null;
-    if (missed.type === 'demand' && alt && alt.id !== missed.medicine.id && alt.salt && alt.salt === missed.medicine.salt) return missed;
-  }
+  const both = ctx.pending ? null : missAndOffer(parts, ctx);
+  if (both) return both.missed;
   if (!ctx.pending && parts.length >= 2 && parts.slice(0, -1).every((p) => new Line(p).has(NEGATION)) && new Line(parts[parts.length - 1]).has(GIVE)) {
     return interpret(parts[parts.length - 1], ctx);
   }

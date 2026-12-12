@@ -1,6 +1,6 @@
 import { strengthsOf } from '../domain/catalogue';
 import { ACTION_LINES, ADD_WORDS, AMBIGUOUS_PLACE, CLEAR_PLACE, actionById, matchExample } from '../domain/actions';
-import { canon, interpret, LACK, SYMPTOM, numbersSaid, rangeAt, relayed, type BillItem, type Intent, type Pending } from '../domain/intents';
+import { canon, interpret, LACK, SYMPTOM, numbersSaid, offeredWithMiss, rangeAt, relayed, type BillItem, type Intent, type Pending } from '../domain/intents';
 import { nearExpiry, stockOf, stockSummary, substitutes, toBase } from '../domain/inventory';
 import { firstNumber, Line, unitOf } from '../domain/line';
 import { readNumber } from '../domain/numbers';
@@ -15,7 +15,7 @@ import type { RouteReq, Routed, Understood } from './brain';
 import { context, heardLine, namedAgain, onContextEnd, panelClosed, pointingIsCold, recall, remember, resetContext, touch } from './memory';
 import { list, monthWords } from './spoken';
 import { addMedicineByVoice, addPerson, Find, newMedicineForm, offerAdd, offerAddOnly, offerAddStock, onListAs, realNotStocked, stockFromCatalogue, swap, within } from './flows/catalogue';
-import { addItems, afterShort, billSummary, meaningAnswer, pay, sendLastBill, setBillFor, withCustomer } from './flows/billing';
+import { addItems, afterShort, substituteOffered, billSummary, meaningAnswer, pay, sendLastBill, setBillFor, withCustomer } from './flows/billing';
 import { stockInFlow, stockout } from './flows/stock';
 import { orderFlow, orderList, orderRemove } from './flows/orders';
 import { brief, dayAnswer, missedAnswer, salesAnswer, stockAnswer, topAnswer } from './flows/records';
@@ -824,6 +824,19 @@ async function secondLook(text: string, intent: Intent, ask: (r: RouteReq) => Pr
   // is the miss the rules read (live on 12 Dec this made the demo's opening line a question).
   const asked = theirs?.intent;
   if (intent.type === 'demand' && asked?.type === 'ask.stock' && !/[?]|(^|\s)(क्या|kya)(\s|$)/i.test(text) && asked.medicine.id === intent.medicine.id && stockOf(intent.medicine.id, store.getState().batches) === 0) { via = 'agreed'; return null; }
+  // "Crocin 650 नहीं है, Dolo 650 दे दूँ?" read as a Dolo sale, or how much Dolo is left: the rules read the miss with
+  // that same-salt alternative offered, which the app then offers itself (live on 12 Dec this was a two-way question).
+  // Only when the medicine offered is the one the app will offer, and the AI read only the miss and that medicine. A
+  // stock-out or stock question of the missed medicine while it is in stock is still asked, as on its own line.
+  if (intent.type === 'demand' && sales.length) {
+    const s = store.getState();
+    const both = offeredWithMiss(text, { meds: s.meds, customers: s.customers, suppliers: s.suppliers, pending: null });
+    const offered = both && both.missed.medicine.id === intent.medicine.id && substituteOffered(intent.medicine)?.id === both.offered.id ? both.offered : null;
+    const none = stockOf(intent.medicine.id, s.batches) === 0;
+    const isMissed = (x: Intent) => (x.type === 'demand' || (x.type === 'ask.stock' && none)) && x.medicine.id === intent.medicine.id;
+    const isOffered = (x: Intent) => (x.type === 'ask.stock' && x.medicine.id === offered?.id) || (x.type === 'bill.add' && x.items.every((i) => i.medicine.id === offered?.id));
+    if (offered && sales.every((x) => isMissed(x) || isOffered(x))) { via = 'agreed'; return null; }
+  }
   // The same action with a detail one side left out is not a second reading. With every line shown, a change on a line
   // the rules read as a question counts only if the line itself names what it changes (not the bill's medicines again).
   const full = theirs ? fuller(mine, theirs) : null;

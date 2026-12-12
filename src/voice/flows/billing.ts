@@ -49,14 +49,19 @@ export function addItems(items: BillItem[], k: number, bigOk = false, subs: stri
   }, (qty, unit) => addItems([...items.slice(0, k), { ...item, qty, unit: unit ?? item.unit, sure: true }, ...items.slice(k + 1)], k, false, subs));
 }
 
+/** The same-salt medicine in stock that is offered when `m` is short, if any. */
+export function substituteOffered(m: Medicine): Medicine | undefined {
+  const s = store.getState();
+  return substitutes(m, s.meds, s.batches).find((x) => available(x.id) > 0);
+}
+
 /**
  * After a shortfall: offer a same-salt substitute that is in stock. Nothing else is asked at the counter: ordering is
  * decided later, from the order book ("इसको लिख लेना" writes it there).
  * Whether the substitute was taken is kept on the missed sale (demandId), quietly: the reply does not say it.
  */
 export function afterShort(m: Medicine, missing: number, demandId: string, next: (sub?: string) => Reply, sayAdded = false): Reply {
-  const s = store.getState();
-  const sub = substitutes(m, s.meds, s.batches).find((x) => available(x.id) > 0);
+  const sub = substituteOffered(m);
   if (sub) {
     return confirm(
       () => L(`${sub.nameHi} है, वो दे दूं?`, `${sub.name} is in stock. Give that instead?`),

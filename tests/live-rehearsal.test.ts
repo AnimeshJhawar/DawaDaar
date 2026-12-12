@@ -172,6 +172,40 @@ describe('the AI reading a miss as a stock question', () => {
   });
 });
 
+describe('the miss and the offer in one breath, as the AI read it live on 12 Dec', () => {
+  const line = 'Crocin 650 नहीं है, Dolo 650 दे दूँ?';
+  const misses = (id: string) => store.getState().demand.filter((d) => d.medicineId === id).length;
+  const doloOnBill = () => store.getState().openBill.some((l) => l.medicineId === 'dolo650');
+  it.each([
+    ['how much Dolo 650 is left', ai({ kind: 'action', action: 'ask.stock', details: { medicine: 'Dolo 650' }, sure: true })],
+    ['a Dolo 650 sale', ai({ kind: 'action', action: 'bill.add', details: { medicine: 'Dolo 650', qty: 1, unit: 'strip' }, sure: true })],
+    ['the Crocin miss and a Dolo 650 sale', ai({ kind: 'actions', list: [{ action: 'demand', details: { medicine: 'Crocin 650' } }, { action: 'bill.add', details: { medicine: 'Dolo 650', qty: 1 } }] } as Routed)],
+  ])('read by the AI as %s, it notes the Crocin miss and offers Dolo, asking nothing else', async (_what, reading) => {
+    const crocin = misses('crocin650');
+    const r = await conv.handleAsync(line, reading);
+    expect(r.text).toContain('मिस नोट किया');
+    expect(r.text).toContain('डोलो 650 है, वो दे दूं?');
+    expect(r.text).not.toContain('करूँ?');
+    expect(misses('crocin650')).toBe(crocin + 1);
+    expect(doloOnBill()).toBe(false);
+  });
+  it('read by the AI as a sale of another medicine, it is still asked', async () => {
+    const r = await conv.handleAsync(line, ai({ kind: 'action', action: 'bill.add', details: { medicine: 'Calpol 500', qty: 1 }, sure: true }));
+    expect(r.text).toContain('करूँ?');
+  });
+  it('the offered brand being one the app would not offer (none in stock) is still asked', async () => {
+    const r = await conv.handleAsync('Dolo 650 नहीं है, Crocin 650 दे दूँ?', ai({ kind: 'action', action: 'bill.add', details: { medicine: 'Crocin 650', qty: 1 }, sure: true }));
+    expect(r.text).toContain('करूँ?');
+  });
+  it.each([
+    ['a stock-out', 'stockout'],
+    ['a stock question', 'ask.stock'],
+  ])('the AI reading %s of the missed medicine while it is in stock is still asked', async (_what, action) => {
+    const r = await conv.handleAsync('Pantocid 40 नहीं है, Pan 40 दे दूँ?', ai({ kind: 'actions', list: [{ action, details: { medicine: 'Pantocid 40' } }, { action: 'bill.add', details: { medicine: 'Pan 40', qty: 1 } }] } as Routed));
+    expect(r.text).toContain('करूँ?');
+  });
+});
+
 describe('"लिख दो" stays the bill when nothing was just missed', () => {
   const doloOrders = () => store.getState().orders.filter((o) => o.medicineId === 'dolo650' && o.status === 'open').length;
   it.each(['इसको भी लिख दो', 'वही लिख दो', 'उसको लिख दो'])('a Dolo sale, then "%s", adds to the bill', async (v) => {
