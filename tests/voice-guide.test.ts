@@ -13,7 +13,7 @@ beforeEach(async () => {
   store = await import('../src/store/store');
   conv = await import('../src/voice/conversation');
   await store.init();
-  store.setLang('hi');
+  store.setLang('hi'); (await import('../src/voice/say')).talkIn('hi');
 });
 const say = async (t: string) => { let asked = false; const r = await conv.handleAsync(t, async () => { asked = true; return { kind: 'unsure' as const }; }); return { ...r, asked }; };
 const snapshot = () => { const s = store.getState(); return JSON.stringify([s.meds.length, s.batches.map((b) => b.qty), s.bills.length, s.customers.length, s.orders.length, s.openBill.length]); };
@@ -47,7 +47,7 @@ describe('a screen is opened and said as a helper would ("जी, ये रह�
     expect(r.text).toMatch(said);
   });
   it('in English: "take me to stock" says "Here\'s your stock."', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     expect((await say('take me to stock')).text).toMatch(/^Here's your stock\./);
   });
   it('"what all stock do we have" opens Stock with one short line', async () => {

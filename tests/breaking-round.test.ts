@@ -19,7 +19,7 @@ beforeEach(async () => {
   const cat = await import('../src/domain/catalogue');
   const { normalize } = await import('../src/domain/match');
   await store.init();
-  store.setLang('hi');
+  store.setLang('hi'); (await import('../src/voice/say')).talkIn('hi');
   const s = store.getState();
   const people = new Set([...s.customers, ...s.suppliers].flatMap((p) => normalize(p.name).split(' ')));
   find = async (t, named) => cat.findInCatalogue(normalize(t).split(' '), get, [], people, named);
@@ -27,7 +27,7 @@ beforeEach(async () => {
 
 describe('a customer named by first name only, in any script', () => {
   it.each(['Ramesh ka bill, 2 strip dolo', 'bill for Ramesh, 2 strips dolo', 'Ramesh ke naam bill, dolo 2 strip', '2 strip dolo Ramesh ke liye'])('"%s" is Ramesh Verma\'s bill', async (line) => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     await say(line);
     expect(store.getState().billFor).toBe('रमेश वर्मा');
   });
@@ -44,7 +44,7 @@ describe('changing a quantity already on the bill sets it, never adds to it', ()
     ['hi', 'डोलो दो पत्ते', 'नहीं, तीन पत्ते'],
     ['hi', 'डोलो दो पत्ते', 'डोलो तीन पत्ते कर दो'],
   ] as const)('%s: "%s" then "%s" is 3 strips', async (lang, first, change) => {
-    store.setLang(lang);
+    store.setLang(lang); (await import('../src/voice/say')).talkIn(lang);
     await say(first);
     const r = await say(change);
     expect(dolo()).toBe(45);
@@ -78,18 +78,18 @@ describe('a strength said in a delivery is part of the name, never the quantity'
     ['Atorva 40 aaya 10 patte', 'Atorva 10', '40 strips'],
     ['Calpol 650 ke 10 patte aaye', '', '650 strips'],
   ])('"%s" is not read as %s or %s', async (line, wrongMed, wrongQty) => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     const r = await say(line);
     if (wrongMed) expect(r.text).not.toContain(`${wrongMed},`);
     expect(r.text).not.toContain(wrongQty);
   });
   it('"Calpol 650 ke 10 patte aaye" keeps 10 strips through the catalogue steps', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     const r = await say('Calpol 650 ke 10 patte aaye');
     expect(r.text).toMatch(/Calpol 650/i);
   });
   it.each(['डोलो 650 के 20 पत्ते आए', 'dolo 650 ke 20 patte aaye', 'dolo ke 20 patte aaye'])('"%s" is still Dolo 650, 20 strips', async (line) => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     await say(line);
     const r = await say('March 2028');
     expect(r.text).toMatch(/Dolo 650, 20 strips/);
@@ -191,7 +191,7 @@ describe('a full counter walkthrough, said the ways speech really hears it', () 
 
 describe('money and reports said the everyday way', () => {
   it.each([['शर्मा जी को 1,200 उधार दिया', '₹1,200'], ['gupta ji paid 1,000', '₹1,000'], ['Sharma ji ne 2,500 jama kiye', '₹2,500']])('"%s" asks about %s', async (line, amount) => {
-    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en'); (await import('../src/voice/say')).talkIn(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
     expect((await say(line)).text).toContain(amount);
   });
   it.each(['सुनीता दीदी का उधार हटा दो', 'शर्मा जी का उधार हटा दो', 'रमेश का उधार चुका दो'])('"%s" never offers ₹2 of credit', async (line) => {
@@ -199,7 +199,7 @@ describe('money and reports said the everyday way', () => {
     expect(r.text).not.toMatch(/₹2(?![\d,])/);
   });
   it.each(['credit list', 'udhaar list', 'उधार की लिस्ट'])('"%s" shows the credit, not the supplier order list', async (line) => {
-    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en'); (await import('../src/voice/say')).talkIn(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
     const r = await say(line);
     expect(r.nav).toBe('udhaar');
     expect(r.text).not.toMatch(/भेज दूँ|send it/i);
@@ -216,7 +216,7 @@ describe('money and reports said the everyday way', () => {
     expect(r.day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
   it.each(['last 3 days sales', 'पिछले 15 दिन की सेल', 'this year sales', 'पिछले 14 दिन में कितना धंधा हुआ'])('"%s" is not answered with today\'s figure', async (line) => {
-    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en'); (await import('../src/voice/say')).talkIn(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
     const r = await say(line);
     expect(r.text).not.toMatch(/^आज ₹|in sales today/);
     expect(r.buttons.length).toBeGreaterThan(0);
@@ -241,7 +241,7 @@ describe('with a bill open, questions and past payments are not "save this bill?
 describe('orders, units and stockouts', () => {
   const zincOrder = () => store.getState().orders.find((o) => store.getState().meds.find((m) => m.id === o.medicineId)?.name === 'Zincovit' && o.status !== 'received');
   it.each(['zincovit order se hatao', 'ऑर्डर बुक से जिंकोविट हटाओ', 'remove zincovit from order'])('"%s" asks, then removes it from the order book, never from the bill', async (line) => {
-    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en'); (await import('../src/voice/say')).talkIn(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
     await say('डोलो दो पत्ते');
     const r = await say(line);
     expect(r.text).not.toMatch(/बिल खाली|हटा दी।/);
@@ -254,7 +254,7 @@ describe('orders, units and stockouts', () => {
     expect(zincOrder()).toBeDefined();
   });
   it.each(['dolo ki 2 box aayi', 'डोलो के 2 डिब्बे आए', 'dolo 1 dabba aaya'])('"%s" is never read as tablets', async (line) => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     let r = await say(line);
     if (/expiry/i.test(r.text)) r = await say('March 2028');
     expect(r.text).not.toMatch(/\d+ tablets?|\d+ गोली/);
@@ -265,12 +265,12 @@ describe('orders, units and stockouts', () => {
     expect(r.text).not.toMatch(/खत्म नोट किया/);
   });
   it('a delivery of 2 strips against an order of 10 keeps the rest on order', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     await say('zincovit ke 2 patte aaye'); await say('march 2028'); await say('yes');
     expect(zincOrder()?.qty).toBe(8);
   });
   it('"glycomet ke 10 patte aaye" asks which of the shop\'s Glycomets, and never adds a new Glycomet', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     const n = store.getState().meds.length;
     const r = await say('glycomet ke 10 patte aaye');
     expect(r.text).not.toMatch(/not on the shop's list/);
@@ -291,7 +291,7 @@ describe('bill edits said in passing', () => {
 describe('part strips are whole tablets', () => {
   const dolo = () => store.getState().openBill[0]?.qty;
   it.each([['ढाई पत्ते डोलो', 38], ['आधा पत्ता डोलो', 8], ['half strip dolo', 8], ['डेढ़ पत्ता डोलो', 23]])('"%s" bills %i tablets', async (line, n) => {
-    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en'); (await import('../src/voice/say')).talkIn(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
     await say(line);
     expect(dolo()).toBe(n);
   });
@@ -300,7 +300,7 @@ describe('part strips are whole tablets', () => {
 describe('one medicine in place of another on the bill', () => {
   const names = () => store.getState().openBill.map((l) => store.getState().meds.find((m) => m.id === l.medicineId)!.name);
   it.each(['क्रोसिन एडवांस की जगह डोलो दो', 'क्रोसिन एडवांस नहीं, डोलो देना', 'give dolo instead of crocin advance', 'क्रोसिन एडवांस के बदले डोलो'])('"%s" swaps Crocin Advance for Dolo', async (line) => {
-    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en'); (await import('../src/voice/say')).talkIn(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
     await say('दो पत्ते क्रोसिन एडवांस');
     const r = await say(line);
     // A medicine said with no quantity is checked first ("डोलो 650?").
@@ -328,14 +328,14 @@ describe('credit said with a twist', () => {
 describe('a named supplier, a named bill, a new bill', () => {
   const orderOf = (name: string) => { const s = store.getState(); return s.orders.find((o) => s.meds.find((m) => m.id === o.medicineId)?.name === name && o.status === 'open'); };
   it.each(['Aastha Medicos se dolo 10 patte mangwao', 'डोलो 10 पत्ते आस्था से मंगवाओ'])('"%s" orders Dolo from Aastha Medicos', async (line) => {
-    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en'); (await import('../src/voice/say')).talkIn(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
     const r = await say(line);
     if (r.buttons.some((x) => /^(हाँ|Yes)$/.test(x.label))) await say(store.getState().lang === 'hi' ? 'हाँ' : 'yes');
     const aastha = store.getState().suppliers.find((x) => x.name === 'Aastha Medicos')!;
     expect(orderOf('Dolo 650')?.supplierId).toBe(aastha.id);
   });
   it.each(['this is for sharma ji', 'ये बिल शर्मा जी का है', 'यह शर्मा जी के लिए है'])('"%s" names the bill and adds nothing', async (line) => {
-    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en'); (await import('../src/voice/say')).talkIn(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
     await say('2 strip dolo');
     await say(line);
     expect(store.getState().billFor).toBe('शर्मा जी');
@@ -420,7 +420,7 @@ describe('round 2: the shortcuts fire only on their exact pattern', () => {
   const names = () => store.getState().openBill.map((l) => store.getState().meds.find((m) => m.id === l.medicineId)!.name);
   const doloQty = () => store.getState().openBill.find((l) => store.getState().meds.find((m) => m.id === l.medicineId)?.name === 'Dolo 650')?.qty;
   it.each(['डोलो दो, क्रोसिन एडवांस नहीं', 'क्रोसिन एडवांस नहीं चाहिए, डोलो ठीक है', 'क्रोसिन एडवांस नहीं है तो डोलो ही दो', 'is calpol fine instead of dolo?', 'not crocin advance, dolo is fine', 'customer wanted crocin 650 not dolo'])('"%s" never takes Dolo off the bill', async (line) => {
-    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en'); (await import('../src/voice/say')).talkIn(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
     await say('डोलो दो पत्ते');
     await say(line);
     expect(names()).toContain('Dolo 650');
@@ -432,25 +432,25 @@ describe('round 2: the shortcuts fire only on their exact pattern', () => {
     expect(store.getState().ledger.slice(before).filter((e) => e.customerId === sharma.id)).toHaveLength(0);
   });
   it.each(['शर्मा जी का फोन आया था', 'शर्मा जी कब आएंगे', 'what does sharma ji owe', 'sharma ji will pay tomorrow', 'show ramesh verma\'s old bill', 'रमेश वर्मा के खाते में मत डालना', 'रमेश वर्मा की पत्नी के लिए', 'ramesh verma\'s son'])('"%s" does not rename the open bill', async (line) => {
-    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en'); (await import('../src/voice/say')).talkIn(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
     await say('डोलो दो पत्ते');
     await say(line);
     expect(store.getState().billFor ?? null).toBeNull();
   });
   it.each(['10 रुपये कम कर दो', '60 रुपये कर दो', 'नहीं 500 दिए', '500 जमा कर दो', 'no, the customer paid 100', '650 कर दो', '10 पत्ते ऑर्डर कर दो', 'कल 3 बजे कर देंगे', 'no not 3', 'डोलो 650 कर दो'])('"%s" leaves Dolo at 2 strips', async (line) => {
-    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en'); (await import('../src/voice/say')).talkIn(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
     await say('डोलो दो पत्ते');
     await say(line);
     expect(doloQty()).toBe(30);
   });
   it.each(['पिछला बिल हटाओ', 'आखिरी ऑर्डर हटाओ', 'remove last month\'s order', 'पिछली बार वाला उधार हटाओ'])('"%s" does not remove the last bill line', async (line) => {
-    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en'); (await import('../src/voice/say')).talkIn(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
     await say('डोलो दो पत्ते');
     await say(line);
     expect(names()).toContain('Dolo 650');
   });
   it.each(['डोलो 3 पत्ते कर दो', 'make it 3'])('"%s" at the save question changes this bill, not a new one', async (line) => {
-    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en'); (await import('../src/voice/say')).talkIn(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
     const n = store.getState().bills.length;
     await say('डोलो दो पत्ते'); await say(store.getState().lang === 'hi' ? 'नकद' : 'cash');
     await say(line);
@@ -458,7 +458,7 @@ describe('round 2: the shortcuts fire only on their exact pattern', () => {
     expect(doloQty()).toBe(45);
   });
   it.each(['save it', 'yes save it', 'do it'])('"%s" at the save question saves, with no extra Dolo', async (line) => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     const n = store.getState().bills.length;
     await say('dolo 2 strips'); await say('cash');
     await say(line);
@@ -466,7 +466,7 @@ describe('round 2: the shortcuts fire only on their exact pattern', () => {
     expect(store.getState().openBill).toHaveLength(0);
   });
   it.each(['order 10 strips dolo from mehta traders', 'order 10 strips dolo, not from aastha medicos'])('"%s" does not pick a supplier from a shared word or a "not"', async (line) => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     const r = await say(line);
     if (r.buttons.some((x) => x.label === 'Yes')) await say('yes');
     const s = store.getState();
@@ -481,7 +481,7 @@ describe('round 2: the shortcuts fire only on their exact pattern', () => {
     expect(r.text).toMatch(/नया सप्लायर/);
   });
   it.each(['हाँ बना दो', 'हाँ बस', 'हाँ बस इतना ही', 'हाँ जी सर', 'हाँ सेव कर दो ना', 'yes confirm', 'yes that\'s right', 'sure, save the bill'])('"%s" saves at the save question', async (line) => {
-    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en'); (await import('../src/voice/say')).talkIn(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
     const n = store.getState().bills.length;
     await say('डोलो दो पत्ते'); await say(store.getState().lang === 'hi' ? 'नकद' : 'cash');
     await say(line);
@@ -494,7 +494,7 @@ describe('round 2: the shortcuts fire only on their exact pattern', () => {
     expect(store.getState().ledger.length).toBe(before + 1);
   });
   it.each([['souvik kar', 'souvik kar'], ['ravi do', 'ravi do'], ['अमित बना', 'अमित बना']])('the new customer "%s" keeps the whole name', async (said, kept) => {
-    store.setLang(/[ऀ-ॿ]/.test(said) ? 'hi' : 'en');
+    store.setLang(/[ऀ-ॿ]/.test(said) ? 'hi' : 'en'); (await import('../src/voice/say')).talkIn(/[ऀ-ॿ]/.test(said) ? 'hi' : 'en');
     await say('Electral Powder 5 add करो'); await say('दोनों');
     const r = await say(said);
     expect(r.text).toContain(kept);
@@ -504,7 +504,7 @@ describe('round 2: the shortcuts fire only on their exact pattern', () => {
     expect((await say('बाकी नकद')).text).toMatch(/नकद। बिल सेव/);
   });
   it.each(['last 30 days sales', 'this week\'s sales'])('"%s" answers the right period', async (line) => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     expect((await say(line)).text).toMatch(/last (30|7) days/);
   });
 });
@@ -546,7 +546,7 @@ describe('round 2: the demo said other natural ways', () => {
     expect(r.share ?? null).toBeNull();
   });
   it.each(['टॉप सेलिंग दवाइयां', 'top selling medicines'])('"%s" answers the top sellers', async (line) => {
-    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
+    store.setLang(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en'); (await import('../src/voice/say')).talkIn(/[ऀ-ॿ]/.test(line) ? 'hi' : 'en');
     expect((await say(line)).text).toMatch(/सबसे ज़्यादा बिकती|best sellers/);
   });
 });
@@ -588,7 +588,7 @@ describe('round 3: regressions from the sweep', () => {
     expect(doloQty()).toBe(15);
   });
   it('"this is not for sharma ji" adds nothing and names no one', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     await say('2 strip dolo');
     await say('this is not for sharma ji');
     expect(doloQty()).toBe(30);
@@ -602,7 +602,7 @@ describe('round 3: regressions from the sweep', () => {
     expect(store.getState().bills.at(-1)!.total).toBe(66);
   });
   it('"nahi" at a which-one question backs out', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     await say('glycomet ke 10 patte aaye');
     expect((await say('nahi')).text).toMatch(/OK/);
   });
@@ -616,7 +616,7 @@ describe('round 3: regressions from the sweep', () => {
     expect(r.buttons.length).toBeGreaterThan(0);
   });
   it.each([['one and a half strip dolo', 23], ['1.5 strips dolo', 23]])('"%s" bills %i tablets', async (line, n) => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     await say(line);
     expect(doloQty()).toBe(n);
   });
@@ -629,7 +629,7 @@ describe('round 3: regressions from the sweep', () => {
     expect((await say(line)).text).toMatch(/03\/2028/);
   });
   it('"actually cash" at "whose account?" switches to cash, never a customer named "actually"', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     await say('1 strip dolo'); await say('credit');
     const r = await say('actually cash');
     expect(r.text).toMatch(/cash\. Save the bill/);

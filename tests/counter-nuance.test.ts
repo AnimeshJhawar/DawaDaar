@@ -12,7 +12,7 @@ beforeEach(async () => {
   store = await import('../src/store/store');
   conv = await import('../src/voice/conversation');
   await store.init();
-  store.setLang('hi');
+  store.setLang('hi'); (await import('../src/voice/say')).talkIn('hi');
 });
 const say = (t: string) => conv.handleAsync(t);
 const stockNow = () => store.getState().batches.reduce((n, b) => n + b.qty, 0);
@@ -23,7 +23,7 @@ describe('"कल" with a past verb is yesterday: the delivery is recorded', () 
     expect(r.text).toMatch(/एक्सपायरी/);
   });
   it('in English: "kal dolo ke 20 patte aaye the"', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     expect((await say('kal dolo ke 20 patte aaye the')).text).toMatch(/expiry/i);
   });
   it.each(['कल डोलो आएगा', 'डोलो कब आएगा', 'कल डोलो आ जाएगा'])('"%s" (still coming) records nothing', async (line) => {
@@ -49,7 +49,7 @@ describe('a customer asking for a medicine the shop lacks is a missed sale, in a
     expect(store.getState().openBill.length).toBe(0);
   });
   it('in English: "customer zincovit maang raha tha"', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     const r = await say('customer zincovit maang raha tha');
     expect(store.getState().openBill.length).toBe(0);
     expect(r.text).not.toMatch(/^Zincovit\?$/);
@@ -137,21 +137,21 @@ describe('second sweep', () => {
     expect((await say('तीन सौ लिखो')).text).toMatch(/₹300/);
   });
   it('"how much is dolo" gives the price', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     expect((await say('how much is dolo')).text).toMatch(/₹33/);
   });
   it('"how much dolo is left" still gives the stock', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     expect((await say('how much dolo is left')).text).toMatch(/77 strips/);
   });
   it('"let me know when dolo comes" never bills', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     await say('let me know when dolo comes');
     await say('yes');
     expect(store.getState().openBill.length).toBe(0);
   });
   it('"yes that one" is a yes', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     await say('sharma ji 200 credit');
     expect((await say('yes that one')).text).toMatch(/^Done\./);
   });

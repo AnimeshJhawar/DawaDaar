@@ -12,7 +12,7 @@ beforeEach(async () => {
   store = await import('../src/store/store');
   conv = await import('../src/voice/conversation');
   await store.init();
-  store.setLang('en');
+  store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
 });
 const act = (action: string, details: Record<string, string | number> = {}): Routed => ({ kind: 'action', action, details, sure: true });
 const ai = (u: Routed) => async (_r: RouteReq) => u;

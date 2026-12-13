@@ -20,7 +20,7 @@ import { stockInFlow, stockout } from './flows/stock';
 import { orderFlow, orderList, orderRemove } from './flows/orders';
 import { brief, dayAnswer, missedAnswer, salesAnswer, stockAnswer, topAnswer } from './flows/records';
 import { supplierAnswer, supplierEntry, supplierWhich } from './flows/suppliers';
-import { L, cancelButton, example, lang, merge, money, name, orderQtyLabel, prefix, qtyLabel, reminderLink, reply, startOfDay, yesNo } from './say';
+import { L, cancelButton, example, heard as heardIn, lang, merge, money, name, orderQtyLabel, prefix, qtyLabel, reminderLink, reply, startOfDay, talkIn, yesNo } from './say';
 import type { Button, Card, Reply, Via } from './say';
 import { bareName, customerFromAI, namesAnother, onlyName, PRONOUNS, resolveMedicine, saidInLine, screenNamed, withPronouns } from './understanding';
 import { followUp } from './followups';
@@ -751,10 +751,13 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   }
   // Ten idle minutes end the context, and a question left waiting that long goes with it: a late "हाँ" answers nothing.
   if (touch()) cancelPending();
+  // The reply is in the language of this line, when it tells one.
+  heardIn(text);
   // "Hindi mein baat kijiye", "please speak in English": the replies change language; the bill and any question stay.
   const asked = languageAsked(text);
   if (asked) {
-    store.setLang(asked);
+    // The assistant's language, not the screen's: the screen keeps its own setting.
+    talkIn(asked);
     const said = L('ठीक है, अब हिंदी में बात करूँगा।', "OK, I'll speak in English now.");
     const again = askAgain();
     const r = again ? prefix(said, again) : reply(said, said);

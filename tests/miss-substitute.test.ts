@@ -12,7 +12,7 @@ beforeEach(async () => {
   store = await import('../src/store/store');
   conv = await import('../src/voice/conversation');
   await store.init();
-  store.setLang('en');
+  store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
 });
 const say = (t: string) => conv.handleAsync(t);
 const lastDemand = () => store.getState().demand.at(-1)!;
@@ -37,7 +37,7 @@ describe('a plain missed sale offers the same salt', () => {
     expect(lastDemand().sub).toEqual({ medicineId: 'dolo650', taken: false });
   });
   it('Hindi', async () => {
-    store.setLang('hi');
+    store.setLang('hi'); (await import('../src/voice/say')).talkIn('hi');
     expect((await say('someone wanted Crocin 650 but we had none')).text).toMatch(/^क्रोसिन 650, मिस नोट किया। आज \d+ बार। डोलो 650 है, वो दे दूं\?$/);
   });
   it('with no same-salt medicine, it is the plain note as before', async () => {

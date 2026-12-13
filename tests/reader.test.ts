@@ -17,7 +17,7 @@ beforeEach(async () => {
   reader = await import('../src/voice/reader');
   brain = await import('../src/voice/brain');
   await store.init();
-  store.setLang('hi');
+  store.setLang('hi'); (await import('../src/voice/say')).talkIn('hi');
   reader.setSecondReader(true);
 });
 
@@ -238,7 +238,7 @@ describe('a line the rules read, but with a risk marker', () => {
       conv = await import('../src/voice/conversation');
       reader = await import('../src/voice/reader');
       await store.init();
-      store.setLang('hi');
+      store.setLang('hi'); (await import('../src/voice/say')).talkIn('hi');
       reader.setSecondReader(!!a, 60);
       await setup();
       const r = await conv.handleAsync('same for Cipcal 500 as well', a?.ask);
@@ -319,7 +319,7 @@ describe('found by review: the reader never changes what a line the app already 
     conv = await import('../src/voice/conversation');
     reader = await import('../src/voice/reader');
     await store.init();
-    store.setLang('hi');
+    store.setLang('hi'); (await import('../src/voice/say')).talkIn('hi');
     let r = { text: '' };
     const a = ai(answer);
     for (const l of lines) r = await conv.handleAsync(l, a.ask);
@@ -340,7 +340,7 @@ describe('found by review: the reader never changes what a line the app already 
     conv = await import('../src/voice/conversation');
     reader = await import('../src/voice/reader');
     await store.init();
-    store.setLang('hi');
+    store.setLang('hi'); (await import('../src/voice/say')).talkIn('hi');
     reader.setSecondReader(true);
     const a = ai(answer);
     let r = { text: '' };
@@ -623,7 +623,7 @@ describe('with "every" on, the same action with one detail left out is not asked
   });
 
   it('the rules heard "this month", the AI left the period out: this month\'s sales, no two-way question', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     const r = await say('what were the sales for this month', ai(act('ask.sales')));
     expect(r.text).not.toMatch(/ Or /);
     expect(r.text).toMatch(/last 30 days/);

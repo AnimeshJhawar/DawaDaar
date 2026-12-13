@@ -8,9 +8,11 @@ export const NOW = new Date(2026, 10, 29, 12);
 type Store = typeof import('../../src/store/store');
 type Conv = typeof import('../../src/voice/conversation');
 type Mem = typeof import('../../src/voice/memory');
+type Say = typeof import('../../src/voice/say');
 let store: Store;
 let conv: Conv;
 let mem: Mem;
+let say: Say;
 
 /** Loads the app once, with the clock held at NOW (the store builds its demo shop from today's date). */
 export async function open(): Promise<void> {
@@ -18,6 +20,7 @@ export async function open(): Promise<void> {
   store = await import('../../src/store/store');
   conv = await import('../../src/voice/conversation');
   mem = await import('../../src/voice/memory');
+  say = await import('../../src/voice/say');
   await store.init();
 }
 
@@ -29,6 +32,8 @@ export function freshShop(lang: 'hi' | 'en'): { store: Store; conv: Conv } {
   store.resetDemo();
   store.setBillFor(null);
   store.setLang(lang);
+  // Each line is judged in its case's language, whatever language the line before was in.
+  say.talkIn(lang);
   // The context outlives the panel closing, so it is ended here: every judged line starts with nothing remembered.
   mem.resetContext();
   return { store, conv };

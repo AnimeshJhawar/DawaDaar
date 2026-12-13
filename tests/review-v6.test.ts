@@ -11,7 +11,7 @@ beforeEach(async () => {
   store = await import('../src/store/store');
   conv = await import('../src/voice/conversation');
   await store.init();
-  store.setLang('hi');
+  store.setLang('hi'); (await import('../src/voice/say')).talkIn('hi');
 });
 const say = (t: string) => conv.handleAsync(t);
 const lines = async (...ls: string[]) => { let r = await say(ls[0]); for (const l of ls.slice(1)) r = await say(l); return r; };
@@ -23,7 +23,7 @@ const all = () => { const s = store.getState(); return JSON.stringify([s.ledger.
 describe('the app\'s own question heard back never answers it', () => {
   for (const [lang, sale, pay, echo] of [['en', 'dolo 650 2 strips', 'cash', 'save the bill'], ['hi', 'डोलो 650 2 पत्ते', 'नकद', 'सेव कर दूं'], ['hi', 'डोलो 650 2 पत्ते', 'नकद', 'बिल सेव कर दूं']] as const) {
     it(`${lang}: "${echo}" does not save`, async () => {
-      store.setLang(lang);
+      store.setLang(lang); (await import('../src/voice/say')).talkIn(lang);
       await lines(sale, pay);
       const n = store.getState().bills.length;
       await say(echo);
@@ -32,7 +32,7 @@ describe('the app\'s own question heard back never answers it', () => {
   }
   for (const [lang, line, echo] of [['en', 'dolo 50 strips', 'is that right'], ['en', 'dolo 50 strips', 'that right'], ['hi', 'डोलो 50 पत्ते', 'सही है']] as const) {
     it(`${lang}: "${echo}" does not confirm "${line}"`, async () => {
-      store.setLang(lang);
+      store.setLang(lang); (await import('../src/voice/say')).talkIn(lang);
       await say(line);
       const before = all();
       await say(echo);
@@ -41,7 +41,7 @@ describe('the app\'s own question heard back never answers it', () => {
   }
   for (const [lang, line, yes] of [['en', 'dolo 50 strips', 'yes'], ['hi', 'डोलो 50 पत्ते', 'हाँ सही है'], ['hi', 'डोलो 50 पत्ते', 'हाँ'], ['en', 'dolo 650 2 strips', 'yes save it']] as const) {
     it(`${lang}: "${yes}" still confirms`, async () => {
-      store.setLang(lang);
+      store.setLang(lang); (await import('../src/voice/say')).talkIn(lang);
       await say(line);
       if (/2 strips/.test(line)) await say('cash');
       const before = all();
@@ -55,7 +55,7 @@ describe('the app\'s own question heard back never answers it', () => {
     expect(strips('Dolo 650')).toBe(2);
   });
   it('its English sale reply heard back with the total in words adds nothing', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     await say('dolo 650 2 strips');
     await say('added to the bill dolo 650 2 strips total sixty six');
     expect(strips('Dolo 650')).toBe(2);
@@ -70,14 +70,14 @@ describe('the app\'s own question heard back never answers it', () => {
 describe('give-words answer only a question that offers to give', () => {
   for (const said of ['jod do', 'daal do', 'de do']) {
     it(`en: "${said}" at "save the last bill first?" does not save it`, async () => {
-      store.setLang('en');
+      store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
       await lines('dolo 2 strips', 'cash', 'pan 40 one strip');
       const n = store.getState().bills.length;
       await say(said);
       expect(store.getState().bills.length).toBe(n);
     });
     it(`en: "${said}" at "undo this?" does not undo the order`, async () => {
-      store.setLang('en');
+      store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
       await say('limcee 10 strips order kar do');
       const was = ordered('Limcee');
       await say('undo');
@@ -89,13 +89,13 @@ describe('give-words answer only a question that offers to give', () => {
 
 describe('quantities', () => {
   it('"dolo 650 2 strips, not 3" is 2', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     await say('dolo 650 2 strips, not 3');
     expect(strips('Dolo 650')).toBe(2);
   });
   for (const [answer, n] of [['make it ten', 10], ['make it 10', 10], ['put 10 of it', 10], ['10 मंगवा लेना', 10], ['10 patte order karo', 10], ['give 10', 10], ['add 10', 10], ['10 is fine', 10], ['ok 10', 10], ['yes 10', 10], ['10 strips yes', 10], ['10 of them', 10], ['around ten', 10]] as const) {
     it(`"how many?" answered "${answer}" orders ${n} and bills nothing`, async () => {
-      store.setLang('en');
+      store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
       const q = await say('order limcee');
       expect(q.text).toMatch(/how many|कितने/i);
       await say(answer);
@@ -127,7 +127,7 @@ describe('a sale after an order is a sale when it says so', () => {
 describe('missed sales', () => {
   for (const line of ['no, dolo 2 strips', 'no dolo 2 strips']) {
     it(`"${line}" is no missed sale`, async () => {
-      store.setLang('en');
+      store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
       const n = store.getState().demand.length;
       await say(line);
       expect(store.getState().demand.length).toBe(n);

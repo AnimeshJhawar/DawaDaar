@@ -36,17 +36,20 @@ describe('a miss said with what was given instead keeps both', () => {
 });
 
 describe('the reply language changes when asked, and nothing else does', () => {
+  const talk = async () => (await import('../src/voice/say')).lang();
   it.each(['Please speak in English', 'english mein baat karo', 'अंग्रेज़ी में बोलिए', 'reply in english'])('"%s" switches to English, said in English', async (t) => {
     store.setLang('hi');
     const r = await conv.handleAsync(t);
-    expect(store.getState().lang).toBe('en');
+    expect(await talk()).toBe('en');
+    expect(store.getState().lang).toBe('hi');
     expect(r.text).toMatch(/English/);
     expect(r.text).not.toMatch(/[ऀ-ॿ]/);
   });
   it.each(['Hindi mein baat kijiye', 'hindi me bolo', 'हिंदी में बात कीजिए', 'speak in hindi'])('"%s" switches to Hindi, said in Hindi', async (t) => {
     store.setLang('en');
     const r = await conv.handleAsync(t);
-    expect(store.getState().lang).toBe('hi');
+    expect(await talk()).toBe('hi');
+    expect(store.getState().lang).toBe('en');
     expect(r.text).toMatch(/हिंदी/);
   });
   it('the open bill stays', async () => {
@@ -63,9 +66,9 @@ describe('the reply language changes when asked, and nothing else does', () => {
     expect(store.getState().orders.length).toBe(orders + 1);
   });
   it('a line about a medicine is not a language request', async () => {
-    store.setLang('hi');
+    store.setLang('en');
     await conv.handleAsync('Dolo 650 hai kya');
-    expect(store.getState().lang).toBe('hi');
+    expect(store.getState().lang).toBe('en');
   });
 });
 

@@ -1,7 +1,7 @@
 // Replies, cards and the language helpers every part of the conversation uses.
 
 import { type Intent, type Payment } from '../domain/intents';
-import type { Medicine, Miss, Screen } from '../domain/types';
+import type { Lang, Medicine, Miss, Screen } from '../domain/types';
 import * as store from '../store/store';
 import type { Period } from '../domain/periods';
 
@@ -57,7 +57,40 @@ export const VIA_TEXT: Record<Via, { hi: string; en: string }> = {
 export type Spot = { kind: 'bill' | 'order' | 'customer' | 'supplier' | 'medicine' | 'screen'; id: string };
 
 // ---------- language helpers ----------
-export const lang = () => store.getState().lang;
+// ---------- the language the assistant talks in ----------
+// The screen's language is for the screen. The assistant answers in the language it was last spoken to in, as a
+// helper at the counter would: Hindi or Hinglish gets Hindi (which keeps the shop's English words: बिल, स्टॉक, UPI),
+// English gets English. A line asking for one ("Hindi mein baat kijiye") holds until another is asked for.
+let askedFor: Lang | null = null;
+let heardIn: Lang | null = null;
+/** The screen's language when the two above were set: changing it is a fresh choice, and both start again from it. */
+let screenWas: Lang | null = null;
+function sameScreen() {
+  const screen = store.getState().lang;
+  if (screenWas !== screen) { askedFor = null; heardIn = null; screenWas = screen; }
+}
+export const lang = (): Lang => { sameScreen(); return askedFor ?? heardIn ?? store.getState().lang; };
+/** "Hindi mein baat kijiye", "please speak in English": the replies stay in it, whatever the lines are in. */
+export function talkIn(l: Lang) { sameScreen(); askedFor = l; }
+/** A line said or typed to the assistant: its language, when it has one, is the next reply's. */
+export function heard(text: string) { sameScreen(); const l = lineLang(text); if (l) heardIn = l; }
+
+// Romanised Hindi words that English never uses. The shop's own nouns ("udhaar", "patte", "dawa", "goli") are said
+// in English sentences too ("take me to udhaar"), so only the small words and verbs count. "do", "me", "the" (थे), "he" (है) and "mile" (मिले) are English too, so
+// they are left out: they tell nothing.
+const HINDI_WORDS = new Set(['hai', 'hain', 'h', 'kya', 'kyaa', 'kitna', 'kitne', 'kitni', 'de', 'dedo', 'dena', 'dijiye', 'diya', 'diye', 'nahi', 'nahin', 'nhi', 'mein', 'ka', 'ki', 'ke', 'ko', 'se', 'aur', 'bhi', 'wala', 'wali', 'wale', 'chahiye', 'karo', 'kar', 'kardo', 'likh', 'likho', 'lo', 'haan', 'han', 'ji', 'bhaiya', 'bhai', 'tha', 'thi', 'raha', 'rahi', 'rahe', 'abhi', 'kal', 'aaj', 'kaun', 'kaunsa', 'konsa', 'kab', 'kahan', 'bolo', 'boliye', 'batao', 'bataiye', 'dikhao', 'daal', 'dal', 'daalo', 'wapas', 'hatao', 'hata', 'accha', 'acha', 'theek', 'thik', 'yeh', 'ye', 'woh', 'wo', 'isko', 'usko', 'iska', 'uska', 'iske', 'uske', 'sab', 'kuch', 'baat', 'kijiye', 'lijiye', 'mangwana', 'mangwa', 'bacha', 'bache', 'bachi', 'gaya', 'gayi', 'hua', 'hui', 'lekin', 'par', 'pe', 'jo', 'koi', 'kuchh', 'zara', 'na', 'mat', 'naam', 'bol', 'samjha', 'pucha', 'poocha', 'pooch', 'mila']);
+// English words that a Hindi line does not use on its own ("bill", "stock", "order", "ok" and "yes" are said in both).
+const ENGLISH_WORDS = new Set(['the', 'is', 'are', 'was', 'were', 'of', 'for', 'how', 'what', 'which', 'who', 'when', 'many', 'much', 'please', 'give', 'add', 'show', 'tell', 'put', 'remove', 'any', 'have', 'has', 'you', 'we', 'i', 'it', 'this', 'that', 'with', 'and', 'in', 'left', 'strips', 'tablets', 'customer', 'want', 'wants', 'need', 'needs', 'did', 'does', 'can', 'could', 'should', 'there', 'some', 'all', 'from', 'to', 'out', 'not', 'today', 'yesterday', 'paid', 'owes', 'speak', 'say', 'said', 'reply', 'talk', 'english', 'new', 'my', 'me', 'our', 'your', 'one', 'two', 'three']);
+/** The language a line is in: 'hi' for Hindi in any script or Hinglish, 'en' for English, null for a line with no
+ * telling word (a name, a number, "ok", "yes"). */
+export function lineLang(text: string): Lang | null {
+  if (/[\u0900-\u097F]/.test(text)) return 'hi';
+  const words = text.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  if (words.some((w) => HINDI_WORDS.has(w))) return 'hi';
+  // "one" and "two" alone are a quantity in either; with another English word they are English.
+  const english = words.filter((w) => ENGLISH_WORDS.has(w));
+  return english.length && english.some((w) => !['one', 'two', 'three', 'me', 'to', 'in'].includes(w)) ? 'en' : null;
+}
 export const L = (hi: string, en: string) => (lang() === 'hi' ? hi : en);
 export const reply = (hi: string, en: string, extra: Partial<Reply> = {}): Reply => ({ text: L(hi, en), buttons: [], ...extra });
 export const name = (m: Medicine) => (lang() === 'hi' ? m.nameHi : m.name);

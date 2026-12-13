@@ -12,7 +12,7 @@ beforeEach(async () => {
   store = await import('../src/store/store');
   conv = await import('../src/voice/conversation');
   await store.init();
-  store.setLang('hi');
+  store.setLang('hi'); (await import('../src/voice/say')).talkIn('hi');
 });
 const say = (t: string) => conv.handleAsync(t);
 /** A reply that ends the turn: no question, no buttons, so the mic goes off after it. */
@@ -33,7 +33,7 @@ describe('adding to a bill says only what was just added', () => {
     expect(r.buttons.map((b) => b.label)).toEqual(['नकद मिला', 'UPI से मिला', 'उधार में']);
   });
   it('English too', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     stockCrocin();
     await say('two strips dolo');
     const r = await say('one strip crocin 650');
@@ -99,7 +99,7 @@ describe('everyday lines get a helper\'s answer, not the menu', () => {
     expect(r.text).toMatch(/^गुड मॉर्निंग/);
   });
   it('English thanks and praise', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     expect((await say('thank you')).text).toBe('You\'re welcome.');
     expect((await say('great')).text).toBe('Thank you!');
   });
@@ -132,7 +132,7 @@ describe('screens open the way a helper hands something over, never "यह स�
     expect(r.text).not.toMatch(OLD);
   });
   it('English answers do too', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     for (const line of ['today sales', 'what is running low', 'who owes money', 'take me to reports']) expect((await say(line)).text).not.toMatch(OLD);
   });
 });

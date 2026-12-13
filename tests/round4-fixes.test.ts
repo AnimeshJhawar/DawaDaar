@@ -52,7 +52,7 @@ beforeEach(async () => {
   store = await import('../src/store/store');
   conv = await import('../src/voice/conversation');
   await store.init();
-  store.setLang('hi');
+  store.setLang('hi'); (await import('../src/voice/say')).talkIn('hi');
 });
 
 describe('a name alone, misheard or with its strength in words, gets the menu', () => {
@@ -83,7 +83,7 @@ describe('a payment the AI found without an amount', () => {
     const store = await import('../src/store/store');
     const conv = await import('../src/voice/conversation');
     await store.init();
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     const ask = async () => ({ kind: 'action', action: 'udhaar.pay', details: { customer: 'शर्मा जी' }, sure: true }) as never;
     const r = await conv.handleAsync('शर्मा जी का बकाया क्लियर हो गया पूरा', ask);
     expect(r.text).toContain('paid');

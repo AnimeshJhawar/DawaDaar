@@ -18,7 +18,7 @@ it.each(MESSY)('"%s"', async (line, want) => {
   const cat = await import('../src/domain/catalogue');
   const { normalize } = await import('../src/domain/match');
   await store.init();
-  store.setLang(/[ऀ-ॿ]/.test(line) || /\b(batao)\b/.test(line) ? 'hi' : 'en');
+  store.setLang(/[ऀ-ॿ]/.test(line) || /\b(batao)\b/.test(line) ? 'hi' : 'en'); (await import('../src/voice/say')).talkIn(/[ऀ-ॿ]/.test(line) || /\b(batao)\b/.test(line) ? 'hi' : 'en');
   const s = store.getState();
   const people = new Set([...s.customers, ...s.suppliers].flatMap((p) => normalize(p.name).split(' ')));
   const find = async (t: string, named?: boolean) => cat.findInCatalogue(normalize(t).split(' '), get, [], people, named);

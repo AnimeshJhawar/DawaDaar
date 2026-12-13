@@ -16,7 +16,7 @@ beforeEach(async () => {
   store = await import('../src/store/store');
   conv = await import('../src/voice/conversation');
   await store.init();
-  store.setLang('hi');
+  store.setLang('hi'); (await import('../src/voice/say')).talkIn('hi');
 });
 
 describe('a medicine in a multi-item line that the shop does not have is named, never dropped', () => {
@@ -44,7 +44,7 @@ describe('sending the bill to the customer', () => {
     await say('यूपीआई');
     await say('हाँ');
     expect(decodeURIComponent((await say('व्हाट्सएप पर भेज दो')).share ?? '')).toContain('Pan 40');
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     expect(decodeURIComponent((await say('send the bill')).share ?? '')).toContain('Pan 40');
   });
   it('the order list is still the order list', async () => {
@@ -61,7 +61,7 @@ describe('"what can you do"', () => {
     expect(r.again).toBe(true);
   });
   it('in English mode the answer is English', async () => {
-    store.setLang('en');
+    store.setLang('en'); (await import('../src/voice/say')).talkIn('en');
     const r = await say('what can you do');
     expect(r.text).toMatch(/bill/i);
     expect(r.text).toMatch(/credit/i); // English says Credit for उधार

@@ -8,12 +8,15 @@ import { beep, canListen, listenOnce, onVoiceStuck, speakAsync } from '../voice/
 import { canRecord, cloudListen, cloudSpeak, loadEngines, shopTerms, stopCloudSpeaking, voiceEngines, warmSpeech, watchVoice } from '../voice/cloud';
 import { getOwner } from '../data/profile';
 import { greetingText } from '../voice/greeting';
+import { lang as talkLang } from '../voice/say';
 import { addTurn, connectAssistant, resetTurns, say, setInterim, setNotice, setSpokenPart, setStatus, showReply } from './ui';
 import { logTurn } from './logTurn';
 import { createSpaceTalk } from './spaceTalk';
 
 let greeted = false;
-const lang = () => getState().lang;
+// The assistant's language: the one it was last spoken to in, or asked for, else the screen's (src/voice/say.ts). The
+// voice, the mic's own prompts and what the recogniser listens for all follow it.
+const lang = talkLang;
 const L = (hi: string, en: string) => (lang() === 'hi' ? hi : en);
 
 /** First open: a greeting by name. Later opens: "जी, बताइए, क्या करना है?". */

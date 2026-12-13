@@ -27,7 +27,7 @@ beforeEach(async () => {
   follow = await import('../src/voice/followups');
   await store.init();
   store.resetDemo();
-  store.setLang('hi');
+  store.setLang('hi'); (await import('../src/voice/say')).talkIn('hi');
   mem.resetContext();
 });
 
@@ -322,7 +322,7 @@ describe('when it is not a follow-up', () => {
 describe('every phrase, in both app languages', () => {
   it.each(['hi', 'en'] as const)('%s', async (lang) => {
     for (const p of follow.PHRASES.more) {
-      store.cancelBill(); mem.resetContext(); store.setLang(lang);
+      store.cancelBill(); mem.resetContext(); store.setLang(lang); (await import('../src/voice/say')).talkIn(lang);
       await say('दो पत्ते डोलो 650');
       await say(p);
       expect(bill(), p).toEqual(['dolo650 45 strip']);
