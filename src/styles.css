@@ -18,6 +18,8 @@
   --muted: #6b665c;
   --line: #e4dfd4;
   --danger: #b3261e;
+  /* What sits on the danger colour (the mic while it listens): white on the deep red, near-black on the light red of dark mode. */
+  --danger-ink: #ffffff;
   /* Small badges only: amber for expiring, blue for orders. */
   --amber: #a15c07;
   /* Text that names voice ("बोलिए" under the phone's mic): orange that reads on white. */
@@ -38,6 +40,7 @@
     --muted: #a5a197;
     --line: #2e322c;
     --danger: #ff8a80;
+    --danger-ink: #1d1b16;
     --amber: #f5b55c;
     --blue: #8fb4ff;
     --voice: #f5b55c;
@@ -55,6 +58,7 @@
     --muted: #a5a197;
     --line: #2e322c;
     --danger: #ff8a80;
+    --danger-ink: #1d1b16;
     --amber: #f5b55c;
     --blue: #8fb4ff;
     --voice: #f5b55c;
@@ -72,6 +76,7 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-danger: var(--danger);
+  --color-danger-ink: var(--danger-ink);
   --color-amber: var(--amber);
   --color-voice: var(--voice);
   --color-blue: var(--blue);

@@ -59,7 +59,7 @@ describe('a screen is opened and said as a helper would ("जी, ये रह�
   it('"आज की सेल्स कितनी हुई" opens Reports and says today\'s sales there', async () => {
     const r = await say('आज की सेल्स कितनी हुई');
     expect(r.nav).toBe('insights');
-    expect(r.text).toMatch(/^आज ₹[\d,]+ की सेल हुई, \d+ बिल।$/);
+    expect(r.text).toMatch(/^आज ₹[\d,]+ की सेल हुई, \d+ बिल।( सबसे ज़्यादा बिकी .+, ₹[\d,]+।)?$/);
   });
   it('"क्या एक्सपायर होने वाला है" opens Stock with the first three', async () => {
     const r = await say('कौन कौन सी दवा जल्दी एक्सपायर होने वाली है');

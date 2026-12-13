@@ -22,6 +22,14 @@ export function salesAnswer(period: Period): Reply {
   const s = store.getState();
   const { total, count } = salesSummary(billsIn(s.bills, periodRange(period)));
   const [hi, en] = PERIOD_WORDS[period];
+  // One day ("आज की सेल", "कल का हिसाब"): that day only, with what sold most that day, not a week of bars.
+  if (period === 'today' || period === 'yesterday') {
+    const top = topSellers(billsIn(s.bills, periodRange(period)), s.meds, 5);
+    const best = top[0] ? L(` सबसे ज़्यादा बिकी ${name(top[0].medicine)}, ${money(top[0].amount)}।`, ` Top seller: ${name(top[0].medicine)}, ${money(top[0].amount)}.`) : '';
+    return reply(`${hi} ${money(total)} की सेल हुई, ${count} बिल।${best}`, `${money(total)} in sales ${en}, from ${count} bills.${best}`, {
+      nav: 'insights', period, ...(top.length ? { card: { kind: 'chart', title: L(`${hi} सबसे ज़्यादा बिकी`, `Top sellers ${en}`), bars: top.map((x) => ({ label: name(x.medicine), value: x.amount })) } } : {}),
+    });
+  }
   const days = period === 'month' ? 30 : 7;
   const bars = Array.from({ length: days }, (_, k) => {
     const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (days - 1 - k));

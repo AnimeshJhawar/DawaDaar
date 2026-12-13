@@ -78,7 +78,7 @@ export default function Customer() {
           onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
           onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) void start(); }}
           onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') stop(); }}
-          className={`flex w-full select-none items-center justify-center gap-3 rounded-2xl py-6 text-lg font-bold ${recording ? 'bg-danger text-white' : 'bg-saffron text-saffron-ink'}`}
+          className={`flex w-full select-none items-center justify-center gap-3 rounded-2xl py-6 text-lg font-bold ${recording ? 'bg-danger text-danger-ink' : 'bg-saffron text-saffron-ink'}`}
         >
           <Mic size={28} /> {recording ? t('recording', lang) : t('holdToRecord', lang)}
         </button>

@@ -769,6 +769,7 @@ function byLabel(line: Line, labels: string[], refuses = false): number | null {
 
 /** Words that write a thing down: "note कर लो", "लिख लो", "डाल दो". */
 const NOTE_IT = N(['note', 'नोट', 'likh', 'लिख', 'likho', 'लिखो', 'likh lo', 'लिख लो', 'daal', 'डाल', 'dalo', 'डालो', 'write']);
+const SELF = N(['मुझे', 'mujhe', 'मुझको', 'mujhko', 'हमें', 'hame', 'hamein', 'humein', 'हमको', 'hamko', 'me', 'us']);
 /** Builds the intent for a line once the medicine match is known. */
 function withMedicine(line: Line, match: MedMatch, supplierSaid = false): Intent {
   const meds = namesAndPositions(match);
@@ -1314,7 +1315,8 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
   // "aaj ka brief do": a दो that ends the line is the verb, not two.
   const num = firstNumber(line);
   if ((line.has(W.brief) || line.has(W.hisab)) && (!num || (GIVE_WORD.has(line.tokens[num.at]) && num.at === line.size - 1))) {
-    const who = customerName(line);
+    // "मुझे आज का हिसाब", "हमें कल का हिसाब": me or us is the owner asking, never the name of a customer.
+    const who = customerName(line)?.split(' ').filter((w) => !SELF.includes(w)).join(' ') || null;
     // "कल का हिसाब", "is hafte ka hisaab": a day or a week is not a customer. Its sales, with no customer named.
     // Only when the name read is nothing but those time words: "pintu ka kal ka hisaab" is Pintu's.
     const timeOnly = !who || who.split(' ').every((w) => YESTERDAY.includes(w) || WEEK.includes(w) || MONTH.includes(w) || W.dayWords.includes(w));
