@@ -14,7 +14,11 @@ import { askQty, askText, confirm } from '../conversation';
 
 export function stockout(m: Medicine): Reply {
   const q = stockOf(m.id, store.getState().batches);
-  const done = () => reply(`${m.nameHi} का स्टॉक खत्म नोट किया।`, `Noted: ${m.name} is out of stock.`);
+  // Already on the order book: said, so the owner knows it is coming and does not order it twice.
+  const onOrder = () => store.getState().orders.some((o) => o.medicineId === m.id && o.status === 'open');
+  const done = () => (onOrder()
+    ? reply(`${m.nameHi} का स्टॉक खत्म नोट किया। पहले से ऑर्डर में है।`, `Noted: ${m.name} is out of stock. It is already on order.`)
+    : reply(`${m.nameHi} का स्टॉक खत्म नोट किया।`, `Noted: ${m.name} is out of stock.`));
   if (q === 0) { store.recordStockout(m.id, false); return done(); }
   return confirm(
     // The question names the medicine: the yes is to zeroing that one.

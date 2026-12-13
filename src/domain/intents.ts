@@ -767,6 +767,8 @@ function byLabel(line: Line, labels: string[], refuses = false): number | null {
   return scores.indexOf(top);
 }
 
+/** Words that write a thing down: "note कर लो", "लिख लो", "डाल दो". */
+const NOTE_IT = N(['note', 'नोट', 'likh', 'लिख', 'likho', 'लिखो', 'likh lo', 'लिख लो', 'daal', 'डाल', 'dalo', 'डालो', 'write']);
 /** Builds the intent for a line once the medicine match is known. */
 function withMedicine(line: Line, match: MedMatch, supplierSaid = false): Intent {
   const meds = namesAndPositions(match);
@@ -816,7 +818,10 @@ function withMedicine(line: Line, match: MedMatch, supplierSaid = false): Intent
   }
   // "खत्म है, ग्राहक लौट गया": the customer went without it.
   if (line.has(N(['laut gaya', 'लौट गया', 'laut gayi', 'लौट गई', 'laut gaye', 'लौट गए', 'chala gaya', 'चला गया', 'chale gaye', 'चले गए', 'khali haath', 'खाली हाथ', 'went back', 'left without'])) && !toldNot) return each((m) => ({ type: 'demand', medicine: m, sure }));
-  if (out && order) {
+  // "Crocin 650 stock out हो गई है, note कर लो, 3 पत्ते": out, with how many to get and a word to write it down, is
+  // the stock-out and an order of that many. Stock that came in ("खत्म हो गया था, 10 पत्ते आए") is not.
+  const countToGet = out && !order && line.has(NOTE_IT) && !arrivalSaid(line) && quantities(line, match).some((x) => x.qty !== null && !!x.unit);
+  if (out && (order || countToGet)) {
     const q = quantities(line, match).map((x) => (x.orQty ? { ...x, qty: null } : x));
     return { type: 'many', intents: meds.flatMap((x, i) => [{ type: 'stockout', medicine: x.medicine, sure } as Intent, { type: 'order.add', medicine: x.medicine, qty: q[i].qty } as Intent]) };
   }

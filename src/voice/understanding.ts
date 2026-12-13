@@ -144,9 +144,23 @@ const flatIntents = (i: Intent): Intent[] => (i.type === 'many' ? i.intents.flat
 const mentions = (i: Intent, m: Medicine) => flatIntents(i).some((x) => medicineOf(x)?.id === m.id);
 
 /** The line with a pronoun replaced by what was just discussed, when that reading is about it; else the line. */
+/** "5 पत्ते बिल में जोड़ दो" right after "एजिथ्राल 500 है क्या": a count and a place (the bill or the order book) with no
+ * medicine named is the medicine just talked about, as "इसके 5 पत्ते" already is. Only while that talk is fresh, only
+ * with a unit said, and only when the line then reads surely; else the line is left as said and asked about. */
+function countForTheOneTalkedAbout(text: string, tokens: string[], ctx: { meds: Medicine[]; customers: Customer[]; suppliers: Supplier[] }): string | null {
+  const { medicine } = recall();
+  if (!medicine || pointingIsCold()) return null;
+  const line = new Line(text);
+  if (!numbersSaid(text).length || !tokens.some((t) => !!unitOf(t)) || !(line.has(W.bill) || line.has(W.orderW))) return null;
+  if (findMedicine(tokens, ctx.meds).status !== 'none') return null;
+  const t = `${medicine.name} ${text}`;
+  const i = interpret(t, { ...ctx, pending: null });
+  const guess = flatIntents(i).some((x) => ('sure' in x && x.sure === false) || (x.type === 'bill.add' && x.items.some((it) => !it.sure)));
+  return mentions(i, medicine) && !guess ? t : null;
+}
 export function withPronouns(text: string, ctx: { meds: Medicine[]; customers: Customer[]; suppliers: Supplier[] }): string {
   const tokens = canon(text).split(' ');
-  if (!tokens.some((t) => PRONOUNS.some(([w]) => w === t))) return text;
+  if (!tokens.some((t) => PRONOUNS.some(([w]) => w === t))) return countForTheOneTalkedAbout(text, tokens, ctx) ?? text;
   // "register में डाल दो इसको": the order book or the bill? The pronoun is not filled in, so the AI or a question decides.
   if (tokens.some((t) => AMBIGUOUS_PLACE.has(t)) && !tokens.some((t) => CLEAR_PLACE.has(t))) return text;
   // "not that", "isko rehne do": a refusal points at nothing to do.
