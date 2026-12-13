@@ -81,7 +81,6 @@ expectation changed. Each follows a deliberate product change or fixes a flaw in
 | (this round) | miss-substitute.test.ts (the yes is answered at once) | the reply is "Dolo 650 added to the bill." without "Add Crocin 650 to the order book?" | Product change: no order question at the counter |
 | (this round) | breaking-round.test.ts ("दे दो", "डाल दो", "जोड़ दो", "करो" as a yes) | the yes puts Dolo 650 on the bill and no order question follows, instead of the reply asking "ऑर्डर में डालूं?" | Product change: no order question at the counter |
 | (this round) | hall.test.ts, review-v6.test.ts (the same sale said again) | the repeated line is followed by "हाँ" before the bill shows 4 strips | Product change: the same bill line said again within 20 seconds is asked about ("अभी जोड़ा था। एक बार और जोड़ूँ?") instead of added twice, since a recogniser sending it twice charged the customer double; the tests keep their intent (the owner's repeat is not lost as the app's own words) |
-| (this round) | relay.test.ts ("a Hindi shop asks Sarvam for hi-IN once") | a Hindi shop now asks Sarvam to auto-detect, and an answer in Urdu script is asked again as hi-IN | Product change: forcing hi-IN wrote English said on the Hindi screen in Devanagari |
 `;
 
 it('writes docs/test-cases.md', async () => {

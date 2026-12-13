@@ -295,18 +295,11 @@ describe('speech to text: Sarvam first, Groq Whisper when it fails', () => {
     expect(JSON.parse(String(r.body)).text).toBe('Customer ने Zincovit माँगा');
     expect((m.calls[1].init.body as FormData).get('language')).toBe('hi');
   });
-  it('a Hindi shop keeps auto-detect too, so English said there stays English (forcing hi-IN wrote it in Devanagari)', async () => {
-    const m = replying(sarvamOk('how much did I sell today'));
+  it('a Hindi shop asks Sarvam for hi-IN once (auto-detect gave Urdu script, "نقد" for नकद, seen live)', async () => {
+    const m = replying(sarvamOk('नकद'));
     const r = await hear(createHandler({ fetchImpl: m.fetchImpl, env: { SARVAM_API_KEY: 'sv' } }));
     expect(m.calls.filter((c) => c.url.includes('sarvam'))).toHaveLength(1);
-    expect((m.calls[0].init.body as FormData).get('language_code')).toBe('unknown');
-    expect(JSON.parse(String(r.body)).text).toBe('how much did I sell today');
-  });
-  it('a Hindi shop whose auto-detect answer comes back in Urdu script ("نقد" for नकद, seen live) is asked again as Hindi', async () => {
-    let n = 0;
-    const m = replying((url) => (url.includes('sarvam') ? new Response(JSON.stringify({ transcript: n++ === 0 ? 'نقد' : 'नकद' }), { status: 200 }) : undefined));
-    const r = await hear(createHandler({ fetchImpl: m.fetchImpl, env: { SARVAM_API_KEY: 'sv' } }));
-    expect((m.calls[1].init.body as FormData).get('language_code')).toBe('hi-IN');
+    expect((m.calls[0].init.body as FormData).get('language_code')).toBe('hi-IN');
     expect(JSON.parse(String(r.body)).text).toBe('नकद');
   });
   it('an English shop whose auto-detect answer comes back in Urdu script is asked again as Hindi', async () => {

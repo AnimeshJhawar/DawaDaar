@@ -9,7 +9,7 @@ import { canRecord, cloudListen, cloudSpeak, loadEngines, shopTerms, stopCloudSp
 import { getOwner } from '../data/profile';
 import { greetingText } from '../voice/greeting';
 import { lang as talkLang } from '../voice/say';
-import { addTurn, connectAssistant, resetTurns, say, setHeard, setInterim, setNotice, setSpokenPart, setStatus, showReply } from './ui';
+import { addTurn, connectAssistant, resetTurns, say, setInterim, setNotice, setSpokenPart, setStatus, showReply } from './ui';
 import { logTurn } from './logTurn';
 import { createSpaceTalk } from './spaceTalk';
 
@@ -45,7 +45,7 @@ export const assistant = createSession({
   listen: (onInterim) => {
     beep();
     const s = getState();
-    return useCloudEars() ? cloudListen(lang(), onInterim, shopTerms(s.meds), quickTurn, setHeard) : listenOnce(lang(), onInterim);
+    return useCloudEars() ? cloudListen(lang(), onInterim, shopTerms(s.meds), quickTurn) : listenOnce(lang(), onInterim);
   },
   canListen: () => canListen() || useCloudEars(),
   run: async (text) => {

@@ -29,8 +29,6 @@ export type UIState = {
   status: SessionStatus;
   turns: Turn[];
   interim: string;
-  /** The owner has stopped and the words are on their way to Sarvam: the helper shows it is working, not listening. */
-  heard: boolean;
   /** The screen answered, so the panel is a slim bar. */
   compact: boolean;
   /** Stock opened from Home's "Needs attention" starts on this filter. */
@@ -59,7 +57,7 @@ const shown = (): Turn[] => {
 /** How many activity entries there were when the owner's line began: newer ones were saved by it. */
 let savedFrom = Infinity;
 
-let ui: UIState = { screen: 'home', reply: null, form: null, tapList: false, notice: null, status: 'closed', turns: [], interim: '', heard: false, compact: false, saved: null, stockFilter: null, spokenPart: null, spot: null, reportPeriod: 'week', reportDay: null, ask: null };
+let ui: UIState = { screen: 'home', reply: null, form: null, tapList: false, notice: null, status: 'closed', turns: [], interim: '', compact: false, saved: null, stockFilter: null, spokenPart: null, spot: null, reportPeriod: 'week', reportDay: null, ask: null };
 /** The newest activity when the current turn began: anything newer was saved by its reply. */
 let turnMark: string | null = null;
 const lastActivity = () => getState().activity.at(-1);
@@ -73,9 +71,8 @@ export const setNotice = (notice: Notice) => set({ notice });
 export const closeForm = () => set({ form: null });
 export const openForm = (form: NonNullable<Reply['openForm']>) => set({ form, screen: 'stock' });
 export const setTapList = (tapList: boolean) => set({ tapList });
-export const setStatus = (status: SessionStatus) => set({ status, heard: false, ...(status === 'closed' ? { interim: '' } : {}) });
+export const setStatus = (status: SessionStatus) => set({ status, ...(status === 'closed' ? { interim: '' } : {}) });
 export const setInterim = (interim: string) => set({ interim });
-export const setHeard = () => set({ heard: true });
 /** A new opening: earlier lines stay, and the conversation goes on unless its customer is done (see chats.ts). */
 export const resetTurns = () => { turnMark = lastActivity()?.id ?? null; set({ interim: '', reply: null, notice: null, compact: false, saved: null, spokenPart: null, ask: null }); };
 /** 👍 / 👎 on a reply in the chat. */

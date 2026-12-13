@@ -292,7 +292,7 @@ export const QUICK_MS = 700;
  * quick: whether the words heard so far are a complete short turn ("हाँ", "नकद", "दूसरा", a screen, a question): then
  * the turn ends after QUICK_MS of quiet instead of QUIET_MS. The live words come from the browser's recognizer.
  */
-export function cloudListen(lang: Lang, onInterim: (t: string) => void, terms: string[], quick: (t: string) => boolean = () => false, onHeard: () => void = () => {}): { done: Promise<ListenResult>; stop(): void; cancel(): void } {
+export function cloudListen(lang: Lang, onInterim: (t: string) => void, terms: string[], quick: (t: string) => boolean = () => false): { done: Promise<ListenResult>; stop(): void; cancel(): void } {
   let state: 'live' | 'stop' | 'cancel' = 'live';
   /** Read through a function: stop() and cancel() change it while the turn is awaiting. */
   const now = () => state;
@@ -342,21 +342,12 @@ export function cloudListen(lang: Lang, onInterim: (t: string) => void, terms: s
       browser?.stop();
       if (now() === 'cancel') return { text: '', error: 'aborted' };
       const audio = await recorded;
+      const heard = browser ? await browser.done : { text: '', error: null };
       const spoke = how !== 'none';
-      const browserWords = async (): Promise<ListenResult> => (browser ? await browser.done : { text: '', error: null });
-      // Nothing loud was heard: the browser's words decide whether anything was said, so silence is not uploaded.
-      let heard: ListenResult | null = null;
-      if (!spoke) {
-        heard = await browserWords();
-        if (!heard.text) return { text: '', error: heard.error === 'network' ? 'network' : 'no-speech' };
-      }
-      onHeard();
-      // Sarvam gets the recording the moment it ends; the browser's words are only the fallback and are not waited for
-      // (some browsers take seconds to finish after stop()).
+      if (!spoke && !heard.text) return { text: '', error: heard.error === 'network' ? 'network' : 'no-speech' };
       const transcript = await transcribeAudio(audio, lang, terms);
       if (now() === 'cancel') return { text: '', error: 'aborted' };
-      if (!transcript?.trim()) heard ??= await browserWords();
-      const out = turnResult(spoke, heard ?? { text: '', error: null }, transcript, navigator.onLine !== false);
+      const out = turnResult(spoke, heard, transcript, navigator.onLine !== false);
       if (out.text) say(out.text);
       return out.text ? { ...out, audio } : out;
     } catch {

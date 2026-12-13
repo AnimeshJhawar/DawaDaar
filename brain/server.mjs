@@ -218,8 +218,9 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     const blob = new Blob([raw], { type });
     const file = /mp4|m4a|aac/.test(type) ? 'audio.mp4' : /wav/.test(type) ? 'audio.wav' : /ogg/.test(type) ? 'audio.ogg' : 'audio.webm';
     if (sarvamKey) {
-      // Every shop is auto-detected: forcing hi-IN on a Hindi screen wrote English speech in Devanagari. Left to guess,
-      // Saaras sometimes writes Hindi in Urdu script ("نقد" for नकद); that answer is asked again as hi-IN below.
+      // A Hindi shop is heard as Hindi (codemix still keeps English words): left to guess, Saaras sometimes wrote Urdu
+      // script ("نقد" for नकद). An English shop keeps auto-detect, so Hindi said there is still heard.
+      const hindi = new URLSearchParams(query || '').get('lang') === 'hi';
       const sarvam = async (language) => {
         const t0 = now();
         const form = new FormData();
@@ -235,8 +236,9 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
         return typeof d?.transcript === 'string' ? d.transcript.trim() : null;
       };
       try {
-        let text = await sarvam('unknown');
-        if (text && ARABIC_SCRIPT.test(text) && deadline - now() > 1500) text = await sarvam('hi-IN');
+        let text = await sarvam(hindi ? 'hi-IN' : 'unknown');
+        // An English-screen call that came back in Urdu script is asked again in Hindi (a Hindi call already was).
+        if (!hindi && text && ARABIC_SCRIPT.test(text) && deadline - now() > 1500) text = await sarvam('hi-IN');
         if (text !== null) return json(200, { text, engine: 'sarvam' });
       } catch (e) { log(`stt sarvam error ${e?.name ?? 'unknown'}`); }
     }
