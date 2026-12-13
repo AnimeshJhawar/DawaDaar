@@ -391,11 +391,12 @@ function planWrite(text: string, intent: Intent): Intent | null {
   const strengths = new Set(named.flatMap((m) => (m.name.match(/\d+/g) ?? []).map(Number)));
   const nums = numbersSaid(text).filter((n) => !strengths.has(n));
   const qtySaid = (x: { qty: number }) => nums.includes(x.qty);
-  // No quantity said: what is already ordered (said back, nothing changes), else its usual quantity from its usual supplier.
+  // No quantity said: what is already ordered (said back, nothing changes), else how many is asked (never filled in),
+  // for its usual supplier.
   const toOrder = (m: Medicine, qty: number | null): Intent => {
     const open = s.orders.find((o) => o.medicineId === m.id && o.status === 'open');
     const usual = s.suppliers.find((x) => x.id === m.defaultSupplierId)?.name;
-    return { type: 'order.add', medicine: m, qty: qty ?? open?.qty ?? m.reorderLevel, ...(qty === null && !open && usual ? { supplierName: usual } : {}) };
+    return { type: 'order.add', medicine: m, qty: qty ?? open?.qty ?? null, ...(qty === null && !open && usual ? { supplierName: usual } : {}) };
   };
   const strips = (m: Medicine, qty: number, unit: SaleUnit) => (unit === 'tablet' && m.unit === 'strip' ? Math.max(1, Math.round(qty / m.packSize)) : qty);
   if (target && !(intent.type === 'bill.add' && intent.items.some((x) => x.medicine.id !== target.id && qtySaid(x)))) {
@@ -428,16 +429,29 @@ function writeDown(text: string, intent: Intent, waiting: Step | null): Reply | 
     pending = null;
     const no = waiting.on({ type: 'no' }) ?? reply('', '');
     const next = pending as Step | null;
-    const r = merge(no, write(order));
-    if (next) { pending = next; return merge(r, next.ask()); }
-    return r;
+    return askAfter(merge(no, write(order)), next);
   }
   const order = planWrite(text, intent);
   if (!order) return null;
   const keep = waiting?.parse.kind === 'yesno' ? waiting : null;
-  const r = write(order);
-  if (keep && !pending) { pending = keep; return merge(r, keep.ask()); }
+  return askAfter(write(order), keep);
+}
+/** The question that was waiting ("बिल सेव कर दूं?") comes back once the write is done: at once, or after the order's
+ * own question ("कितने चाहिए?") is answered, so neither is lost. */
+function askAfter(r: Reply, next: Step | null): Reply {
+  if (!next) return r;
+  if (!pending) { pending = next; return merge(r, next.ask()); }
+  pending = thenAsk(pending, next);
   return r;
+}
+function thenAsk(step: Step, next: Step): Step {
+  const after = (out: Reply | null): Reply | null => {
+    if (!out) return out;
+    if (pending) { if (pending !== next) pending = thenAsk(pending, next); return out; }
+    pending = next;
+    return merge(out, next.ask());
+  };
+  return { ...step, on: (i) => after(step.on(i)), ...(step.qty ? { qty: (q, u) => after(step.qty!(q, u))! } : {}) };
 }
 // "ग्राहक डोलो मांग रहा है", "वो आदमी डोलो पूछ रहा था": someone asking for a medicine that is on the shelf. It is never
 // a missed sale. Asked now, it is offered for the bill after a yes; told as a story ("था"), only the stock is said.

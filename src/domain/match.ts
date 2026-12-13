@@ -273,6 +273,8 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
         if (tokens.slice(i, i + span).some((t, j) => SKIP.has(t) && !(i + j === 0 && START_OK.has(t)))) continue;
         // "आंटी को सर दर्द": a particle after a word ("को", "ke", "में") is grammar, never the first piece of a name.
         if (span > 1 && i > 0 && PARTICLE.has(tokens[i])) continue;
+        // "Sir, in case...": a form of address is never a piece of a name ("sir in" joined read as aspirin).
+        if (span > 1 && tokens.slice(i, i + span).some((t) => HONORIFICS.has(t))) continue;
         if (latin(joined).length <= 2 && !m.base.some((b) => normalize(b) === joined)) continue;
         const lj = latin(joined);
         for (const b of words) {

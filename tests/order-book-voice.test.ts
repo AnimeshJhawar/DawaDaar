@@ -20,8 +20,11 @@ const openOrder = (id: string) => store.getState().orders.find((o) => o.medicine
 const billed = (id: string) => store.getState().openBill.some((l) => l.medicineId === id);
 
 describe('"लिख लो" writes in the order book', () => {
-  it('"डोलो 650 लिख लेना" puts Dolo 650 in the order book at its usual quantity and usual supplier, not on the bill', async () => {
-    const r = await say('डोलो 650 लिख लेना');
+  it('"डोलो 650 लिख लेना" asks how many, then puts Dolo 650 in the order book with its usual supplier, not on the bill', async () => {
+    const q = await say('डोलो 650 लिख लेना');
+    expect(q.text).toMatch(/कितने/);
+    expect(openOrder('dolo650')).toBeUndefined();
+    const r = await say('20 पत्ते');
     expect(billed('dolo650')).toBe(false);
     const o = openOrder('dolo650');
     expect(o?.qty).toBe(med('dolo650').reorderLevel);
@@ -29,15 +32,20 @@ describe('"लिख लो" writes in the order book', () => {
     expect(r.text).toContain('ऑर्डर');
     expect(r.buttons.length).toBe(0);
   });
-  it('"shelcal likh lena yaar" asks nothing and writes Shelcal 500 in the order book', async () => {
-    const r = await say('shelcal likh lena yaar');
+  it('"shelcal likh lena yaar" asks how many, then writes Shelcal 500 in the order book', async () => {
+    const q = await say('shelcal likh lena yaar');
+    expect(q.text).toMatch(/कितने/);
+    expect(openOrder('shelcal500')).toBeUndefined();
+    const r = await say('6 पत्ते');
     expect(billed('shelcal500')).toBe(false);
-    expect(openOrder('shelcal500')?.qty).toBe(med('shelcal500').reorderLevel);
+    expect(openOrder('shelcal500')?.qty).toBe(6);
     expect(r.buttons.length).toBe(0);
   });
-  it('"dolo kitna hai" then "isko likh lo" writes Dolo in the order book', async () => {
+  it('"dolo kitna hai" then "isko likh lo" asks how many, then writes Dolo in the order book', async () => {
     await say('dolo 650 kitna hai');
-    await say('isko likh lo');
+    const q = await say('isko likh lo');
+    expect(q.text).toMatch(/कितने/);
+    await say('20 पत्ते');
     expect(billed('dolo650')).toBe(false);
     expect(openOrder('dolo650')).toBeTruthy();
   });
@@ -45,7 +53,9 @@ describe('"लिख लो" writes in the order book', () => {
     await say('क्रोसिन 650 नहीं है');
     await say('हाँ');
     expect(billed('dolo650')).toBe(true);
-    await say('इसको लिख लेना');
+    const q = await say('इसको लिख लेना');
+    expect(q.text).toMatch(/कितने/);
+    await say('10 पत्ते');
     expect(openOrder('crocin650')).toBeTruthy();
     expect(openOrder('dolo650')).toBeUndefined();
   });
@@ -62,9 +72,12 @@ describe('"लिख लो" writes in the order book', () => {
     expect(openOrder('dolo650')?.qty).toBe(5);
     expect(billed('dolo650')).toBe(false);
   });
-  it('"X मंगवाना है" uses the usual quantity without asking', async () => {
-    const r = await say('टेल्मा 40 मंगवाना है');
-    expect(openOrder('telma40')?.qty).toBe(med('telma40').reorderLevel);
+  it('"X मंगवाना है" asks how many, then orders that many', async () => {
+    const q = await say('टेल्मा 40 मंगवाना है');
+    expect(q.text).toMatch(/कितने/);
+    expect(openOrder('telma40')).toBeUndefined();
+    const r = await say('6 पत्ते');
+    expect(openOrder('telma40')?.qty).toBe(6);
     expect(r.buttons.length).toBe(0);
   });
   it('"बिल में लिख लो" is still the bill, and credit "लिख लो" is still credit', async () => {
@@ -109,19 +122,25 @@ describe('the medicine just talked about, and today\'s misses', () => {
 });
 
 describe('review: lines around a bill, a payment and a miss', () => {
-  it('"टेल्मा 40 लिख लो" right after a paid bill writes the order book and keeps the save question', async () => {
+  it('"टेल्मा 40 लिख लो" right after a paid bill asks how many, writes the order book and keeps the save question', async () => {
     await say('डोलो 650 दो पत्ते');
     await say('नकद');
     const before = store.getState().openBill.map((l) => l.medicineId);
-    const r = await say('टेल्मा 40 लिख लो');
-    expect(openOrder('telma40')?.qty).toBe(med('telma40').reorderLevel);
+    const q = await say('टेल्मा 40 लिख लो');
+    expect(q.text).toMatch(/कितने/);
+    const r = await say('6 पत्ते');
+    expect(openOrder('telma40')?.qty).toBe(6);
     expect(store.getState().openBill.map((l) => l.medicineId)).toEqual(before);
     expect(r.text).toMatch(/सेव/);
   });
-  it('two medicines in one line are each written at their usual quantity', async () => {
-    await say('डोलो 650 और टेल्मा 40 लिख लो');
-    expect(openOrder('dolo650')?.qty).toBe(med('dolo650').reorderLevel);
-    expect(openOrder('telma40')?.qty).toBe(med('telma40').reorderLevel);
+  it('two medicines in one line: each is asked how many, then written', async () => {
+    const q1 = await say('डोलो 650 और टेल्मा 40 लिख लो');
+    expect(q1.text).toMatch(/कितने/);
+    const q2 = await say('20 पत्ते');
+    expect(q2.text).toMatch(/कितने/);
+    await say('6 पत्ते');
+    expect(openOrder('dolo650')?.qty).toBe(20);
+    expect(openOrder('telma40')?.qty).toBe(6);
   });
   it('"उसका 40 जमा लिख लो" after a medicine question is not an order', async () => {
     await say('dolo 650 kitna hai');
@@ -132,7 +151,9 @@ describe('review: lines around a bill, a payment and a miss', () => {
     await say('क्रोसिन 650 नहीं है');
     await say('नहीं');
     await say('टेल्मा 40 एक पत्ता');
-    await say('इसको लिख लेना');
+    const q = await say('इसको लिख लेना');
+    expect(q.text).toMatch(/कितने/);
+    await say('6 पत्ते');
     expect(openOrder('telma40')).toBeTruthy();
     expect(openOrder('crocin650')).toBeUndefined();
   });
@@ -140,13 +161,17 @@ describe('review: lines around a bill, a payment and a miss', () => {
     await say('dolo 650 kitna hai');
     await say('क्रोसिन 650 नहीं है');
     await say('नहीं');
-    await say('इसको लिख लेना');
+    const q = await say('इसको लिख लेना');
+    expect(q.text).toMatch(/कितने/);
+    await say('10 पत्ते');
     expect(openOrder('crocin650')).toBeTruthy();
     expect(openOrder('dolo650')).toBeUndefined();
   });
   it('"नहीं, इसको लिख लेना" to the alternative declines it and writes the missed medicine', async () => {
     await say('क्रोसिन 650 नहीं है');
-    await say('नहीं, इसको लिख लेना');
+    const q = await say('नहीं, इसको लिख लेना');
+    expect(q.text).toMatch(/कितने/);
+    await say('10 पत्ते');
     expect(openOrder('crocin650')).toBeTruthy();
     expect(billed('dolo650')).toBe(false);
   });

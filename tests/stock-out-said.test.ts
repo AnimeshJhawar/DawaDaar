@@ -36,7 +36,8 @@ describe('"stock out" said of a medicine', () => {
     });
   }
   it('says when it is already on order', async () => {
-    await say('क्रोसिन 650 लिख लेना');
+    expect((await say('क्रोसिन 650 लिख लेना')).text).toMatch(/कितने/);
+    await say('10 पत्ते');
     expect(openOrder('Crocin 650')).toBeTruthy();
     const r = await say('Crocin 650 stock out हो गई है, note कर लो');
     expect(r.text).toContain('स्टॉक खत्म नोट किया');
@@ -84,7 +85,8 @@ describe('"stock out" with how many to get', () => {
     });
   }
   it('already on order: the stock-out is noted, and changing the order count is asked first', async () => {
-    await say('क्रोसिन 650 लिख लेना');
+    expect((await say('क्रोसिन 650 लिख लेना')).text).toMatch(/कितने/);
+    await say('10 पत्ते');
     const was = openOrder('Crocin 650')!.qty;
     const r = await say('Crocin 650 stock out हो गई है, note कर लो, 3 पत्ते।');
     expect(store.getState().stockouts.length).toBe(1);

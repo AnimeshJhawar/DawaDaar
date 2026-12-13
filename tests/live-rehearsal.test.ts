@@ -47,7 +47,8 @@ describe('the live rehearsal', () => {
     const alt = conv.tapPress(miss.intent);
     expect(alt.text).toContain('डोलो 650 है');
     await conv.handleAsync('हाँ', none);
-    await conv.handleAsync('इसको लिख लेना', none);
+    expect((await conv.handleAsync('इसको लिख लेना', none)).text).toMatch(/कितने/);
+    await conv.handleAsync('10 पत्ते', none);
     const open = store.getState().orders.filter((o) => o.status === 'open');
     expect(open.find((o) => o.medicineId === 'crocin650')?.supplierId).toBe('s-aastha');
     expect(open.some((o) => o.medicineId === 'dolo650')).toBe(false);
@@ -88,7 +89,8 @@ describe('after the review', () => {
     await conv.handleAsync('क्रोसिन 650 नहीं है', none);
     await conv.handleAsync('नहीं', none);
     await conv.handleAsync('डोलो 650 कितना है', none);
-    await conv.handleAsync('इसको लिख लेना', none);
+    expect((await conv.handleAsync('इसको लिख लेना', none)).text).toMatch(/कितने/);
+    await conv.handleAsync('20 पत्ते', none);
     const open = store.getState().orders.filter((o) => o.status === 'open').map((o) => o.medicineId);
     expect(open).toContain('dolo650');
     expect(open).not.toContain('crocin650');
@@ -98,11 +100,14 @@ describe('after the review', () => {
 describe('slips at the counter, found trying to break the demo', () => {
   const crocinOpen = () => store.getState().orders.filter((o) => o.medicineId === 'crocin650' && o.status === 'open');
   const billQty = () => store.getState().openBill.reduce((n, l) => n + l.qty, 0);
-  it.each(['इसको लिख दो', 'isko likh do', 'इसको लिख ले', 'isko likh le', 'इसको लिख लें', 'इसको लिख लेंगे'])('"%s" after the miss writes the missed medicine in the order book, and leaves the bill alone', async (v) => {
+  it.each(['इसको लिख दो', 'isko likh do', 'इसको लिख ले', 'isko likh le', 'इसको लिख लें', 'इसको लिख लेंगे'])('"%s" after the miss asks how many, then writes the missed medicine in the order book and leaves the bill alone', async (v) => {
     await conv.handleAsync('क्रोसिन 650 नहीं है', none);
     await conv.handleAsync('हाँ', none);
     const bill = billQty();
-    const r = await conv.handleAsync(v, none);
+    const q = await conv.handleAsync(v, none);
+    expect(q.text).toMatch(/कितने/);
+    expect(crocinOpen()).toEqual([]);
+    const r = await conv.handleAsync('10 पत्ते', none);
     expect(r.text).toContain('क्रोसिन 650, 10 पत्ते Aastha Medicos से ऑर्डर में डाले');
     expect(crocinOpen().map((o) => o.qty)).toEqual([10]);
     expect(billQty()).toBe(bill);
@@ -149,7 +154,8 @@ describe('the demo as the live speech-to-text wrote it on 12 Dec', () => {
   it('"Crocin 650 नहीं है।", "हाँ।", "इसको लिख लेना।" run the demo', async () => {
     expect((await conv.handleAsync('Crocin 650 नहीं है।', none)).text).toContain('क्रोसिन 650, मिस नोट किया');
     expect((await conv.handleAsync('हाँ।', none)).text).toBe('डोलो 650 बिल में जोड़ा।');
-    expect((await conv.handleAsync('इसको लिख लेना।', none)).text).toContain('क्रोसिन 650, 10 पत्ते Aastha Medicos से ऑर्डर में डाले');
+    expect((await conv.handleAsync('इसको लिख लेना।', none)).text).toMatch(/कितने/);
+    expect((await conv.handleAsync('10 पत्ते', none)).text).toContain('क्रोसिन 650, 10 पत्ते Aastha Medicos से ऑर्डर में डाले');
   });
   it('"Crocin 650 नहीं है, Dolo 650 दे दूँ?" notes the Crocin miss and offers Dolo', async () => {
     const r = await conv.handleAsync('Crocin 650 नहीं है, Dolo 650 दे दूँ?', none);
