@@ -5,7 +5,7 @@ import { useAppState } from '../store/store';
 import { ChatCard } from './cards';
 import PastChats from './History';
 import PlayLine from './PlayLine';
-import { useTheme } from './theme';
+import { Helper } from './Helper';
 import { assistant } from './voiceSession';
 import { VIA_TEXT, type Via } from '../voice/say';
 import { REASON_TEXT } from '../domain/feedback';
@@ -18,7 +18,6 @@ const STATUS_KEY: Record<string, Key> = { listening: 'stListening', speaking: 's
 export default function Assistant() {
   const lang = useAppState((s) => s.lang);
   const ui = useUI();
-  const theme = useTheme();
   const [text, setText] = useState('');
   const [showType, setShowType] = useState(false);
   /** Looking back at past conversations, in place of the one going on. */
@@ -97,9 +96,9 @@ export default function Assistant() {
 
   return (
     <section role="dialog" aria-label={t('talkTo', lang)} className="fixed inset-x-0 bottom-0 z-40 flex max-h-[70dvh] flex-col rounded-t-3xl pb-[env(safe-area-inset-bottom)] lg:pb-0 border border-line bg-card shadow-[0_-8px_30px_rgba(0,0,0,0.18)] lg:inset-x-auto lg:bottom-6 lg:right-6 lg:max-h-[78vh] lg:w-[420px] lg:rounded-3xl">
-      {/* Two people talking: DawaDaar, with the logo, on the left; the owner on the right. */}
+      {/* Two people talking: DawaDaar's helper on the left; the owner on the right. */}
       <header className="flex items-center gap-3 border-b border-line px-4 py-2.5">
-        <img src={theme === 'dark' ? '/brand/mark-dark.png' : '/brand/mark-light.png'} alt="" width={36} height={36} className="h-9 w-9 shrink-0 rounded-full border border-line" />
+        <Helper lang={lang} face className="h-10 w-9 shrink-0" />
         <span className="min-w-0 flex-1">
           <span className="block font-bold leading-tight">{t(past ? 'history' : 'assistantName', lang)}</span>
           <span className={`flex items-center gap-1.5 text-sm text-muted ${past ? 'sr-only' : ''}`} aria-live="polite">
@@ -126,7 +125,7 @@ export default function Assistant() {
             <div key={i}>
             {turn.first && <p className="my-2 text-center text-xs text-muted"><span className="rounded-full bg-bg px-3 py-1">{t('conversation', lang)}, {new Date(turn.first).toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></p>}
             <div className={`flex items-end gap-2 ${app ? '' : 'flex-row-reverse'}`}>
-              {app && <img src={theme === 'dark' ? '/brand/mark-dark.png' : '/brand/mark-light.png'} alt="" width={28} height={28} className={`h-7 w-7 shrink-0 rounded-full border border-line ${first ? '' : 'invisible'}`} />}
+              {app && <Helper lang={lang} face className={`h-8 w-7 shrink-0 ${first ? '' : 'invisible'}`} />}
               <div className={`min-w-0 max-w-[85%] ${app ? '' : 'text-right'}`}>
                 {first && <p className="mb-0.5 px-1 text-xs font-semibold text-muted">{app ? t('assistantName', lang) : t('you', lang)}</p>}
                 <div className={`rounded-2xl px-3 py-2 text-left leading-snug ${app ? 'rounded-bl-md bg-green/10 text-lg font-semibold' : 'ml-auto inline-block rounded-br-md bg-saffron/20'}`}>

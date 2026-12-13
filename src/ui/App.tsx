@@ -31,6 +31,7 @@ import { openAssistant } from './voiceSession';
 import { toggleTheme, useTheme } from './theme';
 import { ProfileChip } from './Profile';
 import { ScreenSpot } from './Spot';
+import { Helper } from './Helper';
 
 // The desktop menu; the phone bar is Home, Bill, the mic, the order book and Credit. Stock, Settings and Help sit in the
 // avatar menu (stock questions work by voice, and low and out-of-stock items show in the order book).
@@ -109,6 +110,10 @@ export default function App() {
         </button>
         <nav className="mt-4 flex-1 space-y-1">{NAV.map(navButton)}</nav>
         <button onClick={() => setScreen('help')} className={`flex items-center gap-3 rounded-xl px-3 py-2 font-semibold ${ui.screen === 'help' ? 'bg-green/10 text-green' : 'text-muted hover:bg-bg'}`}><CircleHelp size={20} />{t('help', lang)}</button>
+        {/* The helper, at his shelves in the corner: the brand's face. Tapping him opens the chat, like the card above. */}
+        <button onClick={openAssistant} aria-label={t('talkTo', lang)} title={t('talkTo', lang)} className="-mx-4 -mb-4 mt-3 flex justify-center transition hover:-translate-y-0.5">
+          <Helper lang={lang} className="h-44 w-[152px] [@media(max-height:800px)]:h-28 [@media(max-height:800px)]:w-[97px] [@media(max-height:700px)]:hidden" />
+        </button>
       </aside>
 
       <main className="min-w-0 pb-[calc(10rem+env(safe-area-inset-bottom))] lg:pb-28">
