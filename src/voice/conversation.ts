@@ -728,6 +728,8 @@ function helperReply(text: string): Reply | null {
   return null;
 }
 
+/** A lookup that changes nothing, and the screen it is the answer of. */
+const LOOKUP_SCREEN: Partial<Record<Intent['type'], Screen>> = { 'order.list': 'orders', 'ask.stockAll': 'stock', 'ask.expiry': 'stock', 'ask.udhaarAll': 'udhaar', 'ask.sales': 'insights', brief: 'insights' };
 /** Words for "a medicine" that name none ("ये दवा", "this medicine"). */
 const GENERIC_MEDICINE = N(['दवा', 'दवाई', 'dawa', 'dava', 'dawai', 'davai', 'medicine', 'मेडिसिन', 'goli', 'गोली']);
 const HINDI = new Set(['hindi', 'हिंदी', 'हिन्दी'].map(canon));
@@ -941,6 +943,15 @@ async function secondLook(text: string, intent: Intent, ask: (r: RouteReq) => Pr
   // Opening a screen is less than an answer that changes nothing ("Aastha Medicos का ऑर्डर" read as "open orders"):
   // the rules' answer stands, and nothing is asked.
   if (theirs?.intent?.type === 'nav' && !mine.changes) { via = 'agreed'; return null; }
+  // ...and the other way round: "ऑर्डर बुक दिखाओ" read by the rules as opening Orders and by the reader as the order
+  // book itself. The lookup on that same screen answers, without asking (both changed nothing either way).
+  if (intent.type === 'nav' && theirs?.intent && !theirs.changes && LOOKUP_SCREEN[theirs.intent.type] === intent.screen) {
+    via = 'reader';
+    pending = null;
+    queue = [];
+    wanted = null;
+    return theirs.run();
+  }
   if (flag === 'every' && theirs && !full && !mine.changes && theirs.changes && !namedInLine(theirs, text)) return null;
   if (!theirs) {
     // It read another action, but one that cannot be done as said (the medicine was not named, what "the same" meant
@@ -1889,7 +1900,8 @@ function routeOnce(i: Intent): Reply {
       const note = L(`${i.medicine.nameHi}, मिस नोट किया। आज ${n} बार।`, `${i.medicine.name}, noted as missed. ${n} today.`);
       // What was given in its place was already said: kept as the alternative taken, and not offered again.
       if (i.given) { store.noteSubstitute(d.id, i.given.id, true); return reply(note, note); }
-      return prefix(note, afterShort(i.medicine, i.medicine.packSize, d.id, () => reply('', ''), true));
+      // Declined, the miss still stands, and is said so (live on 13 Dec a typed "रद्द" got an empty reply).
+      return prefix(note, afterShort(i.medicine, i.medicine.packSize, d.id, (sub) => (sub ? reply('', '') : reply('ठीक है, सिर्फ़ मिस नोट किया।', 'OK, only the miss is noted.')), true));
     });
     case 'stockout': return ifSure(i.medicine, i.sure, () => stockout(i.medicine));
     case 'stockin': {

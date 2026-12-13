@@ -71,3 +71,25 @@ describe("a supplier's order", () => {
     expect(nav?.ask()).toBe('ऑर्डर स्क्रीन खोलूँ?');
   });
 });
+
+describe('declining the same-salt offer after a miss', () => {
+  it.each(['रद्द', 'नहीं', 'cancel'])('"%s" says the miss stays noted, never an empty reply', async (t) => {
+    const r1 = await conv.handleAsync('क्रोसिन 650 नहीं है');
+    expect(r1.text).toMatch(/डोलो 650 है, वो दे दूं\?/);
+    const r = await conv.handleAsync(t);
+    expect(r.text.trim()).not.toBe('');
+    expect(r.text).toMatch(/मिस नोट/);
+    expect(store.getState().openBill.length).toBe(0);
+  });
+});
+
+describe('a lookup read two ways, once as opening its screen', () => {
+  it('"ऑर्डर बुक दिखाओ" shows the order book whichever side read "open the orders screen"', async () => {
+    for (const side of ['rules', 'ai'] as const) {
+      const reading = side === 'ai' ? { kind: 'action', action: 'nav', details: { screen: 'orders' }, sure: true } : { kind: 'action', action: 'order.list', details: {}, sure: true };
+      const r = await conv.handleAsync('ऑर्डर बुक दिखाओ', ai({ 'ऑर्डर बुक दिखाओ': reading }));
+      expect(r.text).not.toMatch(/ या /);
+      conv.endConversation();
+    }
+  });
+});
