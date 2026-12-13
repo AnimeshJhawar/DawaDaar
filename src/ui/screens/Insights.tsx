@@ -23,7 +23,8 @@ export default function Insights() {
   const s = useAppState((x) => x);
   // Shared with the voice: "पिछले 7 दिन में कितना धंधा हुआ" opens Reports on 7 days.
   const { reportPeriod: period, reportDay: day } = useUI();
-  const [calendar, setCalendar] = useState(false);
+  // Reports lands on the month calendar (each day's sales); the button swaps it for the bar chart.
+  const [calendar, setCalendar] = useState(true);
   const setPeriod = setReportPeriod;
   const lang = s.lang;
   const hi = lang === 'hi';
@@ -111,7 +112,6 @@ export default function Insights() {
   return (
     <div className="space-y-4">
       {top_}
-      {calendar && <DayCalendar bills={s.bills} selected={null} onPick={pick} hi={hi} />}
 
       <section className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line md:grid-cols-5">
         {kpis.map((k, i) => (
@@ -132,6 +132,7 @@ export default function Insights() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
+        {calendar ? <div className="min-w-0 lg:col-span-2"><DayCalendar bills={s.bills} selected={null} onPick={pick} hi={hi} /></div> : (
         <section className="min-w-0 rounded-2xl border border-line bg-card p-4 lg:col-span-2">
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="text-lg font-bold">{single ? L('घंटे के हिसाब से सेल', 'Sales by hour') : L('दिन के हिसाब से सेल', 'Sales by day')}</h2>
@@ -144,6 +145,7 @@ export default function Insights() {
           </p>
           <SalesChart bars={bars} values={period === 'week'} />
         </section>
+        )}
 
         <section className="rounded-2xl border border-line bg-card p-4">
           <h2 className="mb-3 text-lg font-bold">{L('पैसे कैसे आए', 'How people paid')}</h2>
