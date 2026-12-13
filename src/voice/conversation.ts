@@ -444,14 +444,28 @@ function askAfter(r: Reply, next: Step | null): Reply {
   pending = thenAsk(pending, next);
   return r;
 }
+/** What comes once this reply's own question (if any) is answered: "and send it" after "how many?". */
+function thenDo(r: Reply, next: () => Reply): Reply {
+  if (!pending) return merge(r, next());
+  pending = chainAfter(pending, (out) => merge(out, next()));
+  return r;
+}
+/** The waiting question comes back once this one is answered. */
 function thenAsk(step: Step, next: Step): Step {
+  return chainAfter(step, (out) => { pending = next; return merge(out, next.ask()); });
+}
+/** A question whose answer is followed by done(), once no further question of its own is left (a step asked again
+ * keeps the one wrapper, so done() runs once). */
+const chained = new WeakSet<Step>();
+function chainAfter(st: Step, done: (out: Reply) => Reply): Step {
   const after = (out: Reply | null): Reply | null => {
     if (!out) return out;
-    if (pending) { if (pending !== next) pending = thenAsk(pending, next); return out; }
-    pending = next;
-    return merge(out, next.ask());
+    if (pending) { if (!chained.has(pending)) pending = chainAfter(pending, done); return out; }
+    return done(out);
   };
-  return { ...step, on: (i) => after(step.on(i)), ...(step.qty ? { qty: (q, u) => after(step.qty!(q, u))! } : {}) };
+  const w: Step = { ...st, on: (i) => after(st.on(i)), ...(st.qty ? { qty: (q, u) => after(st.qty!(q, u))! } : {}) };
+  chained.add(w);
+  return w;
 }
 // "ग्राहक डोलो मांग रहा है", "वो आदमी डोलो पूछ रहा था": someone asking for a medicine that is on the shelf. It is never
 // a missed sale. Asked now, it is offered for the bill after a yes; told as a story ("था"), only the stock is said.
@@ -1030,6 +1044,8 @@ let lineIntent: Intent['type'] | null = null;
 export const lastIntent = (): Intent['type'] | null => lineIntent;
 /** A sale said as one: the bill, giving, a customer. */
 const SET_VERB = new Set(['कर', 'kar'].map(canon));
+/** "भेज दो": sending to the supplier, not giving to a customer. */
+const SEND_VERB = new Set(['भेज', 'bhej', 'send'].map(canon));
 const SALE_WORDS = new Set(['बिल', 'bill', 'दे', 'de', 'दो', 'देना', 'dena', 'दीजिए', 'give', 'him', 'her', 'ग्राहक', 'grahak', 'customer', 'उसे', 'use', 'को', 'ko', 'बेच', 'sell'].map(canon));
 onContextEnd(() => { lastAsked = null; lastSales = false; talkOffBill = false; missedHere = null; });
 /** The line that raised it, and the two questions' own words: the medicines and customers they are about. */
@@ -1057,12 +1073,26 @@ function aboutTwoWay(i: Intent): boolean {
   return s.meds.some((m) => json.includes(`"id":"${m.id}"`) && (twoWayText.includes(m.name) || twoWayText.includes(m.nameHi)))
     || s.customers.some((c) => json.includes(JSON.stringify(c.name).slice(1, -1)) && twoWayText.includes(c.name));
 }
+/** The two options' words. Two sales of the same medicines that differ only in some counts ("Pan 40 2 strips" or
+ * "Pan 40 2 tablets") are asked about those medicines only, not read out twice in full. */
+export function twoWayLabels(a: Reading, b: Reading): string[] {
+  const full = [a, b].map((o) => o.ask().replace(/[?？]\s*$/, ''));
+  const x = a.intent, y = b.intent;
+  if (x?.type !== 'bill.add' || y?.type !== 'bill.add' || (x.customerName ?? '') !== (y.customerName ?? '')) return full;
+  const ids = (l: typeof x.items) => l.map((i) => i.medicine.id).sort().join();
+  if (ids(x.items) !== ids(y.items) || new Set(x.items.map((i) => i.medicine.id)).size !== x.items.length) return full;
+  const base = (i: (typeof x.items)[number]) => toBase(i.medicine, i.qty, i.unit);
+  const differ = x.items.filter((i) => base(i) !== base(y.items.find((j) => j.medicine.id === i.medicine.id)!)).map((i) => i.medicine.id);
+  if (!differ.length) return full;
+  const say = (l: typeof x.items) => differ.map((id) => l.find((i) => i.medicine.id === id)!).map((i) => `${name(i.medicine)} ${qtyLabel(i.medicine, base(i))}`).join(', ');
+  return [say(x.items), say(y.items)];
+}
 function either(a: Reading, b: Reading): Reply {
   const options = [a, b];
   twoWayLine = canon(heard);
   // Whether the line pointed ("उसका") is still true when one of its readings is picked later.
   const linePointed = pointed;
-  const labels = () => options.map((o) => o.ask().replace(/[?？]\s*$/, ''));
+  const labels = () => twoWayLabels(a, b);
   twoWayText = labels().join(' ');
   const step: Step = {
     parse: { kind: 'pick', labels: labels() },
@@ -1272,7 +1302,7 @@ async function readLine(text: string, ask?: (r: RouteReq) => Promise<Routed | Un
   // After an order, "थायरोनॉर्म की भी तीन बोतल", "उसके भी पांच पत्ते लिख लो": more for the order book, not a sale.
   const heardWords = canon(text).split(' ');
   // "जोड़ दो", "लिख दो" write it down and "3 पत्ते कर दो" sets a number ("make it 3"): the "दो" there is not "give".
-  const saleSaid = heardWords.some((w, i) => SALE_WORDS.has(w) && !(['दो', 'do'].map(canon).includes(w) && (WRITE_VERB.has(heardWords[i - 1]) || SET_VERB.has(heardWords[i - 1]))));
+  const saleSaid = heardWords.some((w, i) => SALE_WORDS.has(w) && !(['दो', 'do'].map(canon).includes(w) && (WRITE_VERB.has(heardWords[i - 1]) || SET_VERB.has(heardWords[i - 1]) || SEND_VERB.has(heardWords[i - 1]))));
   const plainAdd = intent.type === 'bill.add' && !intent.customerName && !s.openBill.length && intent.items.every((x) => x.sure) && !saleSaid;
   const alsoSaid = heardWords.some((w) => ALSO_ORDER.has(w));
   // "and 6 strips of Okacet", "aur dolo 650 teen patte" right after an order: more for the order book, or a sale? Asked.
@@ -1312,6 +1342,16 @@ async function readLine(text: string, ask?: (r: RouteReq) => Promise<Routed | Un
       return { type: 'order.add', medicine: x.medicine, qty: q !== null && more ? q + (open(x.medicine.id)?.qty ?? 0) : q };
     });
     const all: Intent = orders.length === 1 ? orders[0] : { type: 'many', intents: orders };
+    // "Crocin 650 add करो और भेज दो" after the order book: into the order (how many is asked when not said), then that
+    // line sent to its supplier.
+    if (toOrderAsked && orders.length === 1 && heardWords.some((w) => SEND_VERB.has(w)) && intent.type === 'bill.add') {
+      const m = intent.items[0].medicine;
+      const strength = (m.name.match(/\d+/g) ?? []).map(Number);
+      const counted = numbersSaid(text).some((n) => !strength.includes(n));
+      pending = null;
+      const first = press(counted ? all : { type: 'order.add', medicine: m, qty: null, ...(open(m.id) ? {} : { supplierName: s.suppliers.find((x) => x.id === m.defaultSupplierId)?.name }) });
+      return quick(thenDo(first, () => orderList(undefined, m)));
+    }
     // An order already open for it is read back by the order flow itself ("पहले 5, अब 10 कर दूं?"), so it is not asked twice.
     if (toOrder || intent.items.every((x) => open(x.medicine.id))) return quick(press(all));
     const said = intent.items.map((x) => `${name(x.medicine)} ${x.qty}`).join(', ');

@@ -271,6 +271,12 @@ function together(given: (Reading | null)[]): Reading | null {
   if (all.length === 1) return all[0];
   const intents = all.map((r) => r.intent);
   if (!intents.every((i): i is Intent => !!i)) return null;
+  // Several sales on the same bill are one sale: one question, one reply, one total.
+  const adds = intents.filter((i): i is Extract<Intent, { type: 'bill.add' }> => i.type === 'bill.add');
+  if (adds.length === intents.length && new Set(adds.map((a) => a.customerName ?? '')).size === 1) {
+    const one = readingOf({ ...adds[0], items: adds.flatMap((a) => a.items) });
+    if (one) return one;
+  }
   return {
     same: all.flatMap((r) => r.same.split(' + ')).sort().join(' + '),
     ask: () => `${all.map((r) => r.ask().replace(/[?？]\s*$/, '')).join('; ')}?`,
