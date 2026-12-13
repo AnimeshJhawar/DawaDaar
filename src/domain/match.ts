@@ -135,16 +135,65 @@ function variantHere(v: string, tokens: string[], k: number): boolean {
 }
 
 // Brand suffixes for a different product ("Pan D", "Montair FX", "Crocin Cold"), unless the shop's medicine has that suffix.
-const SUFFIXES = new Set(['action', 'एक्शन', 'z', 'ज़ेड', 'जेड', 'd', 'डी', 'dsr', 'डीएसआर', 'sr', 'एसआर', 'xr', 'एक्सआर', 'cr', 'सीआर', 'plus', 'प्लस', 'fx', 'एफएक्स', 'mr', 'एमआर', 'ds', 'डीएस', 'cv', 'सीवी', 'cold', 'कोल्ड', 'syrup', 'सिरप', 'forte', 'फोर्ट', 'kid', 'kids', 'किड'].map(normalize));
+// "Telma H", "Okacet L", "Allegra M", "Ecosprin AV" are other medicines too (12 Dec: billed as the plain brand without
+// asking). ("Augmentin Duo" is how the 625 is sold, so "duo" is not one.)
+const SUFFIXES = new Set(['action', 'एक्शन', 'z', 'ज़ेड', 'जेड', 'd', 'डी', 'dsr', 'डीएसआर', 'sr', 'एसआर', 'xr', 'एक्सआर', 'cr', 'सीआर', 'plus', 'प्लस', 'fx', 'एफएक्स', 'mr', 'एमआर', 'ds', 'डीएस', 'cv', 'सीवी', 'cold', 'कोल्ड', 'syrup', 'सिरप', 'forte', 'फोर्ट', 'kid', 'kids', 'किड',
+  'h', 'एच', 'l', 'एल', 'm', 'एम', 'av', 'एवी', 'hd', 'एचडी', 'dg', 'डीजी', 'dr', 'डीआर', 'am', 'एएम', 'xl', 'एक्सएल', 'trio', 'ट्रायो'].map(normalize));
+// Typed "h" is often "है" ("dolo h kya"): it is the H variant only with more said after it that is not a question.
+const ASKING = new Set(['kya', 'क्या', 'na', 'ना', 'nahi', 'नहीं', 'kitna', 'kitni', 'kitne', 'कितना', 'कितनी', 'कितने'].map(normalize));
+// A medicine's form, in both scripts: "Digene tablet" is not Digene Syrup, "Volini spray" is not Volini Gel.
+const FORM_GROUPS = [['tablet', 'tablets', 'टैबलेट', 'टेबलेट'], ['capsule', 'capsules', 'कैप्सूल'], ['gel', 'जेल'], ['spray', 'स्प्रे'], ['gargle', 'गार्गल'],
+  ['ointment', 'ऑइंटमेंट', 'मलहम'], ['cream', 'क्रीम'], ['drops', 'ड्रॉप्स', 'ड्रॉप'], ['lotion', 'लोशन'], ['powder', 'पाउडर'], ['injection', 'इंजेक्शन'], ['syrup', 'सिरप'], ['vaporub', 'वेपोरब']];
+const FORM_OF = new Map(FORM_GROUPS.flatMap((g) => g.map((w) => [normalize(w), normalize(g[0])] as const)));
+/** A form said that differs from the one the shop's medicine names. A name with no form ("Thyronorm 50", "Dolo 650") has none to differ from. */
+function otherForm(m: Medicine, w: string): boolean {
+  const said = FORM_OF.get(w);
+  const own = new Set(m.variant.map((v) => FORM_OF.get(normalize(v))).filter(Boolean));
+  return !!said && own.size > 0 && !own.has(said);
+}
+// "Digene ki tablet", "Volini wala spray": a form may follow a particle.
+const WALA = new Set(['wala', 'wali', 'wale', 'वाला', 'वाली', 'वाले'].map(normalize));
+/** "एटोर्वा 20 का एक पत्ता": the count of strips said right after a number (a particle between). */
+function countAfter(tokens: string[], j: number): number | null {
+  const k = PARTICLE.has(tokens[j] ?? '') ? j + 1 : j;
+  return UNIT_WORDS.has(tokens[k + 1] ?? '') ? spokenNumber(tokens[k]) : null;
+}
 
-/** "टेल्मा 80" when the shop has Telma 40, or "पैन डी" when it has Pan 40: a different product was said. */
-function otherStrength(m: Medicine, tokens: string[], at: number[]): boolean {
+/**
+ * "टेल्मा 80" when the shop has Telma 40, or "पैन डी" when it has Pan 40: a different product was said. The position of
+ * the last word that says so ("Telma 40 H" ends at the H), or -1.
+ */
+function otherStrength(m: Medicine, tokens: string[], at: number[], meds: Medicine[]): number {
+  const end = differs(m, tokens, at, meds);
+  if (end === false) return -1;
+  return end === true ? Math.max(...at) + 1 : end;
+}
+function differs(m: Medicine, tokens: string[], at: number[], meds: Medicine[]): boolean | number {
   if (!at.length) return false;
   const k = Math.max(...at) + 1;
   const next = tokens[k];
-  if (next && SUFFIXES.has(next) && !m.variant.some((v) => normalize(v) === next || variantHere(v, tokens, k)) && !normalize(m.name).split(' ').includes(next)) return true;
+  // "Montair L" with Montair LC stocked: the L may be LC with the C lost, so it is no variant of its own (still asked).
+  const startsSibling = (w: string) => meds.some((o) => o.base.some((b) => m.base.includes(b)) && o.variant.some((v) => { const nv = normalize(v).replace(/ /g, ''); return !/^\d+$/.test(nv) && nv.length > w.length && nv.startsWith(w); }));
+  const suffixAt = (p: number) => {
+    const w = tokens[p];
+    if (!w || !SUFFIXES.has(w) || m.variant.some((v) => normalize(v) === w || variantHere(v, tokens, p)) || normalize(m.name).split(' ').includes(w)) return false;
+    if (w === 'h' && (p + 1 >= tokens.length || ASKING.has(tokens[p + 1]))) return false;
+    return !startsSibling(w);
+  };
+  // Right after the name, or after its own strength ("Telma 40 H", "Glycomet 500 SR").
+  const own = Math.max(0, ...m.variant.filter((v) => /^\d+$/.test(normalize(v))).map((v) => variantLen(v, tokens, k)));
+  if (suffixAt(k)) return k;
+  if (own > 0 && suffixAt(k + own)) return k + own;
+  if (tokens[k] && otherForm(m, tokens[k])) return k;
+  if (tokens[k] && (PARTICLE.has(tokens[k]) || WALA.has(tokens[k])) && tokens[k + 1] && otherForm(m, tokens[k + 1])) return k + 1;
   const strengths = m.variant.map(normalize).filter((v) => /^\d+$/.test(v)).map(Number);
   if (!strengths.length) return false;
+  // A number with a smaller count said after it is the strength ("एटोर्वा 20 का एक पत्ता"), below 25 too. Counts that go
+  // up ("डोलो एक, दो पत्ते", "paanch chhe patte") are two counts or a range, and under 5 is a count. Only for a name with a
+  // strength in it: "Cetzine 10" is its salt's strength, "Combiflam 20" a pack size.
+  const said = spokenNumber(next);
+  const count = said !== null && said >= 5 ? countAfter(tokens, k + 1) : null;
+  if (said !== null && count !== null && count < said && !strengths.includes(said)) return true;
   // After a lettered variant (GP, LC) the number is part of the name: it must be this medicine's own.
   if (next && m.variant.some((v) => !/^\d+$/.test(normalize(v)) && variantHere(v, tokens, k))) {
     const after = spokenNumber(tokens[k + 1]) ?? spokenNumber(tokens[k + 2] && tokens[k + 1] + tokens[k + 2]);
@@ -203,7 +252,8 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
     if (at.length && PERSON_AFTER.has(tokens[Math.max(...at) + 1] ?? '')) best = 0;
     let other: string | null = null;
     const raw = best;
-    if (otherStrength(m, tokens, at)) { if (best >= ACCEPT) other = tokens.slice(Math.min(...at), Math.max(...at) + 2).join(' '); best = 0; }
+    const differsTo = otherStrength(m, tokens, at, meds);
+    if (differsTo >= 0) { if (best >= ACCEPT) other = tokens.slice(Math.min(...at), differsTo + 1).join(' '); best = 0; }
     return { m, score: best, raw, at, other };
   });
   // "ग्लाइकोमेट जीपी 2" when GP 2 is not stocked: the जीपी belongs to a sibling, so plain Glycomet 500 is not it either.
