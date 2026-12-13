@@ -5,6 +5,7 @@ import { t } from '../../i18n/strings';
 import { clearAudio, KEEP_DAYS } from '../../data/audio';
 import type { Feedback } from '../../domain/types';
 import { byStep, MISS_TEXT, REASON_TEXT, STEP_NAME } from '../../domain/feedback';
+import { connectors, STATUS_TEXT } from '../../domain/connectors';
 import { feedbackText, resetDemo, setKeepAudio, setKeepAwake, setLang, startEmpty, useAppState } from '../../store/store';
 import { cancelPending } from '../../voice/conversation';
 import { startOfDay } from '../format';
@@ -138,6 +139,21 @@ export default function More() {
             <span className="block text-sm text-muted">{lang === 'hi' ? 'आपकी लाइन, ऐप का जवाब और उसने क्या समझा। आवाज़ और दुकान की लिस्टें नहीं जातीं। बंद करने पर आगे से कुछ नहीं जाता।' : "Your line, the app's reply and how it read it. No voice and no shop lists. Turn off to stop sending."}</span>
           </span>
         </label>
+        <div className="rounded-xl border border-line p-3" aria-label={lang === 'hi' ? 'आपका स्टॉक कहाँ है' : 'Where your stock lives'}>
+          <h3 className="font-semibold">{lang === 'hi' ? 'आपका स्टॉक कहाँ है' : 'Where your stock lives'}</h3>
+          <p className="text-sm text-muted">{lang === 'hi' ? 'आज दुकान का हिसाब DawaDaar की अपनी बही में रहता है। आपके पहले से चल रहे बिलिंग सॉफ़्टवेयर के ऊपर काम करना पायलट में आएगा।' : "Today the shop's records live in DawaDaar's own book. Working on top of the billing software you already use comes in the pilot."}</p>
+          <ul className="mt-2 space-y-2">
+            {connectors(s.backup !== false).map((c) => (
+              <li key={c.id} className="flex items-start justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">{c.name[lang]}</span>
+                  <span className="block text-xs text-muted">{c.flows[lang]}</span>
+                </span>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${c.status === 'live' ? 'bg-green/15 text-green' : c.status === 'pilot' ? 'bg-saffron/25 text-ink' : 'bg-line text-muted'}`}>{STATUS_TEXT[c.status][lang]}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
         {confirming ? (
           <div className="space-y-2 rounded-xl bg-saffron/15 p-3">
             <p className="font-semibold">{t('sure', lang)} {lang === 'hi' ? 'अभी का सारा डेटा हट जाएगा।' : 'All current data on this device will be replaced.'}</p>
