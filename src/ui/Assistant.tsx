@@ -32,7 +32,7 @@ export default function Assistant() {
   const wasOpen = useRef<Element | null>(null);
 
   // Newest at the bottom, also when the slim bar is expanded back into the full chat.
-  useEffect(() => { scroller.current?.scrollTo({ top: past ? 0 : scroller.current.scrollHeight }); }, [ui.turns, ui.interim, ui.compact, past]);
+  useEffect(() => { scroller.current?.scrollTo({ top: past ? 0 : scroller.current.scrollHeight }); }, [ui.turns, ui.status, ui.heard, ui.compact, past]);
   // The answer buttons, the typing box and a notice appear after the reply and take room from the chat, which would
   // leave the newest reply below the fold on a phone. When the chat's box changes size, it stays at the newest line,
   // unless the owner had scrolled up to read. (The slim bar has no chat box: it is found again when expanded.)
@@ -68,6 +68,11 @@ export default function Assistant() {
   const reply = ui.reply;
   const listening = ui.status === 'listening';
   const speaking = ui.status === 'speaking';
+  // The owner's live words are not shown (the browser's guess was often in the wrong script): the helper shows that he
+  // is hearing, then working on it, and the line appears once Sarvam has written it.
+  const hearing = listening && !ui.heard;
+  const working = (listening && ui.heard) || ui.status === 'thinking';
+  const statusKey = working ? 'stThinking' : STATUS_KEY[ui.status];
   const lastApp = ui.turns.map((x) => x.who).lastIndexOf('app');
   const lastSaid = [...ui.turns].reverse().find((x) => x.who === 'app')?.text ?? '';
   // "Saved" with Undo: the change the last reply made.
@@ -81,7 +86,7 @@ export default function Assistant() {
     return (
       <section role="dialog" aria-label={t('talkTo', lang)} className="fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 flex items-center gap-2 rounded-2xl border border-line bg-card px-3 py-2 shadow-lg lg:inset-x-auto lg:bottom-6 lg:right-6 lg:w-[440px]">
         <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${listening ? 'animate-pulse bg-danger' : ui.status === 'speaking' ? 'animate-pulse bg-green' : 'bg-muted'}`} />
-        <button onClick={expand} aria-label={t('showConversation', lang)} className="min-w-0 flex-1 truncate text-left font-semibold">{ui.interim || lastSaid}</button>
+        <button onClick={expand} aria-label={t('showConversation', lang)} className="min-w-0 flex-1 truncate text-left font-semibold">{hearing || working ? t(statusKey, lang) : lastSaid}</button>
         {savedChip}
         <button onClick={expand} aria-label={t('showConversation', lang)} title={t('showConversation', lang)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line"><Maximize2 size={18} /></button>
         <button onClick={() => assistant.talk()} aria-label={listening ? t('tapToStop', lang) : t('tapToTalk', lang)} title={listening ? t('tapToStop', lang) : t('tapToTalk', lang)} className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${listening ? 'bg-danger text-white' : 'bg-saffron text-saffron-ink'}`}><Mic size={20} /></button>
@@ -98,12 +103,15 @@ export default function Assistant() {
     <section role="dialog" aria-label={t('talkTo', lang)} className="fixed inset-x-0 bottom-0 z-40 flex max-h-[70dvh] flex-col rounded-t-3xl pb-[env(safe-area-inset-bottom)] lg:pb-0 border border-line bg-card shadow-[0_-8px_30px_rgba(0,0,0,0.18)] lg:inset-x-auto lg:bottom-6 lg:right-6 lg:max-h-[78vh] lg:w-[420px] lg:rounded-3xl">
       {/* Two people talking: DawaDaar's helper on the left; the owner on the right. */}
       <header className="flex items-center gap-3 border-b border-line px-4 py-2.5">
-        <Helper lang={lang} face className="h-10 w-9 shrink-0" />
+        <span className={`relative shrink-0 rounded-xl p-0.5 ring-2 transition ${hearing ? 'ring-danger/70' : working ? 'ring-saffron/80' : speaking ? 'ring-green/60' : 'ring-transparent'}`}>
+          {hearing && <span aria-hidden className="absolute inset-0 animate-ping rounded-xl ring-2 ring-danger/40" />}
+          <Helper lang={lang} face className="relative h-10 w-9" />
+        </span>
         <span className="min-w-0 flex-1">
           <span className="block font-bold leading-tight">{t(past ? 'history' : 'assistantName', lang)}</span>
           <span className={`flex items-center gap-1.5 text-sm text-muted ${past ? 'sr-only' : ''}`} aria-live="polite">
-            <span className={`h-2 w-2 rounded-full ${listening ? 'animate-pulse bg-danger' : speaking ? 'animate-pulse bg-green' : 'bg-muted'}`} />
-            {STATUS_KEY[ui.status] ? t(STATUS_KEY[ui.status], lang) : ''}
+            <span className={`h-2 w-2 rounded-full ${hearing ? 'animate-pulse bg-danger' : working ? 'animate-pulse bg-saffron' : speaking ? 'animate-pulse bg-green' : 'bg-muted'}`} />
+            {statusKey ? t(statusKey, lang) : ''}
           </span>
         </span>
         <button onClick={() => setPast((v) => !v)} aria-pressed={past} aria-label={t(past ? 'backToChat' : 'history', lang)} title={t(past ? 'backToChat' : 'history', lang)} className={`grid h-11 w-11 place-items-center rounded-full border ${past ? 'border-green bg-green/10 text-green' : 'border-line text-muted'}`}><History size={18} /></button>
@@ -140,15 +148,14 @@ export default function Assistant() {
           );
         })}
         {!past && ui.ask && <AskCard lang={lang} />}
-        {/* What is being heard, live, in the owner's own bubble. */}
-        {!past && (ui.interim || listening) && (
-          <div className="flex flex-row-reverse items-end gap-2">
-            <div className="min-w-0 max-w-[85%] text-right">
-              {ui.turns.at(-1)?.who !== 'me' && <p className="mb-0.5 px-1 text-xs font-semibold text-muted">{t('you', lang)}</p>}
-              <div className="ml-auto inline-flex items-center gap-2 rounded-2xl rounded-br-md border border-dashed border-saffron/60 px-3 py-2 text-left italic text-muted">
-                {listening && <span aria-hidden className="flex h-4 items-end gap-0.5">{[0, 1, 2].map((k) => <span key={k} className="w-1 animate-pulse rounded-full bg-saffron" style={{ height: `${8 + k * 4}px`, animationDelay: `${k * 150}ms` }} />)}</span>}
-                <span>{ui.interim || '…'}</span>
-              </div>
+        {/* The helper, on his side of the chat: sound bars while he hears, dots while the words are written and read. */}
+        {!past && (hearing || working) && (
+          <div className="flex items-end gap-2" role="status" aria-label={t(statusKey, lang)}>
+            <Helper lang={lang} face className="h-8 w-7 shrink-0" />
+            <div className="rounded-2xl rounded-bl-md bg-green/10 px-4 py-3">
+              {hearing
+                ? <span aria-hidden className="flex h-5 items-center gap-1">{[8, 14, 20, 14, 8].map((h, k) => <span key={k} className="w-1 animate-pulse rounded-full bg-danger" style={{ height: `${h}px`, animationDelay: `${k * 120}ms` }} />)}</span>
+                : <span aria-hidden className="flex h-5 items-center gap-1.5">{[0, 1, 2].map((k) => <span key={k} className="h-2 w-2 animate-bounce rounded-full bg-green" style={{ animationDelay: `${k * 150}ms` }} />)}</span>}
             </div>
           </div>
         )}
