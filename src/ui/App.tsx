@@ -117,7 +117,7 @@ export default function App() {
       </aside>
 
       <main className="min-w-0 pb-[calc(10rem+env(safe-area-inset-bottom))] lg:pb-28">
-        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-card/95 px-4 py-3 backdrop-blur">
+        <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-line bg-card/95 px-3 py-3 backdrop-blur sm:gap-3 sm:px-4">
           <div className="min-w-0 lg:hidden"><Brand lang={lang} /></div>
           <div className="hidden min-w-0 lg:block">
             {ui.screen === 'home'
@@ -125,7 +125,7 @@ export default function App() {
               : <h1 className="text-2xl font-bold">{current ? t(current.key, lang) : t(ui.screen as Key, lang)}</h1>}
           </div>
           <SearchBox lang={lang} />
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <BackupBadge lang={lang} />
             <LangSwitch />
             <div className="hidden lg:block"><ThemeSwitch lang={lang} /></div>
@@ -204,9 +204,11 @@ function Brand({ lang, shop }: { lang: 'hi' | 'en'; shop?: string }) {
   const theme = useTheme();
   // The logo goes Home, as on most sites.
   return (
-    <button type="button" onClick={() => setScreen('home')} aria-label={t('home', lang)} className="flex min-w-0 items-center gap-2.5 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-green">
+    <button type="button" onClick={() => setScreen('home')} aria-label={t('home', lang)} className="flex min-w-0 max-w-full items-center gap-2.5 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-green">
       <img src={theme === 'dark' ? '/brand/mark-dark.png' : '/brand/mark-light.png'} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-xl border border-line" />
-      <div className="min-w-0">
+      {/* On a narrow phone the name would be cut ("DawaDa...", "द"), so the mark stands alone: the bar's buttons take
+          about 200 px, which leaves room for "DawaDaar" from 410 px and for the shorter दवादार from 350 px. */}
+      <div className={`min-w-0 ${lang === 'en' ? 'max-[409px]:hidden' : 'max-[349px]:hidden'}`}>
         <p className="truncate text-xl leading-tight lg:text-2xl"><Wordmark lang={lang} /></p>
         {shop && <p className="truncate text-xs text-muted">{shop}</p>}
       </div>
