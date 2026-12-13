@@ -1,12 +1,14 @@
 // After a reply is shown, the turn is queued for the usage log and the queue is sent. It never delays or changes the reply.
 import { clearTurns, flushTurns, queueTurn, type TurnIn } from '../data/usageLog';
 import { getPending, lastIntent, type Reply } from '../voice/conversation';
+import { lang } from '../voice/say';
 import { getState, setShareLog } from '../store/store';
 
 export type TurnRow = Omit<TurnIn, 'id' | 'at'>;
 
+/** `lang` is the language the assistant replied in (it follows how it was spoken to), not the screen's language. */
 export function rowFor(said: string, kind: TurnIn['kind'], r: Reply, savedSomething: boolean, asked: boolean, intent: string | null): TurnRow {
-  return { lang: getState().lang, kind, said, reply: r.text, via: r.via ?? null, intent, saved: savedSomething, asked };
+  return { lang: lang(), kind, said, reply: r.text, via: r.via ?? null, intent, saved: savedSomething, asked };
 }
 
 /** The app's version: the file name of the page's own script, or 'dev' when there is none. */

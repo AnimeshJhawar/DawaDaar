@@ -46,6 +46,18 @@ describe('usage log wiring', () => {
     expect(rows[0]).toMatchObject({ said: 'Dolo 650 ek patta', intent: 'bill.add', saved: false, asked: true, kind: 'line' });
   });
 
+  it('logs the language the assistant replied in, not the screen language', async () => {
+    // The screen is in English (beforeEach); a Hindi line gets a Hindi reply, so the row says 'hi'.
+    const before = lastId();
+    const r = await conv.handleAsync('डोलो 650 एक पत्ता');
+    lt.logTurn('डोलो 650 एक पत्ता', 'line', r, before);
+    await settle();
+    const rows = await queued();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ said: 'डोलो 650 एक पत्ता', lang: 'hi' });
+    expect(store.getState().lang).toBe('en');
+  });
+
   it('a line that records something is saved: true', async () => {
     await conv.handleAsync('Dolo 650 ek patta');
     await conv.handleAsync('cash');

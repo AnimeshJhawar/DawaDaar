@@ -12,7 +12,7 @@ After each reply, the app sends one row to the relay: what was said, typed or ta
 | `version` | the app build (bundle hash) |
 | `at` | when the turn happened, by the phone's clock |
 | `received_at` | when the relay saved it |
-| `lang` | `hi` or `en` |
+| `lang` | `hi` or `en`: the language the assistant replied in, which follows the language it was spoken to in (not the screen's language) |
 | `kind` | `voice` (spoken), `line` (typed) or `tap` (a button) |
 | `said` | the words heard or typed, or `tap: <button>` |
 | `reply` | what the app answered |
