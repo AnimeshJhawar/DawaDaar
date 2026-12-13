@@ -949,7 +949,10 @@ const LEFT_ASKED = N(['left', 'remaining', 'in stock', 'बचा', 'बची',
 let heardWords = -1;
 /** Offered to the customer, first person: "डोलो दे दूँ?", "dolo de du?". */
 const OFFER = N(['दे दूँ', 'दे दूं', 'दे दू', 'de du', 'de doon', 'de dun']);
+/** "पैन 40 6 की जगह 3 पत्ते कर दो", "instead of 6, 3 strips": the number being replaced is dropped, so 3 is the quantity. */
+const REPLACED = /\d+\s*(?:पत्ते|पत्ता|patte|patta|strips?)?\s*(?:की जगह|के बजाय|की बजाय|के बदले(?:\s*में)?|ki jagah|ke bajaye|ke bajay|ke badle)\s*|instead of\s*\d+\s*(?:strips?)?\s*,?\s*/gi;
 export function interpret(heardLine: string, ctx: ParseCtx): Intent {
+  heardLine = heardLine.replace(REPLACED, ' ').replace(/\s+/g, ' ').trim();
   heardWords = new Line(heardLine).tokens.length;
   let i: Intent;
   try { i = interpretHeard(heardLine, ctx); } finally { heardWords = -1; }

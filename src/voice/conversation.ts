@@ -1015,6 +1015,7 @@ let lineIntent: Intent['type'] | null = null;
 /** The intent of the line just handled (null when it had none). Read right after handleAsync. */
 export const lastIntent = (): Intent['type'] | null => lineIntent;
 /** A sale said as one: the bill, giving, a customer. */
+const SET_VERB = new Set(['कर', 'kar'].map(canon));
 const SALE_WORDS = new Set(['बिल', 'bill', 'दे', 'de', 'दो', 'देना', 'dena', 'दीजिए', 'give', 'him', 'her', 'ग्राहक', 'grahak', 'customer', 'उसे', 'use', 'को', 'ko', 'बेच', 'sell'].map(canon));
 onContextEnd(() => { lastAsked = null; lastSales = false; talkOffBill = false; missedHere = null; });
 /** The line that raised it, and the two questions' own words: the medicines and customers they are about. */
@@ -1256,7 +1257,8 @@ async function readLine(text: string, ask?: (r: RouteReq) => Promise<Routed | Un
   }
   // After an order, "थायरोनॉर्म की भी तीन बोतल", "उसके भी पांच पत्ते लिख लो": more for the order book, not a sale.
   const heardWords = canon(text).split(' ');
-  const saleSaid = heardWords.some((w, i) => SALE_WORDS.has(w) && !(['दो', 'do'].map(canon).includes(w) && WRITE_VERB.has(heardWords[i - 1])));
+  // "जोड़ दो", "लिख दो" write it down and "3 पत्ते कर दो" sets a number ("make it 3"): the "दो" there is not "give".
+  const saleSaid = heardWords.some((w, i) => SALE_WORDS.has(w) && !(['दो', 'do'].map(canon).includes(w) && (WRITE_VERB.has(heardWords[i - 1]) || SET_VERB.has(heardWords[i - 1]))));
   const plainAdd = intent.type === 'bill.add' && !intent.customerName && !s.openBill.length && intent.items.every((x) => x.sure) && !saleSaid;
   const alsoSaid = heardWords.some((w) => ALSO_ORDER.has(w));
   // "and 6 strips of Okacet", "aur dolo 650 teen patte" right after an order: more for the order book, or a sale? Asked.
