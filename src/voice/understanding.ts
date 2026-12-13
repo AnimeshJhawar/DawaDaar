@@ -1,7 +1,7 @@
 // Reading a line against what was just said: pronouns, the medicine named, and names from the AI checked against the shop.
 
 import { AMBIGUOUS_PLACE, CLEAR_PLACE } from '../domain/actions';
-import { canon, interpret, supplierIn, type Intent } from '../domain/intents';
+import { canon, interpret, looksLikeName, supplierIn, type Intent } from '../domain/intents';
 import { findMedicine, matchName, nameInText, normalize, SURE, wordScore } from '../domain/match';
 import { readNumber } from '../domain/numbers';
 import { customersIn } from '../domain/questions';
@@ -16,6 +16,23 @@ export const SCREENS: Record<string, Screen> = { home: 'home', bill: 'bill', sto
 export const screenNamed = (given: unknown): Screen | null => (typeof given === 'string' && Object.hasOwn(SCREENS, given) ? SCREENS[given] : null);
 
 /** Whether a name the AI returned was said in the line (the recognizer's spelling allowed). */
+/**
+ * Whether the line has a word that could be the name of a medicine other than m: then m, the medicine talked about
+ * before, is not what the line means, whatever the AI answered. (Live on 13 Dec: a misheard "क्रोसिन" after Montair LC
+ * looked like a line naming nothing, and the AI's "the one in memory" answered with Montair LC.)
+ */
+export function namesAnother(text: string, m: Medicine): boolean {
+  const words = canon(text).split(' ').filter(Boolean);
+  // A line that points back ("इसको", "वही", "uska", "woh pehle wali") means what was talked about, whatever else it says
+  // ("woh wali ke 10 patte customer ke thaile mein"). "वो करोसिन" does not point back: there "वो" stands before a name.
+  const pointer = new Set(PRONOUNS.filter(([, kind]) => kind !== 'customer').map(([w]) => canon(w)));
+  const that = new Set(PRONOUNS.filter(([, kind]) => kind === 'customer').map(([w]) => canon(w)));
+  const points = words.some((w, i) => pointer.has(w) || (WALA.has(w) && words.slice(Math.max(0, i - 2), i).some((x) => that.has(x))));
+  if (points) return false;
+  const own = new Set([...new Line(m.name).tokens, ...(m.nameHi ? new Line(m.nameHi).tokens : [])]);
+  return new Line(text).tokens.some((t) => looksLikeName(t) && !own.has(t));
+}
+
 export function saidInLine(nameSaid: string, text: string): boolean {
   const line = canon(text).split(' ');
   const r = findMedicine(canon(nameSaid).split(' '), store.getState().meds);

@@ -22,7 +22,7 @@ import { brief, dayAnswer, missedAnswer, salesAnswer, stockAnswer, topAnswer } f
 import { supplierAnswer, supplierEntry, supplierWhich } from './flows/suppliers';
 import { L, cancelButton, example, lang, merge, money, name, orderQtyLabel, prefix, qtyLabel, reminderLink, reply, startOfDay, yesNo } from './say';
 import type { Button, Card, Reply, Via } from './say';
-import { bareName, customerFromAI, onlyName, PRONOUNS, resolveMedicine, saidInLine, screenNamed, withPronouns } from './understanding';
+import { bareName, customerFromAI, namesAnother, onlyName, PRONOUNS, resolveMedicine, saidInLine, screenNamed, withPronouns } from './understanding';
 import { followUp } from './followups';
 import { undoReasonReply } from '../ui/format';
 import { declined, flagOf, fuller, namedInLine, nothingToDo, qtySaid, readerLimit, readerOn, readingFromAI, readsEvery, readingOf, readingsFromAI, requestFor, SIMPLE, type Flag, type Reading } from './reader';
@@ -726,6 +726,19 @@ function helperReply(text: string): Reply | null {
   return null;
 }
 
+/** Words for "a medicine" that name none ("ये दवा", "this medicine"). */
+const GENERIC_MEDICINE = N(['दवा', 'दवाई', 'dawa', 'dava', 'dawai', 'davai', 'medicine', 'मेडिसिन', 'goli', 'गोली']);
+const HINDI = new Set(['hindi', 'हिंदी', 'हिन्दी'].map(canon));
+const ENGLISH = new Set(['english', 'इंग्लिश', 'अंग्रेज़ी', 'अंग्रेजी', 'angrezi', 'angreji'].map(canon));
+const IN_LANGUAGE = new Set(['mein', 'me', 'में', 'in', 'bolo', 'बोलो', 'boliye', 'बोलिए', 'baat', 'बात', 'speak', 'talk', 'reply', 'language', 'भाषा'].map(canon));
+/** The language a short line asks the replies to be in ("Hindi mein baat kijiye", "reply in english"), or null. */
+function languageAsked(text: string): 'hi' | 'en' | null {
+  const words = canon(text).split(' ').filter(Boolean);
+  if (!words.length || words.length > 6 || !words.some((w) => IN_LANGUAGE.has(w))) return null;
+  const hi = words.some((w) => HINDI.has(w));
+  const en = words.some((w) => ENGLISH.has(w));
+  return hi === en ? null : hi ? 'hi' : 'en';
+}
 export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<Routed | Understood>, find?: Find): Promise<Reply> {
   // The app's own words, heard back by the mic, change nothing and are not answered. A line that answers the question
   // waiting ("both", "the order book") is an answer, whatever words it shares with the question.
@@ -736,6 +749,16 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   }
   // Ten idle minutes end the context, and a question left waiting that long goes with it: a late "हाँ" answers nothing.
   if (touch()) cancelPending();
+  // "Hindi mein baat kijiye", "please speak in English": the replies change language; the bill and any question stay.
+  const asked = languageAsked(text);
+  if (asked) {
+    store.setLang(asked);
+    const said = L('ठीक है, अब हिंदी में बात करूँगा।', "OK, I'll speak in English now.");
+    const again = askAgain();
+    const r = again ? prefix(said, again) : reply(said, said);
+    spoke(r.text);
+    return r;
+  }
   // "बस" to "और कुछ?", "बढ़िया", "एक मिनट": answered as a helper at the counter would, before the rules or the AI.
   const helper = helperReply(text);
   if (helper) { spoke(helper.text); return helper; }
@@ -1460,7 +1483,7 @@ async function readLine(text: string, ask?: (r: RouteReq) => Promise<Routed | Un
   }
   if (readerOn() && (u.kind === 'action' || u.kind === 'actions')) { const r = fromReader(u, text); if (r) { fails = 0; via = 'ai'; return pickable(r); } }
   if (u.kind === 'action') { const r = fromAI(u, text); if (r) { fails = 0; via = 'ai'; return pickable(r); } }
-  if (u.kind === 'choices') { const r = whichAction(u.actions); if (r) { fails = 0; via = 'ai'; return pickable(r); } }
+  if (u.kind === 'choices') { const r = whichAction(u.actions, text); if (r) { fails = 0; via = 'ai'; return pickable(r); } }
   return press(intent);
 }
 
@@ -1470,6 +1493,9 @@ const AI_MS = 5000;
 function fromAI(u: Extract<Routed, { kind: 'action' }>, text: string): Reply | null {
   const a = actionById(u.action);
   if (!a) return null;
+  // "customer requests" with none waiting: nothing to act on, so it is no answer and the rules' reading stands (live on
+  // 13 Dec, "kal Crocin 650 ke baare mein ek customer pooch raha tha" got "no new customer requests").
+  if (a.needs.length === 0 && nothingToDo(a.id)) return null;
   const d = u.details;
   const said = numbersSaid(text);
   const num = (k: string) => (typeof d[k] === 'number' && said.includes(d[k] as number) ? (d[k] as number) : null);
@@ -1530,6 +1556,8 @@ function fromAI(u: Extract<Routed, { kind: 'action' }>, text: string): Reply | n
       if ('medicine' in r) m = talkedAbout.find((x) => x.id === r.medicine.id) ?? null;
       else if (readerOn()) m = null;
     }
+    // A medicine not said in this line is the one talked about before: never when a word of the line could name another.
+    if (m && !given && namesAnother(text, m)) m = null;
     if (!m) { wanted = a.id; return reply(a.which?.hi ?? 'कौन सी दवा? नाम बोलिए।', a.which?.en ?? 'Which medicine? Say its name.', { again: true }); }
     return propose(m);
   }
@@ -1553,8 +1581,10 @@ function fromAI(u: Extract<Routed, { kind: 'action' }>, text: string): Reply | n
 }
 
 /** "ऑर्डर बुक या बिल?": two or three actions the AI could not choose between, as buttons. */
-function whichAction(ids: string[]): Reply | null {
-  const m = recall().medicine;
+function whichAction(ids: string[], text: string): Reply | null {
+  const remembered = recall().medicine;
+  // The medicine talked about before, unless a word of the line could be another medicine's name.
+  const m = remembered && !namesAnother(text, remembered) ? remembered : null;
   const options = ids.map((id) => ({ a: actionById(id), intent: m ? intentFor(id, m, null) : null })).filter((x): x is { a: NonNullable<typeof x.a>; intent: Intent } => !!x.a && !!x.intent);
   if (options.length < 2) return null;
   const labels = options.map((o) => L(o.a.label.hi, o.a.label.en));
@@ -1849,6 +1879,8 @@ function routeOnce(i: Intent): Reply {
       const n = store.getState().demand.filter((x) => x.medicineId === i.medicine.id && x.at >= startOfDay()).length;
       // A same-salt medicine in stock is offered, as when the bill runs short; nothing is billed without a yes.
       const note = L(`${i.medicine.nameHi}, मिस नोट किया। आज ${n} बार।`, `${i.medicine.name}, noted as missed. ${n} today.`);
+      // What was given in its place was already said: kept as the alternative taken, and not offered again.
+      if (i.given) { store.noteSubstitute(d.id, i.given.id, true); return reply(note, note); }
       return prefix(note, afterShort(i.medicine, i.medicine.packSize, d.id, () => reply('', ''), true));
     });
     case 'stockout': return ifSure(i.medicine, i.sure, () => stockout(i.medicine));
@@ -2062,6 +2094,15 @@ function routeOnce(i: Intent): Reply {
           () => route(give),
           () => reply('ठीक है। दूसरी दवा बोलिए।', 'OK. Say another medicine.', { again: true }),
         );
+      }
+      if (lineText !== null) {
+        const said = new Line(lineText);
+        const found = findMedicine(said.tokens, store.getState().meds);
+        // "kal Crocin 650 ke baare mein ek customer pooch raha tha": a medicine named plainly in talk the rules cannot
+        // read. What to do with it is asked; nothing is done.
+        if (found.status === 'one' && found.score >= 1) { fails = 0; return medicineMenu(found.medicine); }
+        // "ये दवा स्टॉक में नहीं है": a missed sale with no medicine named. Which one is asked; the name said next is noted.
+        if (found.status === 'none' && said.has(LACK) && said.has(GENERIC_MEDICINE)) { fails = 0; wanted = 'demand'; return byExample('demand')!; }
       }
       // "सिर दर्द की दवा दो" with no medicine read, by the rules or the AI: a medicine is never chosen for a symptom.
       fails++;

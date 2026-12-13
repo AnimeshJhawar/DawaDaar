@@ -44,7 +44,8 @@ export type Intent =
   | { type: 'bill.total' }
   | { type: 'bill.pay'; payment: Payment; customerName: string | null }
   | { type: 'bill.cancel' }
-  | { type: 'demand'; medicine: Medicine; sure: boolean }
+  /** given: what the customer got in its place, already said in the line ("... nahi hai, Dolo 650 de diya"). */
+  | { type: 'demand'; medicine: Medicine; sure: boolean; given?: Medicine }
   | { type: 'stockout'; medicine: Medicine; sure: boolean }
   | { type: 'stockin'; medicine: Medicine | null; spokenName: string | null; qty: number | null; unit: SaleUnit | null; supplierName: string | null; batchNo: string | null; expiry: string | null; mrp: number | null }
   | { type: 'order.add'; medicine: Medicine; qty: number | null; readBack?: boolean; supplierName?: string }
@@ -1022,7 +1023,14 @@ function interpretHeard(heardLine: string, ctx: ParseCtx): Intent {
   const both = ctx.pending ? null : missAndOffer(parts, ctx);
   if (both) return both.missed;
   if (!ctx.pending && parts.length >= 2 && parts.slice(0, -1).every((p) => new Line(p).has(NEGATION)) && new Line(parts[parts.length - 1]).has(GIVE)) {
-    return interpret(parts[parts.length - 1], ctx);
+    const sale = interpret(parts[parts.length - 1], ctx);
+    // "Crocin 650 nahi hai, lekin Dolo 650 de diya": not a correction but a miss, and what was given instead. A first
+    // clause that is a missed sale on its own ("नहीं है", not a bare "नहीं") is kept, so the miss is never lost.
+    const missed = parts.length === 2 ? interpret(parts[0], ctx) : null;
+    if (missed?.type === 'demand' && sale.type === 'bill.add' && sale.items.every((i) => i.medicine.id !== missed.medicine.id)) {
+      return { type: 'many', intents: [{ ...missed, ...(sale.items.length === 1 ? { given: sale.items[0].medicine } : {}) }, sale] };
+    }
+    return sale;
   }
   const fixed = ctx.pending ? null : tookBack(text, ctx);
   // "शर्मा जी का 250 उधार लिख दो और 30 पत्ते ओमेज 20 मंगवाने हैं": two requests joined by "and", each complete on its
@@ -1540,7 +1548,7 @@ function namedLater(line: Line, i: number): boolean {
   return !!prev && (/^\d+$/.test(prev) || !!readNumber([prev], 0) || !!unitOf(prev) || NAME_JOIN.includes(prev));
 }
 /** Could be a medicine's name: not a number, unit, known word or common word, at least three letters. */
-function looksLikeName(t: string): boolean {
+export function looksLikeName(t: string): boolean {
   return !/^\d+$/.test(t) && !readNumber([t], 0) && !unitOf(t) && !isKnownWord(t) && !GENERIC.has(t) && !NAME_JOIN.includes(t)
     && !BARE_WORDS.has(t) && t.replace(/[^a-zऀ-ॿ]/g, '').length >= 3 && !isNeverMedicine(t);
 }

@@ -19,7 +19,7 @@ import { morePlan, sameCustomerPlan, sameMedicinePlan, undoPlan, whatWasDone } f
 import { context, recall } from './memory';
 import { L, lang, money, name, orderQtyLabel, qtyLabel, reply } from './say';
 import type { Reply } from './say';
-import { customerFromAI, PRONOUNS, resolveMedicine, saidInLine, screenNamed } from './understanding';
+import { customerFromAI, namesAnother, PRONOUNS, resolveMedicine, saidInLine, screenNamed } from './understanding';
 
 /** How long its answer is waited for at the counter. */
 export const READER_MS = 2500;
@@ -183,11 +183,14 @@ function describe(i: Intent): Reading | null {
 /** The medicine an answer means: one said in the line, or one being talked about (named, or pointed at). Never another. */
 function medicineFromAI(given: unknown, text: string): Medicine | null {
   const { medicines } = context().focus;
-  if (typeof given !== 'string' || !given.trim()) return medicines[0] ?? null;
-  if (given.trim().toLowerCase() === 'memory' || PRONOUNS.some(([w]) => w === canon(given))) return medicines[0] ?? null;
+  // The medicine talked about before, unless a word of the line could be another medicine's name.
+  const earlier = (m: Medicine | null | undefined) => (m && !namesAnother(text, m) ? m : null);
+  if (typeof given !== 'string' || !given.trim()) return earlier(medicines[0]);
+  if (given.trim().toLowerCase() === 'memory' || PRONOUNS.some(([w]) => w === canon(given))) return earlier(medicines[0]);
   const r = resolveMedicine(given);
   if (!('medicine' in r)) return null;
-  return saidInLine(given, text) || medicines.some((m) => m.id === r.medicine.id) ? r.medicine : null;
+  if (saidInLine(given, text)) return r.medicine;
+  return earlier(medicines.find((m) => m.id === r.medicine.id));
 }
 
 /** A quantity from an answer: only a number said in the line, and not the medicine's own strength ("Dolo 650") unless
