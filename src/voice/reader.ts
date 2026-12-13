@@ -20,6 +20,7 @@ import { context, recall } from './memory';
 import { L, lang, money, name, orderQtyLabel, qtyLabel, reply } from './say';
 import type { Reply } from './say';
 import { customerFromAI, namesAnother, PRONOUNS, resolveMedicine, saidInLine, screenNamed } from './understanding';
+import { t } from '../i18n/strings';
 
 /** How long its answer is waited for at the counter. */
 export const READER_MS = 2500;
@@ -168,7 +169,7 @@ function describe(i: Intent): Reading | null {
       return { same: `${i.type}|${customerId(i.customerName)}:${i.amount}`, ask: () => L(`${listed(i.customerName)} के नाम ${money(i.amount)} ${owed ? 'उधार' : 'जमा'} लिख दूं?`, `${owed ? 'Add' : 'Record'} ${money(i.amount)} ${owed ? 'credit' : 'paid'} for ${listed(i.customerName)}?`), run, changes: true, asks: true };
     }
     case 'ask.sales': return tells(`ask.sales|${i.period ?? 'today'}`, 'सेल बताऊँ?', 'Tell you the sales?');
-    case 'nav': return tells(`nav|${i.screen}`, `${i.screen} स्क्रीन खोलूँ?`, `Open the ${i.screen} screen?`);
+    case 'nav': return tells(`nav|${i.screen}`, `${t(i.screen, 'hi')} स्क्रीन खोलूँ?`, `Open the ${t(i.screen, 'en')} screen?`);
     case 'bill.total': case 'order.list': case 'brief': case 'ask.expiry': case 'ask.udhaarAll': case 'requests': case 'ask.stockAll': case 'chat': {
       const kind = 'kind' in i ? i.kind : '';
       const id = Object.keys(SIMPLE).find((k) => SIMPLE[k].type === i.type && (!('kind' in SIMPLE[k]) || (SIMPLE[k] as { kind: string }).kind === kind));

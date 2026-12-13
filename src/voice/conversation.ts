@@ -182,7 +182,9 @@ function parseLine(raw: string): Intent {
     // A line of its own about something else ("जिंकोविट नहीं है", "होम पर जाओ") runs as itself. A line about what the
     // two options are about does not: with a "no" or a "wrong" in it neither is done, and anything else is asked again.
     const fresh = interpret(text, { ...ctx, pending: null });
-    if (COMMANDS.has(fresh.type) && !(refuses && fresh.type === 'nav') && !aboutTwoWay(fresh)) { pending = null; return whoMeant(fresh); }
+    // A missed sale said as one ("क्रोसिन 650 नहीं है", not a bare "नहीं") is the core line: it runs even about the same
+    // medicine (live on 13 Dec it was read as "no" and the miss was lost).
+    if (COMMANDS.has(fresh.type) && !(refuses && fresh.type === 'nav') && (!aboutTwoWay(fresh) || fresh.type === 'demand')) { pending = null; return whoMeant(fresh); }
     return refuses ? { type: 'no' } : again;
   }
   if (pending?.parse.kind === 'pick') {
@@ -933,6 +935,9 @@ async function secondLook(text: string, intent: Intent, ask: (r: RouteReq) => Pr
   // the rules read as a question counts only if the line itself names what it changes (not the bill's medicines again).
   const full = theirs ? fuller(mine, theirs) : null;
   if (full === mine) { via = 'agreed'; return null; }
+  // Opening a screen is less than an answer that changes nothing ("Aastha Medicos का ऑर्डर" read as "open orders"):
+  // the rules' answer stands, and nothing is asked.
+  if (theirs?.intent?.type === 'nav' && !mine.changes) { via = 'agreed'; return null; }
   if (flag === 'every' && theirs && !full && !mine.changes && theirs.changes && !namedInLine(theirs, text)) return null;
   if (!theirs) {
     // It read another action, but one that cannot be done as said (the medicine was not named, what "the same" meant
@@ -1001,7 +1006,7 @@ onContextEnd(() => { lastAsked = null; lastSales = false; talkOffBill = false; m
 let twoWayLine = '';
 let twoWayText = '';
 // Any of these closes the question with neither done. A word missing here does no harm: the question is asked again.
-const REFUSES = [...NEGATION, ...W.no, ...['galat', 'गलत', 'wrong', 'galti', 'गलती', 'mistake', 'kyun', 'kyu', 'kyon', 'kyo', 'क्यों', 'क्यूँ', 'क्यूं', 'why', 'na', 'ना', 'nai', 'nhi', 'never', 'neither', 'none', 'incorrect', 'alawa', 'अलावा', 'chhod', 'छोड़', "isn't", "don't", 'cancel'].map(normalize)];
+const REFUSES = [...NEGATION, ...W.no, ...W.cancel, ...['galat', 'गलत', 'wrong', 'galti', 'गलती', 'mistake', 'kyun', 'kyu', 'kyon', 'kyo', 'क्यों', 'क्यूँ', 'क्यूं', 'why', 'na', 'ना', 'nai', 'nhi', 'never', 'neither', 'none', 'incorrect', 'alawa', 'अलावा', 'chhod', 'छोड़', "isn't", "don't", 'cancel'].map(normalize)];
 /** Small words that may go with an option's own words when it is picked: "order book wala kar do". */
 const PICK_OK = new Set([...OPTION_WORDS, ...['में', 'mein', 'me', 'को', 'ko', 'का', 'ka', 'की', 'ki', 'के', 'ke', 'haan', 'हाँ', 'हां', 'yes', 'ok', 'theek', 'ठीक', 'sahi', 'सही', 'right', 'please', 'ji', 'जी', 'kar', 'कर', 'do', 'दो', 'de', 'दे', 'daal', 'dal', 'डाल', 'chahiye', 'चाहिए', 'wahi', 'वही', 'yahi', 'यही', 'hai', 'है', 'hi', 'ही', 'arre', 'अरे', 'bhai', 'भाई', 'bhaiya', 'भैया'].map(normalize)]);
 const PLACES = [...W.first, ...W.second].filter((w) => !/^\d+$/.test(w));
