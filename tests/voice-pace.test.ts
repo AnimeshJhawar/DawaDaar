@@ -33,6 +33,10 @@ describe('which turns are complete and short', () => {
   it.each(['दो पत्ते डोलो', 'शर्मा जी का दो सौ', 'लक्ष्मी ट्रेडर्स से', 'blah', ''])('"%s" is not (it may go on)', (t) => {
     expect(conv.quickTurn(t)).toBe(false);
   });
+  // Said on 13 Dec: listening stopped after "हेलो" with the sentence still going, at a 0.7 s breath.
+  it.each(['मुझे बताओ कि क्या कहते हैं हेलो', 'मुझे बताओ कि क्या कहते हैं हेलो स्क्रीनशॉट', 'अच्छा सुनो आज का हिसाब बताओ ज़रा'])('a long sentence "%s" is not, whatever its words read as', (t) => {
+    expect(conv.quickTurn(t)).toBe(false);
+  });
   it('an answer to a waiting question is', async () => {
     await conv.handleAsync('दूसरा');
     await conv.handleAsync('दो पत्ते डोलो, एक क्रोसिन');

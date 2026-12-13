@@ -30,7 +30,7 @@ beforeEach(async () => {
 });
 
 /** Fake speech: records the order of calls; a listen with no scripted result waits until stopped. */
-function harness(script: ListenResult[], canListen = true, { waitForever = false } = {}) {
+function harness(script: ListenResult[], canListen = true) {
   const log: string[] = [];
   const status: SessionStatus[] = [];
   const turns: string[] = [];
@@ -61,27 +61,22 @@ function harness(script: ListenResult[], canListen = true, { waitForever = false
     onNotice: (n) => notices.push(n),
     // As in the app (voiceSession.ts): closing drops a waiting question; the context stays.
     cancel: () => conv.endConversation(),
-    // waitForever: the finished reply stays on screen (the auto-close timer never runs out).
-    wait: () => (waitForever ? new Promise<void>(() => {}) : Promise.resolve()),
+    wait: () => Promise.resolve(),
   };
   const session = sess.createSession(deps);
   return { session, log, status, turns, notices, listens: () => log.filter((l) => l === 'listen').length };
 }
 
 describe('turn-taking voice session', () => {
-  it('one tap, one command: nine bills in a row, each started with a tap, and the mic off in between', async () => {
+  it('nine bills in a row from one tap: after each saved bill the mic listens for the next customer', async () => {
     const lines = Array.from({ length: 9 }, () => [heard('दो पत्ते डोलो'), heard('नकद'), heard('हाँ')]).flat();
     const h = harness(lines);
     h.session.open();
     await settle();
-    for (let i = 1; i < 9; i++) {
-      expect(h.session.status()).toBe('done');
-      h.session.talk();
-      await settle();
-    }
     expect(store.getState().bills).toHaveLength(9);
-    expect(h.listens()).toBe(27);
-    expect(h.session.status()).toBe('done');
+    expect(h.listens()).toBe(28);
+    expect(h.session.status()).toBe('listening');
+    expect(h.log).not.toContain('LISTEN WHILE SPEAKING');
   });
   it('opens with the greeting, then listens, never while speaking', async () => {
     const h = harness([]);
@@ -92,31 +87,22 @@ describe('turn-taking voice session', () => {
     expect(h.log).not.toContain('LISTEN WHILE SPEAKING');
   });
 
-  it('bills by voice across turns (its questions are answered without a tap), then the mic goes off', async () => {
+  it('bills by voice across turns (its questions are answered without a tap), then listens for the next one', async () => {
     const h = harness([heard('दो पत्ते डोलो'), heard('नकद'), heard('हाँ')]);
     h.session.open();
     await settle();
     expect(store.getState().bills).toHaveLength(1);
     expect(h.log).not.toContain('LISTEN WHILE SPEAKING');
-    // The bill is saved and its WhatsApp button stays up; the mic is off until the next tap.
+    // The bill is saved, its WhatsApp button is up, and the mic is on again for the next customer.
     expect(h.turns.some((t) => t.includes('बिल सेव हुआ'))).toBe(true);
-    expect(h.session.status()).toBe('done');
-    expect(h.listens()).toBe(3);
+    expect(h.session.status()).toBe('listening');
+    expect(h.listens()).toBe(4);
     h.session.close();
     expect(h.session.status()).toBe('closed');
   });
 
-  // One tap, one command: talk around the counter after a finished command is never heard.
-  it('a finished command turns the mic off at once: what is said next is not heard', async () => {
-    const h = harness([heard('रिपोर्ट दिखाओ'), heard('दो पत्ते डोलो')]);
-    h.session.open();
-    await settle();
-    expect(h.listens()).toBe(1);
-    expect(store.getState().openBill).toHaveLength(0);
-    expect(h.session.status()).toBe('closed');
-  });
-  it('a tap while the finished reply is still on screen listens at once, with no greeting', async () => {
-    const h = harness([heard('रिपोर्ट दिखाओ'), heard('दो पत्ते डोलो')], true, { waitForever: true });
+  it('a tap after the mic went off listens at once, with no greeting', async () => {
+    const h = harness([heard('रिपोर्ट दिखाओ'), silence, heard('दो पत्ते डोलो')]);
     h.session.open();
     await settle();
     expect(h.session.status()).toBe('done');
@@ -129,13 +115,13 @@ describe('turn-taking voice session', () => {
     expect(h.log.filter((l) => l.startsWith('speak:')).length).toBe(spoken + 1);
   });
 
-  it('asks again after one silence and closes after two', async () => {
+  it('asks again after one silence and turns the mic off after two', async () => {
     const h = harness([silence, silence]);
     h.session.open();
     await settle();
     expect(h.log.some((l) => l.startsWith('speak:कुछ सुनाई नहीं दिया'))).toBe(true);
     expect(h.listens()).toBe(2);
-    expect(h.session.status()).toBe('closed');
+    expect(h.session.status()).toBe('done');
   });
 
   it('"रुको" closes and drops the half-asked question', async () => {
@@ -197,13 +183,13 @@ describe('turn-taking voice session', () => {
   });
 
   // A whole counter visit by voice takes more turns now that the mic stays open.
-  it('closes after MAX_TURNS turns', async () => {
+  it('turns the mic off after MAX_TURNS turns, leaving the panel open', async () => {
     store.addToBill(store.getState().meds[0].id, 10, 'strip');
     const h = harness(Array.from({ length: sess.MAX_TURNS + 10 }, () => heard('कुल कितना हुआ')));
     h.session.open();
     await settle();
     expect(h.listens()).toBe(sess.MAX_TURNS);
-    expect(h.session.status()).toBe('closed');
+    expect(h.session.status()).toBe('done');
   });
 
   it('records both sides of the conversation', async () => {
@@ -217,12 +203,13 @@ describe('turn-taking voice session', () => {
 });
 
 describe('replies that carry a WhatsApp link', () => {
-  it('wait for the tap instead of listening, keeping the question answerable', async () => {
+  it('listen again, and silence turns the mic off quietly, keeping the question answerable by a tap', async () => {
     store.addOrder(store.getState().meds[0].id, 5);
-    const h = harness([heard('ऑर्डर लिस्ट'), heard('हाँ')]);
+    const h = harness([heard('ऑर्डर लिस्ट'), heard('हाँ'), silence]);
     h.session.open();
     await settle();
-    expect(h.listens()).toBe(2);
+    expect(h.listens()).toBe(3);
+    expect(h.log.some((l) => l.startsWith('speak:कुछ सुनाई नहीं दिया'))).toBe(false);
     expect(h.session.status()).toBe('done');
     expect(conv.getPending()).not.toBeNull();
     await h.session.input(() => conv.tapPress({ type: 'yes' }));
@@ -238,15 +225,15 @@ describe('talking again from the panel', () => {
     await settle();
     expect(h.session.status()).toBe('done');
   });
-  it('talk() after a turn that waits for a tap listens again', async () => {
-    const h = harness([heard('दो पत्ते डोलो'), heard('नकद'), heard('हाँ')]);
+  it('talk() after the mic went off listens again', async () => {
+    const h = harness([heard('दो पत्ते डोलो'), heard('नकद'), heard('हाँ'), silence]);
     h.session.open();
     await settle();
-    expect(h.session.status()).toBe('done'); // the mic is off after the saved bill
+    expect(h.session.status()).toBe('done'); // nothing said after the saved bill: the mic is off
     h.session.talk();
     await settle();
     expect(h.session.status()).toBe('listening');
-    expect(h.listens()).toBe(4);
+    expect(h.listens()).toBe(5);
   });
   it('talk() while listening ends the listen so what was said is used', async () => {
     const h = harness([]);
@@ -362,23 +349,71 @@ describe('letting go of Space without saying anything', () => {
   });
 });
 
-describe('when the panel closes by itself', () => {
+describe('when the panel is closed', () => {
   it('what was being talked about stays, so "इसको" still means it', async () => {
     const h = harness([heard('डोलो कितना बचा है'), silence]);
     h.session.open();
     await settle();
+    h.session.close();
     expect(h.session.status()).toBe('closed');
     expect(conv.handle('इसको order book में डाल दो').text).toMatch(/डोलो/);
   });
   it('a question that was waiting is dropped', async () => {
-    const h = harness([heard('शर्मा जी का दो सौ उधार लिख दो'), silence, silence, silence]);
+    const h = harness([heard('शर्मा जी का दो सौ उधार लिख दो'), silence, silence]);
     h.session.open();
     await settle();
+    h.session.close();
     expect(h.session.status()).toBe('closed');
     expect(conv.getPending()).toBeNull();
     const ledger = store.getState().ledger.length;
     conv.handle('हाँ');
     expect(store.getState().ledger).toHaveLength(ledger);
+  });
+});
+
+// The owner's call on 13 Dec: after a reply the mic comes back on by itself, and the panel never closes by itself.
+describe('the mic stays on and the panel stays open', () => {
+  it('after a finished command the mic listens again with no tap, and the next line is heard', async () => {
+    const h = harness([heard('रिपोर्ट दिखाओ'), heard('दो पत्ते डोलो')]);
+    h.session.open();
+    await settle();
+    expect(store.getState().openBill).toHaveLength(1);
+    expect(h.log).not.toContain('LISTEN WHILE SPEAKING');
+  });
+  it('nothing said after a finished command: the mic goes off quietly and the panel stays open', async () => {
+    const h = harness([heard('रिपोर्ट दिखाओ'), silence]);
+    h.session.open();
+    await settle();
+    expect(h.listens()).toBe(2);
+    expect(h.log.some((l) => l.startsWith('speak:कुछ सुनाई नहीं दिया'))).toBe(false);
+    expect(h.session.status()).toBe('done');
+  });
+  it('two silences turn the mic off but never close the panel', async () => {
+    const h = harness([silence, silence]);
+    h.session.open();
+    await settle();
+    expect(h.listens()).toBe(2);
+    expect(h.session.status()).toBe('done');
+  });
+  it('a question left waiting after two silences can still be answered by a tap', async () => {
+    const h = harness([heard('शर्मा जी का दो सौ उधार लिख दो'), silence, silence]);
+    h.session.open();
+    await settle();
+    expect(h.session.status()).toBe('done');
+    expect(conv.getPending()).not.toBeNull();
+  });
+  it('letting go of Space with nothing said leaves the panel open', async () => {
+    const h = harness([silence]);
+    h.session.hold();
+    await settle();
+    expect(h.session.status()).toBe('done');
+  });
+  it('a saved bill listens for the next customer, and silence keeps its WhatsApp button up', async () => {
+    const h = harness([heard('दो पत्ते डोलो'), heard('नकद'), heard('हाँ'), heard('दो पत्ते डोलो')]);
+    h.session.open();
+    await settle();
+    expect(store.getState().bills).toHaveLength(1);
+    expect(store.getState().openBill).toHaveLength(1);
   });
 });
 

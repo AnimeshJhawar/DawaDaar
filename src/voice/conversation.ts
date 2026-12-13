@@ -1667,11 +1667,15 @@ function byExample(id: string): Reply | null {
   return null;
 }
 
+/** The most words a complete short turn has ("डोलो कितना बचा है" is four). */
+const QUICK_WORDS = 4;
 /** Complete, short turns: an answer, a payment, a screen, a question. Anything that may go on ("दो पत्ते डोलो...") is not. */
 const QUICK = new Set<Intent['type']>(['yes', 'no', 'pick', 'chose', 'qty', 'bill.pay', 'bill.cancel', 'bill.total', 'nav', 'ask.stock', 'ask.stockAll', 'ask.sales', 'ask.expiry', 'ask.udhaar', 'ask.udhaarAll', 'brief', 'order.list', 'chat']);
 /** Whether these words, as heard so far, are a complete short turn, so listening can end sooner. */
 export function quickTurn(text: string): boolean {
   if (!text.trim()) return false;
+  // Only a short line: a longer one can read as complete midway ("... कहते हैं हेलो") while the sentence goes on.
+  if (text.trim().split(/\s+/).length > QUICK_WORDS) return false;
   const s = store.getState();
   return QUICK.has(interpret(text, { pending: pending?.parse ?? null, meds: s.meds, customers: s.customers, suppliers: s.suppliers }).type);
 }

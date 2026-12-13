@@ -36,7 +36,6 @@ export type SessionDeps = {
 export const MAX_TURNS = 80;
 /** A conversation is going on (a bill saved now is "by voice"); 'done' waits only for a WhatsApp tap. */
 export const voiceActive = (s: SessionStatus) => s !== 'closed' && s !== 'done';
-const CLOSE_AFTER_MS = 2500;
 
 const norm = (ws: string[]) => ws.map(normalize);
 /** Phrases that mean stop as a whole ("दो" alone is a number, so "बंद कर दो" is listed whole). */
@@ -63,8 +62,10 @@ export function isStop(text: string, asking = false): boolean {
 }
 
 /**
- * One tap opens a conversation: greet, listen until the person goes quiet, act, speak the reply,
- * and listen again only while the reply waits for an answer. It never listens while speaking.
+ * One tap opens a conversation: greet, listen until the person goes quiet, act, speak the reply, and listen again
+ * by itself after every reply. It never listens while speaking, and the panel never closes by itself: only the X,
+ * Escape, a single Space press or a spoken "बस" / "रुको" close it. When nothing is said the mic goes off and the
+ * panel stays, until the next tap.
  */
 export function createSession(d: SessionDeps) {
   let status: SessionStatus = 'closed';
@@ -77,8 +78,6 @@ export function createSession(d: SessionDeps) {
   let asking = false;
   /** Set when the orb is tapped while listening: what was said is used; if nothing was, the mic just goes off. */
   let tapped = false;
-  /** Set when the orb is tapped while DawaDaar is talking: cut the speech short and listen. */
-  let listenNext = false;
   /** This turn was a Space hold: saying nothing before letting go just ends it, quietly. */
   let held = false;
   const L = (hi: string, en: string) => (d.lang() === 'hi' ? hi : en);
@@ -91,17 +90,13 @@ export function createSession(d: SessionDeps) {
     set('speaking');
     d.onTurn('app', text);
     // Talking over DawaDaar interrupts it, as a tap does: the speech stops and it listens.
-    const unwatch = mode === 'voice' && d.watchVoice ? d.watchVoice(() => { if (status === 'speaking' && alive(g)) { listenNext = true; d.stopSpeaking(); } }) : null;
+    const unwatch = mode === 'voice' && d.watchVoice ? d.watchVoice(() => { if (status === 'speaking' && alive(g)) { d.stopSpeaking(); } }) : null;
     try { await d.speak(text); } finally { unwatch?.(); }
   }
 
-  async function finish(g: number, r: Reply) {
-    if (!alive(g)) return;
-    set('done');
-    if (r.share) return; // keep the panel up so the WhatsApp link can be tapped
-    await d.wait(CLOSE_AFTER_MS);
-    // Closing on its own ends the conversation too (its memory and any half-asked question), as the X does.
-    if (alive(g) && status === 'done') { d.cancel(); set('closed'); }
+  /** The mic goes off; the panel, the reply, its buttons and any waiting question stay until the next tap. */
+  function micOff(g: number) {
+    if (alive(g)) set('done');
   }
 
   async function respond(g: number, r: Reply) {
@@ -111,15 +106,12 @@ export function createSession(d: SessionDeps) {
     if (mode === 'typing') { set('typing'); return; }
     const more = d.expectsMore(r);
     asking = more;
-    // A WhatsApp link means the person is about to leave for WhatsApp: wait for their tap, do not listen to silence.
-    if (r.share && !listenNext) { set('done'); return; }
-    // Never leave a half-asked question behind: at the cap, close (which drops it) instead of finishing.
-    if (more && turns >= MAX_TURNS) return close();
-    // A question waits for its answer (or the orb was tapped while it spoke): listen, with no tap needed.
-    // The next listen runs on its own; the caller (a tap, a typed line) is done once its reply is spoken.
-    if (more || listenNext) { listenNext = false; void listenLoop(g); return; }
-    // One tap, one command: a finished command turns the mic off, so talk around the counter is never heard.
-    return finish(g, r);
+    // A very long session: the mic goes off and the panel stays (a waiting question can still be tapped).
+    if (turns >= MAX_TURNS) return micOff(g);
+    // The mic comes back on by itself after every reply. The next listen runs on its own; the caller (a tap, a typed
+    // line) is done once its reply is spoken. After a finished command or a WhatsApp link (the person may be tapping it),
+    // silence just turns the mic off, quietly.
+    void listenLoop(g, !more || !!r.share);
   }
 
   function toTyping(g: number, notice: SessionNotice) {
@@ -129,7 +121,8 @@ export function createSession(d: SessionDeps) {
     set('typing');
   }
 
-  async function listenLoop(g: number): Promise<void> {
+  /** after: listening after a finished reply, where silence turns the mic off quietly instead of asking again. */
+  async function listenLoop(g: number, after = false): Promise<void> {
     if (!alive(g)) return;
     set('listening');
     tapped = false;
@@ -146,9 +139,10 @@ export function createSession(d: SessionDeps) {
     if (!text && tapped) { tapped = false; held = false; set('done'); return; }
     tapped = false;
     if (!text) {
-      if (held) { held = false; return finish(g, { text: '', buttons: [] }); }
+      if (held) { held = false; return micOff(g); }
+      if (after) return micOff(g);
       silences++;
-      if (silences >= 2) return close();
+      if (silences >= 2) { silences = 0; return micOff(g); }
       await say(g, L('कुछ सुनाई नहीं दिया, फिर से बोलिए।', "I didn't hear anything, please say it again."));
       return listenLoop(g);
     }
@@ -176,7 +170,6 @@ export function createSession(d: SessionDeps) {
     set(greet ? 'speaking' : 'listening');
     void (async () => {
       if (greet) await say(g, d.greeting());
-      listenNext = false;
       if (!alive(g)) return;
       if (mode === 'typing') set('typing'); else await listenLoop(g);
     })();
@@ -239,7 +232,7 @@ export function createSession(d: SessionDeps) {
   function talk() {
     if (status === 'closed') return;
     if (status === 'listening') { tapped = true; mic?.stop(); return; }
-    if (status === 'speaking') { if (mode === 'voice') listenNext = true; d.stopSpeaking(); return; }
+    if (status === 'speaking') { d.stopSpeaking(); return; }
     if (!d.canListen()) return;
     gen++;
     const g = gen;
@@ -255,7 +248,7 @@ export function createSession(d: SessionDeps) {
     if (status === 'closed') return open({ greet: false });
     if (status === 'listening') return;
     // Still working out the answer: listen once it has been said.
-    if (status === 'thinking') { listenNext = true; return; }
+    if (status === 'thinking') return;
     talk();
   }
   /** Space released: the turn ends now and what was said is used (no waiting for quiet). */

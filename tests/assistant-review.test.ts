@@ -73,12 +73,17 @@ describe('review: a new opening starts clean (important 2)', () => {
 });
 
 describe('review: the turn cap never leaves a question behind (important 3)', () => {
-  it('closes and drops the pending question when the cap is hit mid-question', async () => {
+  // The panel no longer closes by itself (13 Dec): at the cap the mic goes off and the question stays on screen,
+  // answerable by a tap. Closing the panel still drops it, so a closed panel never hides a waiting question.
+  it('at the cap mid-question the mic goes off with the question on screen; closing drops it', async () => {
     store.addToBill(store.getState().meds[0].id, 10, 'strip');
     const script = [...Array.from({ length: sess.MAX_TURNS - 1 }, () => heard('कुल कितना हुआ')), heard('डोलो मंगवाना है')];
     const s = sess.createSession(deps(script));
     s.open();
     await settle();
+    expect(s.status()).toBe('done');
+    expect(conv.getPending()).not.toBeNull();
+    s.close();
     expect(s.status()).toBe('closed');
     expect(conv.getPending()).toBeNull();
   });
