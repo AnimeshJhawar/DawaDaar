@@ -4,7 +4,7 @@
 
 Anyone who opens the link gets their own demo shop, "Balaji Medical Store": 40 medicines, a month of bills, suppliers and credit customers. Everything they do is real. Bills take stock, the ledger changes, orders are created, and every action shows in the activity list with undo. All of it is saved in their own browser (IndexedDB), so it survives a reload, and "Reset demo shop" on the More screen starts over.
 
-The shop's data never leaves the device; a small relay (`brain/`) holds the only keys:
+The shop's data stays on the device, while conversations (each line and the app's reply) are sent to the DawaDaar server to improve the app unless turned off in settings; a small relay (`brain/`) holds the only keys:
 - Two people testing at the same time never see each other's changes.
 - Nothing can go down during a demo: everyday lines are understood on the device, with no network and no cost.
 - Speech is Sarvam (Saaras v4 to hear, Bulbul v3 to speak, streamed); if Sarvam stops, Groq Whisper and then the browser's own speech take over.

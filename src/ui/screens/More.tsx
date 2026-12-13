@@ -8,6 +8,7 @@ import { feedbackText, resetDemo, setKeepAudio, setKeepAwake, setLang, startEmpt
 import { cancelPending } from '../../voice/conversation';
 import { startOfDay } from '../format';
 import { closeForm, setScreen, undoFromScreen } from '../ui';
+import { setSharing } from '../logTurn';
 import { toggleTheme, useTheme } from '../theme';
 
 export default function More() {
@@ -70,7 +71,7 @@ export default function More() {
           )}
         </div>
         {copied === 'no' && <p className="mb-2 text-sm text-danger">{lang === 'hi' ? 'कॉपी नहीं हो सका।' : 'Could not copy.'}</p>}
-        {ratings.length === 0 && <p className="text-muted">{lang === 'hi' ? 'जवाब के नीचे 👍 या 👎 दबाइए। यह इसी डिवाइस पर रहता है, कहीं भेजा नहीं जाता।' : 'Tap 👍 or 👎 under a reply. It stays on this device and is never sent anywhere.'}</p>}
+        {ratings.length === 0 && <p className="text-muted">{lang === 'hi' ? 'जवाब के नीचे 👍 या 👎 दबाइए। आपकी राय इसी डिवाइस पर रहती है।' : 'Tap 👍 or 👎 under a reply. Your ratings stay on this device.'}</p>}
         {ratings.length > 0 && <StepTable ratings={ratings} lang={lang} />}
         <ul className="space-y-2">
           {ratings.slice(0, 30).map((f) => (
@@ -120,6 +121,14 @@ export default function More() {
             <span className="block text-sm text-muted">{lang === 'hi' ? `इसी डिवाइस पर ${KEEP_DAYS} दिन, फिर अपने आप मिट जाती हैं। कहीं भेजी नहीं जातीं। बंद करने पर अभी सब मिट जाती हैं।` : `On this device for ${KEEP_DAYS} days, then deleted. Never sent anywhere. Turning this off deletes them now.`}</span>
           </span>
         </label>
+        <label className="flex items-start gap-3 rounded-xl border border-line p-3">
+          <input type="checkbox" className="mt-1 h-5 w-5 accent-green" checked={s.shareLog !== false}
+            onChange={(e) => setSharing(e.target.checked)} />
+          <span>
+            <span className="block font-semibold">{lang === 'hi' ? 'बातचीत DawaDaar के सर्वर पर रखें, ऐप सुधारने के लिए' : 'Keep my conversations on the DawaDaar server to improve the app'}</span>
+            <span className="block text-sm text-muted">{lang === 'hi' ? 'आपकी लाइन, ऐप का जवाब और उसने क्या समझा। आवाज़ और दुकान की लिस्टें नहीं जातीं। बंद करने पर आगे से कुछ नहीं जाता।' : "Your line, the app's reply and how it read it. No voice and no shop lists. Turn off to stop sending."}</span>
+          </span>
+        </label>
         {confirming ? (
           <div className="space-y-2 rounded-xl bg-saffron/15 p-3">
             <p className="font-semibold">{t('sure', lang)} {lang === 'hi' ? 'अभी का सारा डेटा हट जाएगा।' : 'All current data on this device will be replaced.'}</p>
@@ -134,7 +143,7 @@ export default function More() {
             <button onClick={() => setConfirming('empty')} className="rounded-xl border border-line py-2">{t('startEmpty', lang)}</button>
           </div>
         )}
-        <p className="text-sm text-muted">{lang === 'hi' ? 'सारा डेटा इसी फ़ोन या कंप्यूटर में रहता है।' : 'All data stays on this phone or computer.'}</p>
+        <p className="text-sm text-muted">{lang === 'hi' ? 'दुकान का डेटा इसी फ़ोन या कंप्यूटर में रहता है। बातचीत सर्वर पर जाती है, जब तक ऊपर बंद न करें।' : 'Shop data stays on this phone or computer. Conversations go to the server unless turned off above.'}</p>
       </section>
     </div>
   );

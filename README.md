@@ -14,7 +14,7 @@ The name is the old title of the court official who kept the inkstand and wrote 
 Or watch a three-minute day at the counter first: **https://www.youtube.com/watch?v=oQfJs5H5Xhw**
 
 It opens on a demo shop, Balaji Medical Store: 40 medicines, a month of sales, 3 suppliers and 4 credit customers.
-Your data stays in your own browser. **More, Reset demo shop** starts it again.
+Your shop data stays in your own browser. Conversations (each line and the app's reply) are sent to the DawaDaar server to improve the app, unless you turn that off in settings. **More, Reset demo shop** starts it again.
 
 Tap **दवादार से बोलिए** (on a computer, hold **Space**) and say:
 

@@ -13,6 +13,7 @@ import type { Reason } from '../domain/types';
 import { breakCount, clearChats, getState, markAsked, noteMiss, rateChat, rateTurn, readingOf, setReason, startChat, subscribe, undo } from '../store/store';
 import { context } from '../voice/memory';
 import { undoReasonReply } from './format';
+import { flushLog, logTurn } from './logTurn';
 import { forget, fromOldList, held, isOpen, lines, record } from './chats';
 
 export type Notice = SessionNotice;
@@ -222,15 +223,27 @@ export function undoFromScreen(activityId: string) {
   if (!r.ok) applyReply(undoReasonReply(r.reasonKey, getState().lang));
 }
 
+/** What a tap is logged as: the label of the reply button it came from, else the intent's name. */
+function tapSaid(intent: Intent): string {
+  try {
+    const key = JSON.stringify(intent);
+    const b = ui.reply?.buttons.find((x) => x.intent === intent || JSON.stringify(x.intent) === key);
+    return `tap: ${b?.label ?? intent.type}`;
+  } catch { return 'tap'; }
+}
+// Turns that waited offline are sent when the phone is back online.
+if (typeof window !== 'undefined') window.addEventListener('online', flushLog);
+
 /** Runs one spoken or typed line. Lines the rules cannot parse are shown to the AI first (see handleAsync). */
 export function say(text: string) {
-  const run = async () => { mark(); const r = await handleAsync(text, route, catalogueFor); if (!r.stale) showReply(r); return r; };
+  const run = async () => { mark(); const before = turnMark; const r = await handleAsync(text, route, catalogueFor); if (!r.stale) showReply(r); logTurn(text, 'line', r, before); return r; };
   if (bridge?.isOpen()) { addTurn({ who: 'me', text }); bridge.input(run); return; }
   void run().then((r) => { if (!r.stale) speak(r.text, getState().lang); });
 }
 /** Runs a tapped answer or action through the same conversation. */
 export function tap(intent: Intent) {
-  const run = () => { mark(); const r = tapPress(intent); showReply(r); return r; };
+  const said = tapSaid(intent);
+  const run = () => { mark(); const before = turnMark; const r = tapPress(intent); showReply(r); logTurn(said, 'tap', r, before); return r; };
   if (bridge?.isOpen()) { bridge.input(run); return; }
   const r = run();
   // A tap that asks something ("how many?") opens the chat on that question, so it can be seen and answered.

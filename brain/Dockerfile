@@ -1,7 +1,9 @@
-# DawaDaar's AI relay. No npm install: it uses only Node's own modules.
+# DawaDaar's AI relay. Its one dependency (pg, for the usage log) is installed from the lock file.
 FROM node:22-alpine
 WORKDIR /app
-COPY prompt.mjs server.mjs ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+COPY prompt.mjs server.mjs turns.mjs ./
 ENV PORT=8080
 EXPOSE 8080
 USER node

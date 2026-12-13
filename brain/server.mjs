@@ -21,6 +21,33 @@ const STREAM_TIMEOUT_MS = 20_000;
 const VOICE_PER_MINUTE = 40;
 const VOICE_ALL_PER_MINUTE = 120;
 const MAX_AUDIO = 2_000_000;
+// The usage log: a phone posts its saved turns in batches; the relay only trims and stores them.
+const LOG_PER_MINUTE = 30;
+const LOG_ALL_PER_MINUTE = 300;
+const LOG_MAX_TURNS = 50;
+const LOG_TEXT = 1000;
+const LOG_SHOP = 100;
+const LOG_PHONE = /^[a-z0-9]{8,40}$/;
+const LOG_KINDS = new Set(['line', 'tap', 'voice']);
+// Postgres text refuses NUL, so it is stripped before cutting; one such character would otherwise fail the whole batch.
+const noNul = (v) => v.replace(/\u0000/g, '');
+const short = (v, len) => (typeof v === 'string' ? noNul(v).slice(0, len) : '');
+const shortOrNull = (v, len) => (typeof v === 'string' && noNul(v) ? noNul(v).slice(0, len) : null);
+// A turn's time must be a real date: after 1 Jan 2020 and at most a day ahead of now (a phone clock may run a little fast).
+const LOG_EARLIEST = Date.UTC(2020, 0, 1);
+const LOG_AHEAD_MS = 86_400_000;
+/** One turn from a phone, or null when it is not usable (no id, no time, unknown kind). */
+function cleanTurn(t, nowMs) {
+  if (!t || typeof t !== 'object') return null;
+  if (typeof t.at !== 'number' || !Number.isFinite(t.at) || t.at < LOG_EARLIEST || t.at > nowMs + LOG_AHEAD_MS) return null;
+  const id = short(t.id, 100);
+  if (!id || !LOG_KINDS.has(t.kind)) return null;
+  return {
+    id, at: t.at, lang: t.lang === 'en' ? 'en' : 'hi', kind: t.kind,
+    said: short(t.said, LOG_TEXT), reply: short(t.reply, LOG_TEXT), via: shortOrNull(t.via, 100), intent: shortOrNull(t.intent, 100),
+    saved: t.saved === true, asked: t.asked === true,
+  };
+}
 const MAX_SPEAK = 600;
 const SARVAM = 'https://api.sarvam.ai';
 const ARABIC_SCRIPT = /[\u0600-\u06ff]/;
@@ -42,16 +69,21 @@ const MIXED_HINT = 'Dolo 650 के two strips bill में add करो। S
  *  ears, or a question back instead of the AI), so one shop's cost a day can never pass a known number. */
 export const VOICE_PER_DAY = 200;
 export const AI_PER_DAY = 150;
+/** Usage log: rows (turns, not requests) a day, per phone id and for every phone together. */
+export const LOG_ROWS_PER_PHONE_DAY = 2000;
+export const LOG_ROWS_ALL_DAY = 50000;
 function makeDailyCap(now, perDay) {
   let day = -1;
   const used = new Map();
   return {
-    full(ip) {
+    full(ip) { return this.wouldPass(ip, 0); },
+    /** True when spending n more would go over the day's ceiling (n = 0: the ceiling is already reached). */
+    wouldPass(ip, n) {
       const d = Math.floor(now() / 86_400_000);
       if (d !== day) { day = d; used.clear(); }
-      return (used.get(ip) || 0) >= perDay;
+      return n === 0 ? (used.get(ip) || 0) >= perDay : (used.get(ip) || 0) + n > perDay;
     },
-    spend(ip) { used.set(ip, (used.get(ip) || 0) + 1); while (used.size > 20_000) used.delete(used.keys().next().value); },
+    spend(ip, n = 1) { this.wouldPass(ip, 0); used.set(ip, (used.get(ip) || 0) + n); while (used.size > 20_000) used.delete(used.keys().next().value); },
   };
 }
 
@@ -120,7 +152,7 @@ export function checkRoute(content, ids, rich = false) {
   } catch { return { kind: 'none' }; }
 }
 
-export function createHandler({ fetchImpl = globalThis.fetch, env = process.env, now = Date.now, log = () => {} } = {}) {
+export function createHandler({ fetchImpl = globalThis.fetch, env = process.env, now = Date.now, log = () => {}, saveTurns } = {}) {
   const key = env.LLM_API_KEY || '';
   // Groq's free plan offers gpt-oss-120b, gpt-oss-20b and qwen3.8-27b; all three reason before answering.
   const base = (env.LLM_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
@@ -147,8 +179,13 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
   };
   const limited = makeLimiter(now, PER_MINUTE, ALL_PER_MINUTE);
   const voiceLimited = makeLimiter(now, VOICE_PER_MINUTE, VOICE_ALL_PER_MINUTE);
+  const logLimited = makeLimiter(now, LOG_PER_MINUTE, LOG_ALL_PER_MINUTE);
   const voicePerDay = Number(env.VOICE_PER_DAY) > 0 ? Number(env.VOICE_PER_DAY) : VOICE_PER_DAY;
   const aiPerDay = Number(env.AI_PER_DAY) > 0 ? Number(env.AI_PER_DAY) : AI_PER_DAY;
+  const logRowsPerPhone = Number(env.LOG_ROWS_PER_DAY) > 0 ? Number(env.LOG_ROWS_PER_DAY) : LOG_ROWS_PER_PHONE_DAY;
+  const logRowsAll = Number(env.LOG_ROWS_ALL_PER_DAY) > 0 ? Number(env.LOG_ROWS_ALL_PER_DAY) : LOG_ROWS_ALL_DAY;
+  const logPhoneToday = makeDailyCap(now, logRowsPerPhone);
+  const logAllToday = makeDailyCap(now, logRowsAll);
   const voiceToday = makeDailyCap(now, voicePerDay);
   const aiToday = makeDailyCap(now, aiPerDay);
   const sarvamKey = env.SARVAM_API_KEY || '';
@@ -285,12 +322,38 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     return json(502, { error: 'voice failed' });
   }
 
+  /** Usage log: checks a batch of turns from a phone and hands the good ones to the store. Never logs any text. */
+  async function logTurns(body, ip) {
+    if (typeof saveTurns !== 'function' || env.LOG_TURNS === 'off') return json(503, { error: 'log off' });
+    if (logLimited(ip)) return json(429, { error: 'slow down' });
+    let req;
+    try { req = JSON.parse(body); } catch { return json(400, { error: 'bad json' }); }
+    if (typeof req?.phone !== 'string' || !LOG_PHONE.test(req.phone)) return json(400, { error: 'bad phone id' });
+    if (!Array.isArray(req.turns) || req.turns.length > LOG_MAX_TURNS) return json(400, { error: 'turns must be a list of up to 50' });
+    const shop = short(req.shop, LOG_SHOP);
+    const version = short(req.version, 40);
+    const rows = req.turns.map((t) => cleanTurn(t, now())).filter(Boolean).map((t) => ({ ...t, phone: req.phone, shop, version }));
+    if (rows.length === 0) return { status: 204, headers: { 'cache-control': 'no-store' }, body: '' };
+    if (logPhoneToday.wouldPass(req.phone, rows.length) || logAllToday.wouldPass('all', rows.length)) return json(429, { error: 'daily log ceiling reached' });
+    try {
+      await saveTurns(rows);
+    } catch (e) {
+      log(`turns save failed ${rows.length} ${e?.code ?? e?.name ?? 'unknown'}`);
+      return json(502, { error: 'save failed' });
+    }
+    logPhoneToday.spend(req.phone, rows.length);
+    logAllToday.spend('all', rows.length);
+    log(`turns saved ${rows.length}`);
+    return { status: 204, headers: { 'cache-control': 'no-store' }, body: '' };
+  }
+
   return async function handle({ method, path, ip, body, raw, query = '', type = '', terms = '' }) {
     if (method === 'GET' && (path === '/health' || path === '/api/health')) {
       return json(200, { ok: true, ai: !!key, model, backup, ...(backup ? { backupModels } : {}), stt: sarvamKey ? 'sarvam' : key ? 'whisper' : null, tts: !!sarvamKey, voicePerDay, aiPerDay });
     }
     if (method === 'POST' && path === '/api/transcribe') return transcribe(raw, query, type, ip, terms);
     if (method === 'POST' && path === '/api/speak') return speak(body, ip);
+    if (method === 'POST' && path === '/api/log') return logTurns(body, ip);
     if (method !== 'POST' || path !== '/api/understand') return json(404, { error: 'not found' });
     let req;
     try { req = JSON.parse(body); } catch { return json(400, { error: 'bad json' }); }
@@ -386,12 +449,14 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
 
 // Started directly (not imported by tests): serve on $PORT.
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const handle = createHandler({ log: (m) => console.log(m) });
+  // Turns are kept only when a database is set; the store loads then, so the relay still starts without one.
+  const saveTurns = process.env.DATABASE_URL ? (await import('./turns.mjs')).createTurnStore(process.env.DATABASE_URL, (m) => console.log(m)).save : undefined;
+  const handle = createHandler({ log: (m) => console.log(m), saveTurns });
   const port = Number(process.env.PORT || 8080);
   http.createServer((req, res) => {
     const [path, query = ''] = (req.url || '/').split('?');
     // Audio for speech to text can be up to 2 MB; everything else is a short JSON line.
-    const limit = path === '/api/transcribe' ? MAX_AUDIO + 1 : 64_000;
+    const limit = path === '/api/transcribe' ? MAX_AUDIO + 1 : path === '/api/log' ? 512_000 : 64_000;
     const chunks = [];
     let size = 0;
     req.setTimeout(15_000, () => req.destroy());

@@ -174,6 +174,8 @@ export interface AppState {
   chats?: Chat[];
   /** Keep the owner's recording of each spoken line on the device for seven days. Unset means on. */
   keepAudio?: boolean;
+  /** Send the conversations to the DawaDaar server to improve the app. Unset means on. */
+  shareLog?: boolean;
   /** Keep the screen on while the app is open (on unless turned off). */
   keepAwake?: boolean;
   /** When the owner was last asked "did I understand everything right?" (at most once an hour). */

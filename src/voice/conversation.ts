@@ -969,6 +969,8 @@ let questionsSince = 0;
  * alone is then not taken as a change to the bill's last line. */
 let talkOffBill = false;
 let lineIntent: Intent['type'] | null = null;
+/** The intent of the line just handled (null when it had none). Read right after handleAsync. */
+export const lastIntent = (): Intent['type'] | null => lineIntent;
 /** A sale said as one: the bill, giving, a customer. */
 const SALE_WORDS = new Set(['बिल', 'bill', 'दे', 'de', 'दो', 'देना', 'dena', 'दीजिए', 'give', 'him', 'her', 'ग्राहक', 'grahak', 'customer', 'उसे', 'use', 'को', 'ko', 'बेच', 'sell'].map(canon));
 onContextEnd(() => { lastAsked = null; lastSales = false; talkOffBill = false; missedHere = null; });

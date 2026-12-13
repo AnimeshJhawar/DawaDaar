@@ -9,6 +9,7 @@ import { canRecord, cloudListen, cloudSpeak, loadEngines, shopTerms, stopCloudSp
 import { getOwner } from '../data/profile';
 import { greetingText } from '../voice/greeting';
 import { addTurn, connectAssistant, resetTurns, say, setInterim, setNotice, setSpokenPart, setStatus, showReply } from './ui';
+import { logTurn } from './logTurn';
 import { createSpaceTalk } from './spaceTalk';
 
 let greeted = false;
@@ -44,7 +45,13 @@ export const assistant = createSession({
     return useCloudEars() ? cloudListen(lang(), onInterim, shopTerms(s.meds), quickTurn) : listenOnce(lang(), onInterim);
   },
   canListen: () => canListen() || useCloudEars(),
-  run: async (text) => { const r = await handleAsync(text, route, catalogueFor); if (!r.stale) showReply(r); return r; },
+  run: async (text) => {
+    const before = getState().activity.at(-1)?.id ?? null;
+    const r = await handleAsync(text, route, catalogueFor);
+    if (!r.stale) showReply(r);
+    logTurn(text, 'voice', r, before);
+    return r;
+  },
   expectsMore: (r) => getPending() !== null || r.buttons.length > 0 || r.again === true,
   // "बस" to "और कुछ?" with a bill open moves the bill on; it does not close the panel.
   takes: meansDone,
