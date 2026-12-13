@@ -1188,6 +1188,10 @@ function supplierLine(line: Line, ctx: ParseCtx): Intent | null {
   // "5 tarikh ko 5000 diye", "5 december ko ...": the day said is not the amount.
   const dates = new Set(line.tokens.flatMap((_, i) => (DATE_WORD.includes(line.tokens[i + 1]) || Object.hasOwn(MONTHS, line.tokens[i + 1] ?? '') || Object.hasOwn(MONTHS, line.tokens[i - 1] ?? '') ? [i] : [])));
   const amount = firstNumber(line, dates);
+  // "WhatsApp पे supplier को list भेज", "Lakshmi को list भेज दो": the order list goes to them, not their account.
+  // With an amount ("Lakshmi को 2000 भेजे") it is still money.
+  const sendsList = !amount && (line.has(W.send) || line.has(N(['whatsapp', 'व्हाट्सएप', 'व्हाट्सऐप', 'वॉट्सऐप']))) && (!!sp || line.has(SUPPLIER_W));
+  if (sendsList) return sp ? { type: 'order.list', supplierName: sp.name } : { type: 'order.list' };
   if (sp) {
     // "how much do we owe Lakshmi": a question (the "do" is not two).
     if (line.has(N(['कितना', 'कितने', 'kitna', 'kitne', 'how much']))) return { type: 'ask.supplier', supplierName: sp.name };
