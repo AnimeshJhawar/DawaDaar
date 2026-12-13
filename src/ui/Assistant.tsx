@@ -195,10 +195,10 @@ export default function Assistant() {
   );
 }
 
-/** Under a reply: which step read the owner's line, and 👍 / 👎 kept on this device. */
-function ReadBy({ via, id, rated, reason, lang }: { via: string; id?: string; rated?: 'up' | 'down'; reason?: Reason; lang: 'hi' | 'en' }) {
-  const text = VIA_TEXT[via as Via]?.[lang];
-  if (!text) return null;
+/** Under a reply: 👍 / 👎 kept on this device. Which step read the line (rules, AI, catalogue) is recorded with the
+ * rating and in the usage log; it is not shown at the counter. */
+export function ReadBy({ via, id, rated, reason, lang }: { via: string; id?: string; rated?: 'up' | 'down'; reason?: Reason; lang: 'hi' | 'en' }) {
+  if (!VIA_TEXT[via as Via]) return null;
   const thumb = (good: boolean) => {
     const on = rated === (good ? 'up' : 'down');
     const Icon = good ? ThumbsUp : ThumbsDown;
@@ -212,8 +212,7 @@ function ReadBy({ via, id, rated, reason, lang }: { via: string; id?: string; ra
   };
   return (
     <div className="mt-0.5 px-1">
-      <div className="flex items-center gap-1">
-        <p className="min-w-0 flex-1 text-xs text-muted">{text}</p>
+      <div className="flex items-center justify-end gap-1">
         {thumb(true)}
         {thumb(false)}
       </div>
