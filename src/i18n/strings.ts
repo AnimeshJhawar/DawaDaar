@@ -9,7 +9,7 @@ const S = {
   history: ['रजिस्टर', 'Register'], backToChat: ['बातचीत पर वापस', 'Back to the conversation'], today: ['आज', 'Today'], yesterday: ['कल', 'Yesterday'], linesCount: ['{n} लाइनें', '{n} lines'],
   noHistory: ['रजिस्टर अभी खाली है। दवादार से जो बात होगी, वह यहाँ दिखेगी।', 'The register is empty. What you say to DawaDaar will show here.'],
   clearHistorySure: ['सब मिटा दें? यह वापस नहीं आएगा।', 'Clear them all? This cannot be undone.'], clearHistoryYes: ['हाँ, मिटाएं', 'Yes, clear'], keepHistory: ['रहने दें', 'Keep'],
-  stListening: ['सुन रहा है...', 'Listening...'], stSpeaking: ['बोल रहा है...', 'Speaking...'], stThinking: ['सोच रहा है...', 'Thinking...'],
+  stListening: ['दवादार सुन रहा है...', 'DawaDaar is listening...'], stSpeaking: ['दवादार बोल रहा है...', 'DawaDaar is speaking...'], stThinking: ['दवादार सोच रहा है...', 'DawaDaar is thinking...'],
   stTyping: ['लिखकर बताइए', 'Type your request'], stDone: ['हो गया', 'Done'],
   savedUndo: ['सेव हुआ · वापस लें', 'Saved · Undo'], showConversation: ['पूरी बातचीत दिखाएं', 'Show the conversation'], collapse: ['छोटा करें', 'Collapse'],
   tapToStop: ['बोल लिया? दबाइए', 'Done? Tap'], tapToSkip: ['बीच में बोलने के लिए दबाइए', 'Tap to interrupt'], tapToTalk: ['फिर बोलने के लिए दबाइए', 'Tap to talk'], write: ['लिखें', 'Type'], listening: ['सुन रहा है...', 'Listening...'], heard: ['सुना', 'Heard'],

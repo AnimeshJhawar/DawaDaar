@@ -100,18 +100,18 @@ export default function Assistant() {
   const orbLabel = listening ? t('tapToStop', lang) : speaking ? t('tapToSkip', lang) : t('tapToTalk', lang);
 
   return (
-    <section role="dialog" aria-label={t('talkTo', lang)} className="fixed inset-x-0 bottom-0 z-40 flex max-h-[88dvh] flex-col rounded-t-3xl pb-[env(safe-area-inset-bottom)] lg:pb-0 border border-line bg-card shadow-[0_-8px_30px_rgba(0,0,0,0.18)] lg:inset-x-auto lg:bottom-6 lg:right-6 lg:max-h-[78vh] lg:w-[420px] lg:rounded-3xl">
+    <section role="dialog" aria-label={t('talkTo', lang)} className="fixed inset-x-0 bottom-0 z-40 flex max-h-[70dvh] flex-col rounded-t-3xl pb-[env(safe-area-inset-bottom)] lg:pb-0 border border-line bg-card shadow-[0_-8px_30px_rgba(0,0,0,0.18)] lg:inset-x-auto lg:bottom-6 lg:right-6 lg:max-h-[78vh] lg:w-[420px] lg:rounded-3xl">
       {/* Two people talking: DawaDaar's helper on the left; the owner on the right. */}
-      <header className="flex items-center gap-2 border-b border-line px-3 py-2 sm:gap-3 sm:px-4 sm:py-2.5">
+      <header className="flex items-center gap-3 border-b border-line px-4 py-2.5">
         <span className={`relative shrink-0 rounded-xl p-0.5 ring-2 transition ${hearing ? 'ring-danger/70' : working ? 'ring-saffron/80' : speaking ? 'ring-green/60' : 'ring-transparent'}`}>
           {hearing && <span aria-hidden className="absolute inset-0 animate-ping rounded-xl ring-2 ring-danger/40" />}
           <Helper lang={lang} face className="relative h-10 w-9" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block font-bold leading-tight">{t(past ? 'history' : 'assistantName', lang)}</span>
-          <span className={`flex min-w-0 items-center gap-1.5 text-sm text-muted ${past ? 'sr-only' : ''}`} aria-live="polite">
-            <span className={`h-2 w-2 shrink-0 rounded-full ${hearing ? 'animate-pulse bg-danger' : working ? 'animate-pulse bg-saffron' : speaking ? 'animate-pulse bg-green' : 'bg-muted'}`} />
-            <span className="truncate">{statusKey ? t(statusKey, lang) : ''}</span>
+          <span className={`flex items-center gap-1.5 text-sm text-muted ${past ? 'sr-only' : ''}`} aria-live="polite">
+            <span className={`h-2 w-2 rounded-full ${hearing ? 'animate-pulse bg-danger' : working ? 'animate-pulse bg-saffron' : speaking ? 'animate-pulse bg-green' : 'bg-muted'}`} />
+            {statusKey ? t(statusKey, lang) : ''}
           </span>
         </span>
         <button onClick={() => setPast((v) => !v)} aria-pressed={past} aria-label={t(past ? 'backToChat' : 'history', lang)} title={t(past ? 'backToChat' : 'history', lang)} className={`grid h-11 w-11 place-items-center rounded-full border ${past ? 'border-green bg-green/10 text-green' : 'border-line text-muted'}`}><History size={18} /></button>
@@ -121,7 +121,7 @@ export default function Assistant() {
 
       {ui.notice && <p role="status" className="mx-4 mb-1 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{t(ui.notice, lang)}</p>}
 
-      <div ref={scroller} className="min-h-[9rem] flex-1 space-y-2 overflow-y-auto px-4 py-2">
+      <div ref={scroller} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-2">
         {past && <PastChats />}
         {!past && ui.turns.map((turn, i) => {
           const app = turn.who === 'app';
@@ -181,15 +181,15 @@ export default function Assistant() {
         </form>
       )}
 
-      <footer className="flex items-center justify-center gap-4 px-4 pb-3 pt-1 sm:gap-5 sm:pb-4 sm:pt-2">
-        <button onClick={() => { setShowType((v) => !v); if (!showType) assistant.typing(); }} aria-label={t('write', lang)} title={t('write', lang)} className="flex h-12 w-20 flex-col items-center justify-center text-xs text-muted">
+      <footer className="flex items-center justify-center gap-5 px-4 pb-4 pt-2">
+        <button onClick={() => { setShowType((v) => !v); if (!showType) assistant.typing(); }} aria-label={t('write', lang)} title={t('write', lang)} className="flex h-12 w-14 flex-col items-center justify-center text-xs text-muted">
           <Keyboard size={22} /> {t('write', lang)}
         </button>
-        <button ref={orb} onClick={() => assistant.talk()} aria-label={orbLabel} title={orbLabel} className={`relative grid h-16 w-16 shrink-0 place-items-center rounded-full shadow-lg sm:h-20 sm:w-20 transition ${listening ? 'bg-danger text-white' : 'bg-saffron text-saffron-ink'}`}>
+        <button ref={orb} onClick={() => assistant.talk()} aria-label={orbLabel} title={orbLabel} className={`relative grid h-20 w-20 place-items-center rounded-full shadow-lg transition ${listening ? 'bg-danger text-white' : 'bg-saffron text-saffron-ink'}`}>
           {listening && <span className="absolute inset-0 animate-ping rounded-full bg-danger/40" />}
           <Mic size={34} className="relative" />
         </button>
-        <span className="w-20 text-center text-xs leading-tight text-muted">{orbLabel}</span>
+        <span className="w-14 text-center text-xs leading-tight text-muted">{orbLabel}</span>
       </footer>
     </section>
   );
