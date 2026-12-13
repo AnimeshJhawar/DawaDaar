@@ -50,7 +50,7 @@ export type Intent =
   | { type: 'stockout'; medicine: Medicine; sure: boolean }
   | { type: 'stockin'; medicine: Medicine | null; spokenName: string | null; qty: number | null; unit: SaleUnit | null; supplierName: string | null; batchNo: string | null; expiry: string | null; mrp: number | null }
   | { type: 'order.add'; medicine: Medicine; qty: number | null; readBack?: boolean; supplierName?: string }
-  | { type: 'order.list'; supplierName?: string }
+  | { type: 'order.list'; supplierName?: string; medicine?: Medicine }
   /** "ज़िंकोविट ऑर्डर से हटाओ", "zincovit ka order cancel karo": off the order book (asked first). */
   | { type: 'order.remove'; medicine: Medicine }
   /** Customers' messages asking whether a medicine is in stock: answered one by one. */
@@ -771,6 +771,7 @@ function byLabel(line: Line, labels: string[], refuses = false): number | null {
 const NOTE_IT = N(['note', 'नोट', 'likh', 'लिख', 'likho', 'लिखो', 'likh lo', 'लिख लो', 'daal', 'डाल', 'dalo', 'डालो', 'write']);
 const SELF = N(['मुझे', 'mujhe', 'मुझको', 'mujhko', 'हमें', 'hame', 'hamein', 'humein', 'हमको', 'hamko', 'me', 'us']);
 /** Builds the intent for a line once the medicine match is known. */
+const SEND_ORDER = N(['bhej', 'भेज', 'भेजो', 'भेजें', 'भेजिए', 'भेजना', 'भेजदो', 'bhejo', 'bhejen', 'bhejiye', 'bhejna', 'send']);
 function withMedicine(line: Line, match: MedMatch, supplierSaid = false): Intent {
   const meds = namesAndPositions(match);
   const sure = match.status === 'one' ? match.score >= SURE : true;
@@ -826,6 +827,8 @@ function withMedicine(line: Line, match: MedMatch, supplierSaid = false): Intent
     const q = quantities(line, match).map((x) => (x.orQty ? { ...x, qty: null } : x));
     return { type: 'many', intents: meds.flatMap((x, i) => [{ type: 'stockout', medicine: x.medicine, sure } as Intent, { type: 'order.add', medicine: x.medicine, qty: q[i].qty } as Intent]) };
   }
+  // "सिर्फ क्रोसिन 650 का ऑर्डर भेजो": send that medicine's order to its supplier (no count said: nothing new is ordered).
+  if (order && meds.length === 1 && line.has(SEND_ORDER) && quantities(line, match).every((x) => x.qty === null)) return { type: 'order.list', medicine: meds[0].medicine };
   if (order) {
     // The order book counts strips (or bottles): "10 गोली" is not 10 strips. Whole strips are kept; anything else is asked.
     // "do teen patte order karo": how many is asked, never guessed. Nor are "बीस डिब्बे" of a strip medicine: a box

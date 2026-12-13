@@ -48,8 +48,24 @@ export function orderFlow(m: Medicine, qty: number | null, readBack = false, sup
 
 /** The order book read aloud, and each supplier's list sent. With a supplier named ("लक्ष्मी ट्रेडर्स का ऑर्डर"):
  * only that supplier's card, opened on screen, with what else it suggests for them. */
-export function orderList(supplierName?: string): Reply {
+export function orderList(supplierName?: string, only?: Medicine): Reply {
   const s = store.getState();
+  // "सिर्फ क्रोसिन 650 का ऑर्डर भेजो": that one line, to its own supplier, then "sent?" marks only it.
+  const one = only ? s.orders.find((o) => o.medicineId === only.id && o.status === 'open') : undefined;
+  if (only && one) {
+    if (!canDo(getRole(), 'order.send')) return reply(`ऑर्डर भेजना मालिक का काम है, मालिक के व्यू में भेजिए।`, `Sending orders is the owner's job: switch to Owner to send.`, { nav: 'orders' });
+    const sup = s.suppliers.find((x) => x.id === one.supplierId);
+    const to = sup ? sup.name : L('सप्लायर', 'the supplier');
+    const qty = orderQtyLabel(only, one.qty);
+    const noNumber = sup?.phone ? '' : L(' नंबर सेव नहीं है, चैट चुन लीजिए।', ' No number saved: pick their chat.');
+    const r = confirm(
+      () => L(`${name(only)}, ${qty}, ${to} को भेज रहा हूँ।${noNumber} व्हाट्सऐप बटन दबाकर भेजिए। भेज दी?`, `Sending ${name(only)}, ${qty}, to ${to}.${noNumber} Tap WhatsApp to send it. Sent?`),
+      () => { store.markSent([one.id]); return reply(`${name(only)} का ऑर्डर भेजा हुआ लिख दिया।`, `Marked ${name(only)}'s order as sent.`, { nav: 'orders' }); },
+      () => reply('ठीक है, ऑर्डर बुक में रहने दिया।', 'OK, it stays in the order book.', { nav: 'orders' }),
+      () => ({ kind: 'list', title: to, rows: [{ name: name(only), detail: qty }] }),
+    );
+    return { ...r, nav: 'orders', share: supplierOrderLink(sup ?? { name: to, phone: null }, [{ m: only, qty: one.qty }], s.shopName) };
+  }
   const sup = supplierName ? s.suppliers.find((x) => x.name === supplierName) ?? null : null;
   if (sup) return supplierOrder(sup);
   const open = s.orders.filter((o) => o.status === 'open');

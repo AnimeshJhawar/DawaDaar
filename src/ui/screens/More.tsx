@@ -158,7 +158,7 @@ export default function More() {
           <div className="space-y-2 rounded-xl bg-saffron/15 p-3">
             <p className="font-semibold">{t('sure', lang)} {lang === 'hi' ? 'अभी का सारा डेटा हट जाएगा।' : 'All current data on this device will be replaced.'}</p>
             <div className="flex gap-2">
-              <button onClick={() => doReset(confirming)} className="flex-1 rounded-xl bg-danger py-2 font-semibold text-white">{confirming === 'reset' ? t('resetDemo', lang) : t('startEmpty', lang)}</button>
+              <button onClick={() => doReset(confirming)} className="flex-1 rounded-xl bg-danger py-2 font-semibold text-danger-ink">{confirming === 'reset' ? t('resetDemo', lang) : t('startEmpty', lang)}</button>
               <button onClick={() => setConfirming(null)} className="rounded-xl border border-line px-4">{t('cancel', lang)}</button>
             </div>
           </div>

@@ -154,7 +154,7 @@ export default function Assistant() {
             <Helper lang={lang} face className="h-8 w-7 shrink-0" />
             <div className="rounded-2xl rounded-bl-md bg-green/10 px-4 py-3">
               {hearing
-                ? <span aria-hidden className="flex h-5 items-center gap-1">{[8, 14, 20, 14, 8].map((h, k) => <span key={k} className="w-1 animate-pulse rounded-full bg-danger" style={{ height: `${h}px`, animationDelay: `${k * 120}ms` }} />)}</span>
+                ? <span aria-hidden className="flex h-6 items-center gap-[3px]">{[10, 16, 22, 24, 22, 16, 10].map((h, k) => <span key={k} className="voice-wave w-[3px] rounded-full bg-danger" style={{ height: `${h}px`, animationDelay: `${k * 110}ms` }} />)}</span>
                 : <span aria-hidden className="flex h-5 items-center gap-1.5">{[0, 1, 2].map((k) => <span key={k} className="h-2 w-2 animate-bounce rounded-full bg-green" style={{ animationDelay: `${k * 150}ms` }} />)}</span>}
             </div>
           </div>

@@ -1942,7 +1942,10 @@ function routeOnce(i: Intent): Reply {
     }
     case 'order.add': return orderFlow(i.medicine, i.qty, i.readBack, i.supplierName);
     case 'order.remove': return orderRemove(i.medicine);
-    case 'order.list': return orderList(i.supplierName);
+    case 'order.list':
+      // One medicine's order to send, but none is open for it: ordering it, as before.
+      if (i.medicine && !store.getState().orders.some((o) => o.medicineId === i.medicine!.id && o.status === 'open')) return route({ type: 'order.add', medicine: i.medicine, qty: null });
+      return orderList(i.supplierName, i.medicine);
     case 'requests': return startRequests();
     case 'ask.stock': return i.price ? priceAnswer(i.medicine) : stockAnswer(i.medicine);
     case 'ask.sales':

@@ -159,7 +159,7 @@ function PhoneTab({ screen, active, lang, badge }: { screen: Screen; active: boo
     <button onClick={() => setScreen(screen)} className={`relative flex h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${active ? 'text-green' : 'text-muted'}`}>
       <span className={`relative grid h-7 w-12 place-items-center rounded-full ${active ? 'bg-green/10' : ''}`}>
         <n.icon size={22} />
-        {badge > 0 && <span className="absolute -right-1 -top-1 min-w-[18px] rounded-full bg-danger px-1 text-center text-[11px] font-bold leading-[18px] text-white" aria-label={`${badge}`}>{badge}</span>}
+        {badge > 0 && <span className="absolute -right-1 -top-1 min-w-[18px] rounded-full bg-danger px-1 text-center text-[11px] font-bold leading-[18px] text-danger-ink" aria-label={`${badge}`}>{badge}</span>}
       </span>
       {t(n.key, lang)}
     </button>
