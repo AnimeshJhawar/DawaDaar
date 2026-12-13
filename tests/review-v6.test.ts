@@ -60,8 +60,9 @@ describe('the app\'s own question heard back never answers it', () => {
     await say('added to the bill dolo 650 2 strips total sixty six');
     expect(strips('Dolo 650')).toBe(2);
   });
+  // Said again right away, it is asked about ("अभी जोड़ा था, एक बार और?"), and a yes makes it a second sale.
   it('the owner saying the same sale again right away is a second sale', async () => {
-    await lines('डोलो 650 2 पत्ते', 'डोलो 650 2 पत्ते');
+    await lines('डोलो 650 2 पत्ते', 'डोलो 650 2 पत्ते', 'हाँ');
     expect(strips('Dolo 650')).toBe(4);
   });
 });

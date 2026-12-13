@@ -739,14 +739,83 @@ export async function handleAsync(text: string, ask?: (r: RouteReq) => Promise<R
   // "बस" to "और कुछ?", "बढ़िया", "एक मिनट": answered as a helper at the counter would, before the rules or the AI.
   const helper = helperReply(text);
   if (helper) { spoke(helper.text); return helper; }
+  const again = saidAgain(text);
+  if (again) { spoke(again.text); return again; }
   // "एक और", "उसे हटा दो", "क्या किया?": about what was just done, read before the rules; never while a question waits.
   const follow = !medicineNameNext && (!pending || (pending.parse.kind === 'pick' && pending !== twoWay)) ? followUp(text) ?? customerGone(text) : null;
   const id = context().id;
+  const before = { asked: pending && pending.parse.kind !== 'pick' ? pending : null, bill: store.getState().openBill.map((l) => ({ ...l })), misses: store.getState().demand.length };
   const r = follow ?? await lineAsync(text, ask, find);
+  noteDone(text, follow || r.stale ? null : before);
   // The line that finished a customer ("हाँ" to saving the bill, "अगला ग्राहक") is not the next customer's.
   if (context().id === id) heardLine(text);
   spoke(r.text);
   return r;
+}
+
+// ---------- the same line twice ----------
+/**
+ * The last line that, on its own (no question waiting), added to the bill or noted a missed sale. Said again word for
+ * word within REPEAT_MS, it is the recogniser sending it twice or the owner unsure it was heard: a bill line is asked
+ * about instead of added twice, and a missed sale is not counted twice (it is what moves a medicine up the order book).
+ * Said later, or with another line between, it is a new request. Only a line that adds to the bill counts: one that
+ * sets a quantity ("teen patte kar do") said twice is harmless. A line whose answer came too late is not recorded.
+ */
+const REPEAT_MS = 20_000;
+/** after: the question the line itself left waiting ("डोलो 650 है, वो दे दूं?" after a miss). */
+type DoneLine = { key: string; at: number; ctx: string; adds: { medicineId: string; qty: number; saleUnit: SaleUnit }[]; misses: { id: string; medicineId: string }[]; after: Step | null };
+let lastLine: DoneLine | null = null;
+const waiting = () => (pending && pending.parse.kind !== 'pick' ? pending : null);
+
+function noteDone(text: string, before: { asked: Step | null; bill: { medicineId: string; qty: number }[]; misses: number } | null) {
+  const s = store.getState();
+  if (!before || before.asked) { lastLine = null; return; }
+  const had = (id: string) => before.bill.filter((l) => l.medicineId === id).reduce((n, l) => n + l.qty, 0);
+  const ids = [...new Set(s.openBill.map((l) => l.medicineId))];
+  // A medicine the line names: "make it 3 strips" is about the one in focus, and sets its quantity.
+  const tokens = new Line(text).tokens;
+  const named = (id: string) => { const m = s.meds.find((x) => x.id === id); return !!m && findMedicine(tokens, [m]).status !== 'none'; };
+  const adds = lineIntent !== 'bill.add' ? [] : ids.filter(named).flatMap((id) => {
+    const now = s.openBill.filter((l) => l.medicineId === id);
+    const qty = now.reduce((n, l) => n + l.qty, 0) - had(id);
+    return qty > 0 ? [{ medicineId: id, qty, saleUnit: now[now.length - 1].saleUnit }] : [];
+  });
+  const misses = s.demand.slice(before.misses).map((d) => ({ id: d.id, medicineId: d.medicineId }));
+  lastLine = adds.length || misses.length ? { key: normalize(text), at: Date.now(), ctx: context().id, adds, misses, after: waiting() } : null;
+}
+
+function saidAgain(text: string): Reply | null {
+  const d = lastLine;
+  if (!d || normalize(text) !== d.key || Date.now() - d.at > REPEAT_MS || context().id !== d.ctx) return null;
+  // Buttons offered on the last reply are not a question waiting (see parseLine); the line's own question is allowed
+  // for a miss, and asked again.
+  const q = waiting();
+  const s = store.getState();
+  const med = (id: string) => s.meds.find((m) => m.id === id);
+  if (d.adds.length) {
+    if (q) return null;
+    // Only while what it added is still on the bill: after the bill is saved, the same line is the next customer's.
+    if (!d.adds.every((a) => s.openBill.some((l) => l.medicineId === a.medicineId) && med(a.medicineId))) return null;
+    lastLine = null;
+    const what = d.adds.map((a) => `${name(med(a.medicineId)!)} ${qtyLabel(med(a.medicineId)!, a.qty)}`).join(', ');
+    // A yes goes through the usual adding, so short stock is said and the shortfall is noted as a miss.
+    const items: BillItem[] = d.adds.map((a) => {
+      const m = med(a.medicineId)!;
+      return a.saleUnit === 'strip' ? { medicine: m, qty: a.qty / m.packSize, unit: 'strip', sure: true, readBack: true } : { medicine: m, qty: a.qty, unit: a.saleUnit, sure: true, readBack: true };
+    });
+    return confirm(
+      () => L(`अभी जोड़ा था: ${what}। एक बार और जोड़ूँ?`, `Just added: ${what}. Add it again?`),
+      () => addItems(items, 0, true),
+      () => prefix(L('ठीक है, एक ही बार रखा।', 'OK, kept it once.'), billSummary()),
+    );
+  }
+  if (q && q !== d.after) return null;
+  // A miss undone since (the Undo button) is noted again; the window is not stretched by the repeats.
+  const live = d.misses.filter((x) => s.demand.some((y) => y.id === x.id));
+  if (!live.length) return null;
+  const names = [...new Set(live.map((x) => x.medicineId))].flatMap((id) => { const m = med(id); return m ? [name(m)] : []; }).join(', ');
+  const r = reply(`${names}: मिस पहले ही नोट है।`, `${names}: already noted as missed.`);
+  return q ? prefix(r.text, q.ask()) : r;
 }
 
 // ---------- the app's own words heard back ----------

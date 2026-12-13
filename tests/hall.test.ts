@@ -230,8 +230,9 @@ describe('the app\'s own words heard back change nothing', () => {
     await say(r.text.replace(/[₹:,]/g, ' '));
     expect(all()).toBe(before);
   });
+  // Said again right away, it is asked about ("अभी जोड़ा था, एक बार और?"), and a yes makes it a second sale.
   it('the same sale said again by the owner is still a sale', async () => {
-    await lines('डोलो 650 के 2 पत्ते', 'डोलो 650 के 2 पत्ते');
+    await lines('डोलो 650 के 2 पत्ते', 'डोलो 650 के 2 पत्ते', 'हाँ');
     expect(strips('Dolo 650')).toBe(4);
   });
 });
