@@ -1455,6 +1455,26 @@ async function readLine(text: string, ask?: (r: RouteReq) => Promise<Routed | Un
     if (hit) { via = 'catalogue'; return pickable(stockFromCatalogue(hit, intent)); }
     return press(intent);
   }
+  // A yes/no waits and the line is no answer the rules can place ("नहीं, मुझे बताओ कौन सी दवाई खत्म है"): the AI reads it.
+  // A question about the shop is answered, since that changes nothing. With a "no" in the line the waiting question
+  // goes; otherwise it is asked again after the answer. Only a line that asks something, with no yes in it: talk in the
+  // room ("भैया वो बुखार वाली") and a short line ("हम्म") cost no AI call and are asked about again as before.
+  if (intent.type === 'unclear' && pending?.parse.kind === 'yesno' && ask && s.meds.length && new Line(text).tokens.length >= 3 && new Line(text).has(ASKS_SOMETHING) && !new Line(text).has(W.yes)) {
+    const asked = pending;
+    const mine = ++turn;
+    const u = await within(ask(requestFor(text)), readerOn() ? readerLimit() : AI_MS).catch(() => null);
+    if (turn !== mine) return { text: '', buttons: [], stale: true };
+    const lookup = u?.kind === 'action' ? readingFromAI(u.action, u.details, text) : null;
+    if (lookup?.intent && !lookup.changes && READ_ONLY.has(lookup.intent.type)) {
+      via = 'ai';
+      pending = null;
+      askedAgain = null;
+      const r = lookup.run();
+      if (pending || new Line(text).has(REFUSES)) return r;
+      pending = asked;
+      return prefix(r.text, asked.ask());
+    }
+  }
   if (intent.type !== 'unclear' || pending || !s.meds.length) {
     const second = readerOn() && ask && intent.type !== 'unclear' && s.meds.length ? await secondLook(text, intent, ask) : null;
     return second ?? press(intent);
@@ -1506,6 +1526,8 @@ async function readLine(text: string, ask?: (r: RouteReq) => Promise<Routed | Un
   return press(intent);
 }
 
+/** Words that ask for something to be told: "कौन सी दवाई खत्म है", "मुझे बताओ", "which ones". */
+const ASKS_SOMETHING = N(['कौन', 'kaun', 'kon', 'कौनसा', 'कौनसी', 'कौनसे', 'konsa', 'konsi', 'kaunsa', 'kaunsi', 'बताओ', 'batao', 'बताइए', 'बताइये', 'bataiye', 'बताना', 'batana', 'क्या', 'kya', 'कितना', 'कितनी', 'कितने', 'kitna', 'kitni', 'kitne', 'which', 'what', 'how', 'tell']);
 /** How long today's AI path is waited for at the counter. */
 const AI_MS = 5000;
 /** The AI's action, turned into the app's own intent: names checked, numbers kept only if said, one yes per change. */

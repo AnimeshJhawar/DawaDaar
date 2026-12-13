@@ -93,3 +93,43 @@ describe('a lookup read two ways, once as opening its screen', () => {
     }
   });
 });
+
+// Live on 13 Dec: "डोलो 650 का स्टॉक खत्म नोट करूँ?" waiting, the owner asked which medicines are out and got
+// "समझ नहीं आया" twice: with a yes/no waiting, a line the rules could not place never reached the AI.
+describe('a question about the shop while a yes/no waits', () => {
+  const askLow = { kind: 'action', action: 'ask.low', details: {}, sure: true };
+  const lines: Record<string, object> = {
+    'Stock out हो गई।': { kind: 'action', action: 'stockout', details: { medicine: 'Dolo 650' }, sure: true },
+    'नहीं, मुझे बताओ कौन सी कौन सी medicines stock out हो गई हैं?': askLow,
+    'मुझे बताओ कौन सी medicines stock out हो गई हैं?': askLow,
+  };
+  let asked: string[] = [];
+  const ask = async (req: { text?: string; line?: string }) => { const t = (req.text ?? req.line ?? '').trim(); asked.push(t); return (lines[t] ?? { kind: 'none' }) as never; };
+  const waiting = async () => {
+    asked = [];
+    await conv.handleAsync('डोलो 650 कितना है', ask);
+    const r = await conv.handleAsync('Stock out हो गई।', ask);
+    expect(r.text).toMatch(/डोलो 650 का स्टॉक खत्म नोट करूँ/);
+  };
+  it('with a "नहीं", answers which medicines are out and lets the question go', async () => {
+    await waiting();
+    const r = await conv.handleAsync('नहीं, मुझे बताओ कौन सी कौन सी medicines stock out हो गई हैं?', ask);
+    expect(r.text).toMatch(/क्रोसिन 650.*खत्म/);
+    expect(r.text).not.toMatch(/समझ नहीं आया|नोट करूँ/);
+    expect((await conv.handleAsync('हाँ', ask)).text).not.toMatch(/खत्म नोट किया/);
+  });
+  it('without a "no", answers it and asks the waiting question again', async () => {
+    await waiting();
+    const r = await conv.handleAsync('मुझे बताओ कौन सी medicines stock out हो गई हैं?', ask);
+    expect(r.text).toMatch(/क्रोसिन 650.*खत्म/);
+    expect(r.text).toMatch(/डोलो 650 का स्टॉक खत्म नोट करूँ\?/);
+    expect(r.text).not.toMatch(/समझ नहीं आया/);
+  });
+  it('a short line that is no answer is asked about again, without the AI', async () => {
+    await waiting();
+    asked = [];
+    const r = await conv.handleAsync('हम्म', ask);
+    expect(r.text).toMatch(/समझ नहीं आया/);
+    expect(asked).toEqual([]);
+  });
+});
