@@ -2,6 +2,7 @@ import { strengthsOf } from '../domain/catalogue';
 import { ACTION_LINES, ADD_WORDS, AMBIGUOUS_PLACE, CLEAR_PLACE, actionById, matchExample } from '../domain/actions';
 import { canon, interpret, LACK, SYMPTOM, numbersSaid, offeredWithMiss, rangeAt, relayed, type BillItem, type Intent, type Pending } from '../domain/intents';
 import { nearExpiry, stockOf, stockSummary, substitutes, toBase } from '../domain/inventory';
+import { composition, isCombination } from '../domain/salts';
 import { firstNumber, Line, unitOf } from '../domain/line';
 import { readNumber } from '../domain/numbers';
 import { ASKED, MONTH, N, NEGATION, OPTION_WORDS, RELATIONS, W, WEEK, YESTERDAY } from '../domain/vocabulary';
@@ -1475,7 +1476,8 @@ async function readLine(text: string, ask?: (r: RouteReq) => Promise<Routed | Un
       return prefix(r.text, asked.ask());
     }
   }
-  if (intent.type !== 'unclear' || pending || !s.meds.length) {
+  // A salt the shop has nothing with is answered from the shop's own list: no catalogue lookup, no AI call.
+  if (intent.type !== 'unclear' || pending || !s.meds.length || intent.salt) {
     const second = readerOn() && ask && intent.type !== 'unclear' && s.meds.length ? await secondLook(text, intent, ask) : null;
     return second ?? press(intent);
   }
@@ -2058,6 +2060,48 @@ function routeOnce(i: Intent): Reply {
         const onBill = i.candidates.filter((m) => store.getState().openBill.some((l) => l.medicineId === m.id));
         if (onBill.length === 1) return route(swap(then, i.candidates[0], onBill[0]));
       }
+      // A salt was said ("paracetamol"), not a brand: answered from the shop's own stock. To give or to check, only
+      // what is on the shelf is offered; three at most; a combination is said to be one, and asked about, never given
+      // as the plain salt.
+      if (i.salt) {
+        const said = i.salt.said;
+        const batches = store.getState().batches;
+        const has = (m: Medicine) => stockOf(m.id, batches) > 0;
+        const giving = then.type === 'bill.add' || then.type === 'ask.stock';
+        const shelf = giving ? i.candidates.filter(has) : [];
+        // No plain brand on the shelf: a combination that is, before saying the shop has none.
+        const combos = giving && !shelf.length ? (i.salt.also ?? []).filter(has) : [];
+        const offer = (shelf.length ? shelf : combos.length ? combos : i.candidates).slice(0, 3);
+        const label = (m: Medicine) => (isCombination(m.salt) ? `${name(m)} (${composition(m.salt)})` : name(m));
+        const go = (m: Medicine) => route(swap(then, i.candidates[0], m));
+        if (offer.length === 1) {
+          const m = offer[0];
+          if (!isCombination(m.salt)) {
+            // The shop's only brand of it, or a question that changes nothing: answered by name, as a brand would be.
+            if (i.candidates.length === 1 || then.type === 'ask.stock') return go(m);
+            return ifSure(m, false, () => go(m));
+          }
+          // The plain brand the shop keeps is out: said first, and a "no" to the combination is that brand asked for.
+          const out = combos.length && !isCombination(i.candidates[0].salt) ? i.candidates[0] : null;
+          return confirm(
+            () => (out
+              ? L(`${name(out)} खत्म है। ${said} ${label(m)} में है। वही?`, `${name(out)} is out. ${label(m)} has ${said}. That one?`)
+              : L(`${said} अकेला नहीं है, ${label(m)} में है। वही?`, `No plain ${said} here. ${label(m)} has it. That one?`)),
+            () => go(m),
+            () => (out ? go(out) : reply('ठीक है, छोड़ दिया।', 'OK, skipped.')),
+          );
+        }
+        return ask({
+          parse: { kind: 'choose', candidates: offer },
+          ask: () => ({ text: L(`${offer.map(label).join(' या ')}?`, `${offer.map(label).join(' or ')}?`), buttons: [...offer.map((m) => ({ label: name(m), intent: { type: 'chose', medicine: m } as Intent })), cancelButton()] }),
+          on: (a) => {
+            if (a.type === 'no') { pending = null; return reply('ठीक है, छोड़ दिया।', 'OK, skipped.'); }
+            if (a.type !== 'chose') return null;
+            pending = null;
+            return go(a.medicine);
+          },
+        });
+      }
       return ask({
         parse: { kind: 'choose', candidates: i.candidates },
         ask: () => ({ text: L(`${i.candidates.map(name).join(' या ')}?`, `${i.candidates.map(name).join(' or ')}?`), buttons: [...i.candidates.map((m) => ({ label: name(m), intent: { type: 'chose', medicine: m } as Intent })), cancelButton()] }),
@@ -2118,6 +2162,8 @@ function routeOnce(i: Intent): Reply {
         return reply('दुकान में अभी कोई दवा नहीं जोड़ी गई है। पहले दवा जोड़िए, फिर बोलकर बिल बनाइए।', 'No medicines have been added to the shop yet. Add a medicine first, then bill by voice.',
           { nav: 'stock', openForm: { kind: 'medicine', prefill: {} } });
       }
+      // "domperidone hai kya": a salt, and no medicine of the shop has it.
+      if (i.salt) return reply(`${i.salt.said} वाली कोई दवा दुकान की लिस्ट में नहीं है।`, `No medicine with ${i.salt.said} is on the shop's list.`);
       // "पैंटोसिड 50" when the shop has Pantocid 40: the brand was heard, so say what the shop has instead of "didn't understand".
       if (i.notStocked) {
         const have = i.notStocked.medicine;

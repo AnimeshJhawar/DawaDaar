@@ -1,5 +1,6 @@
 import type { Product } from './catalogue';
-import { findMedicine, isNeverMedicine, matchName, nameInText, normalize, SURE, wordScore, type MedMatch } from './match';
+import { findMedicine, isNeverMedicine, matchName, nameInText, normalize, saltNamed, shopHasSalt, SURE, wordScore, type MedMatch, type SaidSalt } from './match';
+import { sameComposition } from './salts';
 import { NUMBER_WORDS, readNumber } from './numbers';
 export { canon } from './vocabulary';
 export { numbersSaid } from './line';
@@ -75,7 +76,8 @@ export type Intent =
   /** "रमेश वर्मा को याद दिलाओ": a WhatsApp reminder of what they owe (null: the customer just discussed). */
   | { type: 'udhaar.remind'; customerName: string | null }
   | { type: 'nav'; screen: Screen }
-  | { type: 'ambiguous'; candidates: Medicine[]; then: Intent }
+  /** salt: the candidates were found by a salt said ("paracetamol"), not by a brand name. */
+  | { type: 'ambiguous'; candidates: Medicine[]; then: Intent; salt?: SaidSalt }
   | { type: 'many'; intents: Intent[] }
   | { type: 'ask.kind'; medicine: Medicine }
   | { type: 'yes' }
@@ -91,7 +93,8 @@ export type Intent =
   | { type: 'bill.send' }
   | { type: 'brief' }
   /** notStocked.real: the strengths the brand really comes in (from the medicine catalogue), when known. */
-  | { type: 'unclear'; guesses: Medicine[]; notStocked?: { medicine: Medicine; said: string; real?: number[] } }
+  /** salt: a salt was said that no medicine of the shop has. */
+  | { type: 'unclear'; guesses: Medicine[]; notStocked?: { medicine: Medicine; said: string; real?: number[] }; salt?: SaidSalt }
   /** A real medicine from the catalogue that the shop does not stock (chosen from buttons). */
   | { type: 'catalogue.add'; product: Product; heard: string; miss?: boolean; stockin?: Extract<Intent, { type: 'stockin' }> }
   /** ordinal: chosen by position ("दूसरा वाला"), not by saying the option's own words. */
@@ -514,7 +517,7 @@ function stockIn(line: Line, meds: Medicine[], suppliers: { name: string }[] = [
     mrp: mrpTokens ? readNumber(mrpTokens, 0)?.value ?? null : null,
   };
   // "ग्लाइकोमेट के 10 पत्ते आए" with Glycomet 500, GP 1 and GP 2 on the list: which one is asked, never a new medicine.
-  if (match.status === 'ambiguous' && !strength) return { type: 'ambiguous', candidates: match.candidates, then: { ...intent, medicine: match.candidates[0], spokenName: null } };
+  if (match.status === 'ambiguous' && !strength) return { type: 'ambiguous', candidates: match.candidates, then: { ...intent, medicine: match.candidates[0], spokenName: null }, salt: match.salt };
   return intent;
 }
 
@@ -979,7 +982,7 @@ function missAndOffer(parts: string[], ctx: ParseCtx): { missed: Extract<Intent,
   const one = offered.type === 'bill.add' && offered.items.length === 1 ? offered.items[0].medicine : null;
   const strength = new Set((one?.name.match(/\d+/g) ?? []).map(Number));
   const alt = one && numbersSaid(parts[1]).every((x) => strength.has(x)) ? one : null;
-  return missed.type === 'demand' && alt && alt.id !== missed.medicine.id && alt.salt && alt.salt === missed.medicine.salt ? { missed, offered: alt } : null;
+  return missed.type === 'demand' && alt && alt.id !== missed.medicine.id && alt.salt && sameComposition(alt.salt, missed.medicine.salt) ? { missed, offered: alt } : null;
 }
 /** The miss and the same-salt alternative offered with it, when a line with no question waiting is that (see above). */
 export const offeredWithMiss = (heardLine: string, ctx: ParseCtx) => (ctx.pending ? null : missAndOffer(clausesOf(withoutLeadIn(heardLine)), ctx));
@@ -1449,6 +1452,10 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
     const onlyHi = !line.has(W.greet.filter((w) => w !== 'hi')) && (!!firstNumber(line) || line.has(N(['kar', 'karo', 'कर', 'करो', 'dena', 'de', 'lena'])));
     if (line.has(W.greet) && !onlyHi) return { type: 'chat', kind: 'greet' };
     if (match.other) return { type: 'unclear', guesses: match.guesses, notStocked: match.other };
+    // "domperidone hai kya": a salt no medicine of the shop has. Said plainly; sound-alike names are not offered for it.
+    // An order line still goes on to the catalogue: a medicine the shop does not keep yet can be ordered by its salt.
+    const salt = ctx.pending || line.has(W.orderW) || line.hasPrefix(W.orderPrefix) ? null : saltNamed(line.tokens);
+    if (salt && !shopHasSalt(salt.key, ctx.meds)) return { type: 'unclear', guesses: [], salt };
     return { type: 'unclear', guesses: match.guesses };
   }
   if (arrivalSaid(line) || line.has(W.batch) || (line.has(W.expiry) && firstNumber(line, match.used))) return stockIn(line, ctx.meds, ctx.suppliers);
@@ -1460,7 +1467,7 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
   const toldSupplier = line.has(TELL);
   const supplierSaid = !!rest && (!line.has(W.notArrived) || toldSupplier) && !customerSaid && supplierIn(rest, ctx.suppliers);
   if (match.status === 'ambiguous') {
-    return { type: 'ambiguous', candidates: match.candidates, then: withMedicine(line, one(match.candidates[0], 1, [...match.used]), supplierSaid) };
+    return { type: 'ambiguous', candidates: match.candidates, then: withMedicine(line, one(match.candidates[0], 1, [...match.used]), supplierSaid), salt: match.salt };
   }
   let intent = withMedicine(line, match, supplierSaid);
   // "दो पत्ते डोलो और एक meftal": a name after a quantity or "और" that is not the shop's is said back, never dropped.
@@ -1477,7 +1484,7 @@ function interpretLine(text: string, ctx: ParseCtx): Intent {
     // Ask about each look-alike group in turn; the first candidate is the placeholder the answer replaces.
     for (let g = match.choices.length - 1; g >= 0; g--) {
       const c = match.choices[g];
-      if (c) intent = { type: 'ambiguous', candidates: c, then: intent };
+      if (c) intent = { type: 'ambiguous', candidates: c, then: intent, salt: match.salts?.[g] ?? undefined };
     }
   }
   return intent;

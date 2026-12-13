@@ -1,4 +1,5 @@
 import type { Batch, Medicine, SaleUnit } from './types';
+import { sameComposition } from './salts';
 
 export const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 
@@ -73,5 +74,5 @@ export function nearExpiry(batches: Batch[], today: Date = new Date(), days = 60
 }
 
 export function substitutes(med: Medicine, meds: Medicine[], batches: Batch[], today: Date = new Date()): Medicine[] {
-  return meds.filter((m) => m.id !== med.id && m.salt === med.salt && stockOf(m.id, batches, today) > 0);
+  return meds.filter((m) => m.id !== med.id && sameComposition(m.salt, med.salt) && stockOf(m.id, batches, today) > 0);
 }

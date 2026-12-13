@@ -1,4 +1,6 @@
 import type { Medicine } from './types';
+import { isCombination, saltParts } from './salts';
+import { SALT_NAMES } from './saltNames';
 
 export const ACCEPT = 0.72;
 export const SURE = 0.9;
@@ -81,13 +83,17 @@ export function wordScore(token: string, baseWord: string): number {
   return 0.6 * sim(skeleton(tl), skeleton(bl)) + 0.4 * sim(tl, bl);
 }
 
+/** A salt said at the counter: key is its name in the shop's salt lines, said the word as it was heard. */
+export type SaidSalt = { key: string; said: string; /** Combinations with the salt, when the candidates are the plain brands. */ also?: Medicine[] };
 export type MedMatch =
   /** other: a stocked brand said with a strength or suffix the shop does not have ("पैंटोसिड 50" with Pantocid 40). */
   | { status: 'none'; guesses: Medicine[]; other?: { medicine: Medicine; said: string } }
   | { status: 'one'; medicine: Medicine; score: number; at: number[]; used: Set<number> }
-  | { status: 'ambiguous'; candidates: Medicine[]; at: number[]; used: Set<number> }
+  /** salt: the candidates were found by a salt said ("paracetamol"), not by a brand; one candidate is then a combination. */
+  | { status: 'ambiguous'; candidates: Medicine[]; at: number[]; used: Set<number>; salt?: SaidSalt }
   /** choices[i] lists look-alikes when group i matched more than one medicine and no variant word told them apart. */
-  | { status: 'many'; medicines: Medicine[]; positions: number[][]; used: Set<number>; choices: (Medicine[] | null)[] };
+  /** salts: for a choice found by a salt said, that salt (the choice may then be one combination, still to be asked about). */
+  | { status: 'many'; medicines: Medicine[]; positions: number[][]; used: Set<number>; choices: (Medicine[] | null)[]; salts?: (SaidSalt | null)[] };
 
 /** Words that are never a medicine's name (number words, common verbs). Filled in by numbers.ts and intents.ts. */
 const SKIP = new Set<string>();
@@ -212,11 +218,53 @@ const PARTICLE = new Set(['को', 'ko', 'का', 'ka', 'की', 'ki', 'क�
 export const isPersonWord = (normalizedWord: string) => PERSON_AFTER.has(normalizedWord);
 const PERSON_AFTER = new Set(['aunty', 'auntie', 'aunti', 'uncle', 'आंटी', 'अंकल', 'भाभी', 'bhabhi', 'ji', 'जी', 'didi', 'दीदी', 'bhaiya', 'भैया', 'sir', 'सर', 'madam', 'मैडम', 'sahab', 'साहब'].map((w) => normalize(w)));
 
+const MG = new Set(['mg', 'एमजी', 'मिलीग्राम', 'milligram'].map(normalize));
+/** Salt names too wide to mean one thing at the counter: read as before, as a name of the medicine. */
+const WIDE_SALT = new Set(['vitamin', 'multivitamin', 'multimineral', 'calcium', 'antacid', 'oral', 'mineral', 'protein']);
+const sameSalt = (a: string, b: string) => a === b || wordScore(a, b) >= 0.9;
+const saltWordsMemo = new WeakMap<Medicine, Map<string, string>>();
+/** The medicine's spoken words that are a salt's, each with the salt it means. */
+function saltWords(m: Medicine): Map<string, string> {
+  const known = saltWordsMemo.get(m);
+  if (known) return known;
+  const out = new Map<string, string>();
+  const parts = saltParts(m.salt);
+  const brand = new Set([normalize(m.name).split(' ')[0], normalize(m.nameHi).split(' ')[0]]);
+  const first = parts[0]?.key;
+  // The stored words: the first salt's name in either script (an alias of the brand is not one).
+  if (first && !WIDE_SALT.has(first)) for (const b of m.base) if (!brand.has(normalize(b)) && wordScore(normalize(b).replace(/ /g, ''), first) >= ACCEPT) out.set(b, first);
+  for (const p of parts) if (p.key.length >= 6 && !WIDE_SALT.has(p.key) && ![...out.values()].includes(p.key)) out.set(p.key, p.key);
+  saltWordsMemo.set(m, out);
+  return out;
+}
+/** A salt of the catalogue said in a line ("domperidone hai kya"), for a line that names no medicine of the shop. */
+const saltOfWord = new Map<string, string | null>();
+export function saltNamed(tokens: string[]): SaidSalt | null {
+  for (const t of tokens) {
+    if (SKIP.has(t) || /\d/.test(t)) continue;
+    let key = saltOfWord.get(t);
+    if (key === undefined) {
+      const l = latin(t);
+      key = l.length < 7 ? null : SALT_NAMES.find((s) => Math.abs(s.length - l.length) <= 2 && wordScore(l, s) >= 0.88) ?? null;
+      saltOfWord.set(t, key);
+    }
+    if (key) return { key, said: t };
+  }
+  return null;
+}
+/** Whether any medicine of the shop has this salt in it. */
+export const shopHasSalt = (key: string, meds: Medicine[]) => meds.some((m) => saltParts(m.salt).some((p) => sameSalt(p.key, key)));
+
 /** Finds which medicine (or medicines) a line of speech names, matching only against the shop's list. */
 export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
   const scored = meds.map((m) => {
     let best = 0;
     let at: number[] = [];
+    // Which of the medicine's words are a salt's: its stored salt word, and every other salt of a combination.
+    const saltOf = saltWords(m);
+    const extra = new Map([...saltOf.keys()].filter((w) => !m.base.includes(w)).map((w) => [w, latin(w).length]));
+    const words = [...m.base, ...extra.keys()];
+    let salt: string | null = null;
     for (let i = 0; i < tokens.length; i++) {
       for (const span of [1, 2, 3]) {
         if (i + span > tokens.length) continue;
@@ -226,9 +274,12 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
         // "आंटी को सर दर्द": a particle after a word ("को", "ke", "में") is grammar, never the first piece of a name.
         if (span > 1 && i > 0 && PARTICLE.has(tokens[i])) continue;
         if (latin(joined).length <= 2 && !m.base.some((b) => normalize(b) === joined)) continue;
-        for (const b of m.base) {
+        const lj = latin(joined);
+        for (const b of words) {
+          // A salt the stored words do not have is a long word: a spoken word of another length is not it.
+          const extraLen = extra.get(b);
+          if (extraLen !== undefined && Math.abs(lj.length - extraLen) > 4) continue;
           const nb = latin(normalize(b).replace(/ /g, ''));
-          const lj = latin(joined);
           let s = span === 2 && lj.length >= 4 && nb.startsWith(lj) && nb.length - lj.length <= 2 ? Math.max(0.8, wordScore(joined, b)) : wordScore(joined, b);
           // A brand and its form said as one word ("digenesyrup", "crocinadvance"): sure when the rest is this
           // medicine's own form or strength word, otherwise only good enough to ask "X?".
@@ -244,7 +295,11 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
           if (s < 0.85 && skeleton(lj).length <= 2) s = 0;
           // Three spoken pieces ("zinc o vit") count only when they join into the name almost exactly.
           if (span === 3 && s < 0.9) s = 0;
-          if (s > best) { best = s; at = Array.from({ length: span }, (_, k) => i + k); }
+          // A salt the stored words do not have (the second salt of a combination) counts only when heard well: it is
+          // never a sound-alike guess.
+          if (s < ACCEPT && extraLen !== undefined) s = 0;
+          // A brand word heard as well as a salt word is the brand.
+          if (s > best || (s === best && s > 0 && salt !== null && !saltOf.has(b))) { best = s; at = Array.from({ length: span }, (_, k) => i + k); salt = saltOf.get(b) ?? null; }
         }
       }
     }
@@ -254,7 +309,7 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
     const raw = best;
     const differsTo = otherStrength(m, tokens, at, meds);
     if (differsTo >= 0) { if (best >= ACCEPT) other = tokens.slice(Math.min(...at), differsTo + 1).join(' '); best = 0; }
-    return { m, score: best, raw, at, other };
+    return { m, score: best, raw, at, other, salt };
   });
   // "ग्लाइकोमेट जीपी 2" when GP 2 is not stocked: the जीपी belongs to a sibling, so plain Glycomet 500 is not it either.
   for (const x of scored) {
@@ -297,6 +352,35 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
   const addVariant = (m: Medicine) => variantSpan(m).forEach((i) => used.add(i));
   const strong = scored.filter((s) => s.score >= ACCEPT);
   const overlaps = (a: number[], b: number[]) => a.some((i) => b.includes(i));
+  // A salt was said, not a brand ("paracetamol", "levocetirizine 5"): the medicines of the shop with that salt, at the
+  // strength said. The plain ones are the candidates; combinations come with them (also), for when no plain one is on
+  // the shelf. A combination is asked about, never given as the salt.
+  type Scored = (typeof scored)[number];
+  const saltLed = (lead: Scored, among: Scored[]) => !!lead.salt && !among.some((s) => !s.salt && s.score >= lead.score && overlaps(s.at, lead.at));
+  const saltSaid = (lead: Scored) => {
+    const key = lead.salt!;
+    const part = (m: Medicine) => saltParts(m.salt).find((p) => sameSalt(p.key, key));
+    const fits = meds.filter((m) => !!part(m));
+    // The salt's own strength; a number in the brand name counts only when it can be no count ("Augmentin 625").
+    const has = (m: Medicine, n: number) => part(m)?.strength === n || (n >= 100 && (m.name.match(/\d+(?:\.\d+)?/g) ?? []).map(Number).includes(n));
+    const end = Math.max(...lead.at);
+    const one = spokenNumber(tokens[end + 1]);
+    const num = numbersAt(tokens, end + 1) ?? (one === null ? null : { value: one, len: 1 });
+    // "cetirizine 10 patte" is ten strips; "paracetamol 500 ek patta" and "paracetamol 650" are a strength.
+    const strength = num && fits.some((m) => has(m, num.value)) && !UNIT_WORDS.has(tokens[end + 1 + num.len] ?? '') ? num : null;
+    const pool = strength ? fits.filter((m) => has(m, strength.value)) : fits;
+    const plain = pool.filter((m) => !isCombination(m.salt));
+    const at = [...lead.at];
+    if (strength) {
+      for (let k = 0; k < strength.len; k++) at.push(end + 1 + k);
+      if (MG.has(tokens[end + 1 + strength.len] ?? '')) at.push(end + 1 + strength.len);
+    }
+    const list = (plain.length ? plain : pool).slice(0, 6);
+    const said: SaidSalt = { key, said: tokens.slice(Math.min(...lead.at), end + 1).join(' '), also: plain.length ? pool.filter((m) => isCombination(m.salt)).slice(0, 3) : [] };
+    // One plain brand and no combination: that brand, as a brand name would be.
+    const ask = list.length > 1 || (list.length === 1 && (isCombination(list[0].salt) || !!said.also?.length));
+    return { list, said, at, ask };
+  };
   const others = strong.filter((s) => !overlaps(s.at, top.at));
   if (others.length) {
     // Two strong matches on different words: two medicines were said. Look-alikes on the same word keep the one whose variant was said.
@@ -310,7 +394,20 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
     const medicines: Medicine[] = [];
     const positions: number[][] = [];
     const choices: (Medicine[] | null)[] = [];
+    const salts: (SaidSalt | null)[] = [];
     for (const g of groups) {
+      if (saltLed(g.items[0], g.items)) {
+        const sg = saltSaid(g.items[0]);
+        if (sg.list.length) {
+          choices.push(sg.ask ? sg.list : null);
+          salts.push(sg.ask ? sg.said : null);
+          medicines.push(sg.list[0]);
+          positions.push(sg.at);
+          sg.at.forEach((i) => used.add(i));
+          continue;
+        }
+      }
+      salts.push(null);
       const withVariant = g.items.filter((s) => variantAt(s.m) >= 0);
       const pick = withVariant.length === 1 ? withVariant[0] : g.items[0];
       const alike = g.items.filter((s) => pick.score - s.score < TIE);
@@ -321,9 +418,14 @@ export function findMedicine(tokens: string[], meds: Medicine[]): MedMatch {
       positions.push(pos);
       pos.forEach((i) => used.add(i));
     }
-    return { status: 'many', medicines, positions, used, choices };
+    return { status: 'many', medicines, positions, used, choices, salts };
   }
 
+  if (saltLed(top, scored)) {
+    const sg = saltSaid(top);
+    if (sg.ask) return { status: 'ambiguous', candidates: sg.list, at: top.at, used: new Set(sg.at), salt: sg.said };
+    if (sg.list.length === 1) return { status: 'one', medicine: sg.list[0], score: top.score, at: top.at, used: new Set(sg.at) };
+  }
   const close = scored.filter((s) => s.score >= ACCEPT && top.score - s.score < TIE && overlaps(s.at, top.at));
   const used = new Set(top.at);
   const withVariant = close.filter((s) => variantAt(s.m) >= 0);
