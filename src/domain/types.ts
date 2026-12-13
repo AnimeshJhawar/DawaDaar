@@ -176,6 +176,8 @@ export interface AppState {
   keepAudio?: boolean;
   /** Send the conversations to the DawaDaar server to improve the app. Unset means on. */
   shareLog?: boolean;
+  /** Whether each saved change is backed up to the DawaDaar server when online (src/data/backup.ts). On unless false. */
+  backup?: boolean;
   /** Keep the screen on while the app is open (on unless turned off). */
   keepAwake?: boolean;
   /** When the owner was last asked "did I understand everything right?" (at most once an hour). */

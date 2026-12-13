@@ -1,5 +1,7 @@
 import { Wordmark } from './Wordmark';
 import { pruneAudio } from '../data/audio';
+import { watchShop } from '../data/backup';
+import { BackupBadge } from './BackupBadge';
 import { ChartColumn, CircleHelp, ClipboardList, House, Mic, Moon, Package, ReceiptIndianRupee, Search, Sun, Truck, Wallet } from 'lucide-react';
 import { Component, useEffect, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { useOwner } from './owner';
@@ -69,7 +71,8 @@ export default function App() {
   // The screen stays on while the app is open, so the next line needs no unlock (a setting in More turns it off).
   useEffect(() => (keepAwake ? holdScreen({ wakeLock: (navigator as Navigator & { wakeLock?: Parameters<typeof holdScreen>[0]['wakeLock'] }).wakeLock, doc: document }) : undefined), [keepAwake]);
   useEffect(() => {
-    void init().then(() => { setReady(true); void pruneAudio(); });
+    // Backup starts once the shop is loaded: each saved change from then on is queued and sent when online.
+    void init().then(() => { setReady(true); void pruneAudio(); watchShop(); });
     window.__dw = { handle: say, press: tap, getState, getUI, startRequests: () => applyReply(startRequests()), open: openAssistant };
   }, []);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
@@ -118,6 +121,7 @@ export default function App() {
           </div>
           <SearchBox lang={lang} />
           <div className="flex shrink-0 items-center gap-2">
+            <BackupBadge lang={lang} />
             <LangSwitch />
             <div className="hidden lg:block"><ThemeSwitch lang={lang} /></div>
             <ProfileChip lang={lang} shop={shopName} />

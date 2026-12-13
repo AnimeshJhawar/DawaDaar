@@ -1,4 +1,5 @@
 import { CircleHelp, Copy, Moon, Store, Sun, ThumbsDown, ThumbsUp, Users } from 'lucide-react';
+import { setBackupOn } from '../../data/backup';
 import { useState } from 'react';
 import { t } from '../../i18n/strings';
 import { clearAudio, KEEP_DAYS } from '../../data/audio';
@@ -119,6 +120,14 @@ export default function More() {
           <span>
             <span className="block font-semibold">{lang === 'hi' ? 'अपनी बोली हुई लाइनें सुनने के लिए रखें' : 'Keep my spoken lines to hear again'}</span>
             <span className="block text-sm text-muted">{lang === 'hi' ? `इसी डिवाइस पर ${KEEP_DAYS} दिन, फिर अपने आप मिट जाती हैं। कहीं भेजी नहीं जातीं। बंद करने पर अभी सब मिट जाती हैं।` : `On this device for ${KEEP_DAYS} days, then deleted. Never sent anywhere. Turning this off deletes them now.`}</span>
+          </span>
+        </label>
+        <label className="flex items-start gap-3 rounded-xl border border-line p-3">
+          <input type="checkbox" className="mt-1 h-5 w-5 accent-green" checked={s.backup !== false}
+            onChange={(e) => void setBackupOn(e.target.checked)} />
+          <span>
+            <span className="block font-semibold">{lang === 'hi' ? 'दुकान का बैकअप DawaDaar के सर्वर पर रखें' : 'Back up the shop to the DawaDaar server'}</span>
+            <span className="block text-sm text-muted">{lang === 'hi' ? 'बिल, स्टॉक, ऑर्डर और उधार। फ़ोन खो जाए तो भी डेटा बचा रहेगा। बिना इंटरनेट के बदलाव फ़ोन पर रुकते हैं और इंटरनेट आते ही चले जाते हैं।' : 'Bills, stock, orders and credit, safe even if the phone is lost. Without internet, changes wait on the phone and go once it is back.'}</span>
           </span>
         </label>
         <label className="flex items-start gap-3 rounded-xl border border-line p-3">

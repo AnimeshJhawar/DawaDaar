@@ -28,6 +28,10 @@ const LOG_MAX_TURNS = 50;
 const LOG_TEXT = 1000;
 const LOG_SHOP = 100;
 const LOG_PHONE = /^[a-z0-9]{8,40}$/;
+/** Shop backup: the most changes in one send, the longest text kept for each, and the largest body. */
+const BACKUP_MAX_CHANGES = 200;
+const BACKUP_TEXT = 300;
+const BACKUP_BODY = 2_000_000;
 const LOG_KINDS = new Set(['line', 'tap', 'voice']);
 // Postgres text refuses NUL, so it is stripped before cutting; one such character would otherwise fail the whole batch.
 const noNul = (v) => v.replace(/\u0000/g, '');
@@ -152,7 +156,7 @@ export function checkRoute(content, ids, rich = false) {
   } catch { return { kind: 'none' }; }
 }
 
-export function createHandler({ fetchImpl = globalThis.fetch, env = process.env, now = Date.now, log = () => {}, saveTurns } = {}) {
+export function createHandler({ fetchImpl = globalThis.fetch, env = process.env, now = Date.now, log = () => {}, saveTurns, saveBackup } = {}) {
   const key = env.LLM_API_KEY || '';
   // Groq's free plan offers gpt-oss-120b, gpt-oss-20b and qwen3.8-27b; all three reason before answering.
   const base = (env.LLM_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
@@ -180,6 +184,7 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
   const limited = makeLimiter(now, PER_MINUTE, ALL_PER_MINUTE);
   const voiceLimited = makeLimiter(now, VOICE_PER_MINUTE, VOICE_ALL_PER_MINUTE);
   const logLimited = makeLimiter(now, LOG_PER_MINUTE, LOG_ALL_PER_MINUTE);
+  const backupLimited = makeLimiter(now, LOG_PER_MINUTE, LOG_ALL_PER_MINUTE);
   const voicePerDay = Number(env.VOICE_PER_DAY) > 0 ? Number(env.VOICE_PER_DAY) : VOICE_PER_DAY;
   const aiPerDay = Number(env.AI_PER_DAY) > 0 ? Number(env.AI_PER_DAY) : AI_PER_DAY;
   const logRowsPerPhone = Number(env.LOG_ROWS_PER_DAY) > 0 ? Number(env.LOG_ROWS_PER_DAY) : LOG_ROWS_PER_PHONE_DAY;
@@ -347,6 +352,28 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     return { status: 204, headers: { 'cache-control': 'no-store' }, body: '' };
   }
 
+  /** Shop backup: a phone's waiting changes and a copy of its shop. Kept only when a database is set. */
+  async function backupShop(body, ip) {
+    if (typeof saveBackup !== 'function' || env.BACKUP === 'off') return json(503, { error: 'backup off' });
+    if (backupLimited(ip)) return json(429, { error: 'slow down' });
+    let req;
+    try { req = JSON.parse(body); } catch { return json(400, { error: 'bad json' }); }
+    if (typeof req?.phone !== 'string' || !LOG_PHONE.test(req.phone)) return json(400, { error: 'bad phone id' });
+    if (!Array.isArray(req.changes) || req.changes.length > BACKUP_MAX_CHANGES) return json(400, { error: `changes must be a list of up to ${BACKUP_MAX_CHANGES}` });
+    if (!req.state || typeof req.state !== 'object' || Array.isArray(req.state)) return json(400, { error: 'state must be an object' });
+    const changes = req.changes
+      .filter((c) => c && typeof c.id === 'string' && c.id && Number.isFinite(c.at))
+      .map((c) => ({ id: short(c.id, 40), at: c.at, textHi: short(c.textHi, BACKUP_TEXT), textEn: short(c.textEn, BACKUP_TEXT) }));
+    try {
+      await saveBackup({ phone: req.phone, shop: short(req.shop, LOG_SHOP), changes, state: req.state });
+    } catch (e) {
+      log(`backup save failed ${e?.code ?? e?.name ?? 'unknown'}`);
+      return json(502, { error: 'save failed' });
+    }
+    log(`backup saved ${changes.length}`);
+    return { status: 204, headers: { 'cache-control': 'no-store' }, body: '' };
+  }
+
   return async function handle({ method, path, ip, body, raw, query = '', type = '', terms = '' }) {
     if (method === 'GET' && (path === '/health' || path === '/api/health')) {
       return json(200, { ok: true, ai: !!key, model, backup, ...(backup ? { backupModels } : {}), stt: sarvamKey ? 'sarvam' : key ? 'whisper' : null, tts: !!sarvamKey, voicePerDay, aiPerDay });
@@ -354,6 +381,7 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
     if (method === 'POST' && path === '/api/transcribe') return transcribe(raw, query, type, ip, terms);
     if (method === 'POST' && path === '/api/speak') return speak(body, ip);
     if (method === 'POST' && path === '/api/log') return logTurns(body, ip);
+    if (method === 'POST' && path === '/api/backup') return backupShop(body, ip);
     if (method !== 'POST' || path !== '/api/understand') return json(404, { error: 'not found' });
     let req;
     try { req = JSON.parse(body); } catch { return json(400, { error: 'bad json' }); }
@@ -451,12 +479,13 @@ export function createHandler({ fetchImpl = globalThis.fetch, env = process.env,
 if (import.meta.url === `file://${process.argv[1]}`) {
   // Turns are kept only when a database is set; the store loads then, so the relay still starts without one.
   const saveTurns = process.env.DATABASE_URL ? (await import('./turns.mjs')).createTurnStore(process.env.DATABASE_URL, (m) => console.log(m)).save : undefined;
-  const handle = createHandler({ log: (m) => console.log(m), saveTurns });
+  const saveBackup = process.env.DATABASE_URL ? (await import('./backups.mjs')).createBackupStore(process.env.DATABASE_URL, (m) => console.log(m)).save : undefined;
+  const handle = createHandler({ log: (m) => console.log(m), saveTurns, saveBackup });
   const port = Number(process.env.PORT || 8080);
   http.createServer((req, res) => {
     const [path, query = ''] = (req.url || '/').split('?');
     // Audio for speech to text can be up to 2 MB; everything else is a short JSON line.
-    const limit = path === '/api/transcribe' ? MAX_AUDIO + 1 : path === '/api/log' ? 512_000 : 64_000;
+    const limit = path === '/api/transcribe' ? MAX_AUDIO + 1 : path === '/api/log' ? 512_000 : path === '/api/backup' ? BACKUP_BODY : 64_000;
     const chunks = [];
     let size = 0;
     req.setTimeout(15_000, () => req.destroy());
